@@ -240,6 +240,10 @@ public final class OptimizationManager {
         return rollback(client);
     }
 
+    public static boolean hasPendingRollback() {
+        return Files.isRegularFile(PENDING_FILE);
+    }
+
     /** Mark the matched before/after pass as accepted and discard the recovery journal. */
     public static String commit() {
         try {
