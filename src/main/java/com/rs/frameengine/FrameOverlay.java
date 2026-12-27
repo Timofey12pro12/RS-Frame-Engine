@@ -21,7 +21,7 @@ public final class FrameOverlay {
         if (!EngineConfig.isOverlayEnabled() || !FrameTelemetry.isInWorld()) return;
         int scale = EngineConfig.getScalePercent();
         int width = BASE_WIDTH * scale / 100;
-        int height = BASE_HEIGHT * scale / 100;
+        int height = (EngineConfig.isCompactHud() ? 44 : BASE_HEIGHT) * scale / 100;
         int availableX = Math.max(0, client.getWindow().getGuiScaledWidth() - width);
         int availableY = Math.max(0, client.getWindow().getGuiScaledHeight() - height);
         int left = availableX * EngineConfig.getPositionX() / 100;
@@ -42,13 +42,15 @@ public final class FrameOverlay {
                 left + 8 * unit / 100, top + 18 * unit / 100, 0xFFFFFFFF, true);
         graphics.drawString(client.font, "FRAME  " + formatMs(FrameTelemetry.getAverageFrameTimeMs()) + " ms",
                 left + 8 * unit / 100, top + 30 * unit / 100, 0xFFCCCCCC, true);
-        graphics.drawString(client.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
-                left + 8 * unit / 100, top + 42 * unit / 100, 0xFFCCCCCC, true);
-        graphics.drawString(client.font, "JITTER  " + formatMs(FrameTelemetry.getFrameTimeJitterMs())
-                        + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
-                left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
-        graphics.drawString(client.font, "GENERATED  --   OUTPUT  --",
-                left + 8 * unit / 100, top + 66 * unit / 100, 0xFFFF6666, true);
+        if (!EngineConfig.isCompactHud()) {
+            graphics.drawString(client.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
+                    left + 8 * unit / 100, top + 42 * unit / 100, 0xFFCCCCCC, true);
+            graphics.drawString(client.font, "JITTER  " + formatMs(FrameTelemetry.getFrameTimeJitterMs())
+                            + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
+                    left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
+            graphics.drawString(client.font, "GENERATED  --   OUTPUT  --",
+                    left + 8 * unit / 100, top + 66 * unit / 100, 0xFFFF6666, true);
+        }
     }
 
     private static void renderAssistant(GuiGraphics graphics, Minecraft client) {
