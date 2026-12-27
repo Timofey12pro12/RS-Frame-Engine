@@ -26,12 +26,19 @@ public final class RendererProbe {
 
     public static void captureIfNeeded() {
         long now = System.nanoTime();
-        if (now - lastAttemptNanos < 1_000_000_000L) return;
-        lastAttemptNanos = now;
         try {
+            // Reading the thread-local LWJGL capabilities is cheap. Do this before
+            // throttling GL string/extension queries so a newly-created context is
+            // recognized immediately rather than inheriting the old renderer label
+            // for up to one second.
             GLCapabilities capabilities = GL.getCapabilities();
-            if (captured && ownerCapabilities == capabilities) return;
-            if (ownerCapabilities != null && ownerCapabilities != capabilities) {
+            boolean contextChanged = ownerCapabilities != null
+                    && ownerCapabilities != capabilities;
+            if (captured && !contextChanged) return;
+            if (!contextChanged && now - lastAttemptNanos < 1_000_000_000L) return;
+            lastAttemptNanos = now;
+
+            if (contextChanged) {
                 // Renderer/context replacement: discard capability flags from the
                 // old context and probe the new one rather than reporting stale data.
                 captured = false;
