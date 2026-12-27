@@ -106,13 +106,21 @@ public final class FrameCaptureReadback {
             failureStatus = "";
 
             final long callbackGeneration = resourceGeneration;
-            device.createCommandEncoder().copyTextureToBuffer(
-                    texture,
-                    slot.buffer,
-                    0L,
-                    () -> completeSlot(slotIndex, callbackGeneration),
-                    0
-            );
+            try {
+                device.createCommandEncoder().copyTextureToBuffer(
+                        texture,
+                        slot.buffer,
+                        0L,
+                        () -> completeSlot(slotIndex, callbackGeneration),
+                        0
+                );
+            } catch (RuntimeException exception) {
+                // The encoder may reject the request before queuing its fence.
+                // If a callback was queued before a later validation error, its
+                // generation/state guard makes that callback a harmless no-op.
+                slot.pending = false;
+                throw exception;
+            }
         } catch (RuntimeException exception) {
             failedFrames++;
             failureStatus = "ошибка GPU readback";
@@ -228,8 +236,12 @@ public final class FrameCaptureReadback {
             return;
         }
         GpuDevice current = RenderSystem.tryGetDevice();
-        if (current == ownerDevice) releaseBuffersOnCurrentDevice(current);
-        else clearResourceReferences();
+        if (current == ownerDevice) {
+            releaseBuffersOnCurrentDevice(current);
+            ownerDevice = null;
+        } else {
+            clearResourceReferences();
+        }
     }
 
     private static void releaseBuffersOnCurrentDevice(GpuDevice device) {
