@@ -4,19 +4,26 @@
   "version": "${version}",
   "name": "RS Frame Engine",
   "description": "Experimental frame pacing, frame reconstruction and mobile performance toolkit for Minecraft Java.",
-  "authors": ["RS Team"],
+  "authors": [
+    "RS Team"
+  ],
   "contact": {
     "sources": "https://github.com/Timofey12pro12/RS-Frame-Engine"
   },
   "license": "All-Rights-Reserved",
   "environment": "client",
   "entrypoints": {
-    "client": ["com.rs.frameengine.RSFrameEngineClient"]
+    "client": [
+      "com.rs.frameengine.RSFrameEngineClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "1.21.11",
     "java": ">=21",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "rs-frame-engine.mixins.json"
+  ]
 }
