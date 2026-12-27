@@ -34,7 +34,7 @@ RS follows that ordering:
 3. At `renderLevel` RETURN for a real frame, snapshot the finished world color into the rolling pair. The pair is never rolled on a generated slot.
 4. Let the regular `GameRenderer.render` method continue through post-processing and GUI composition.
 5. The outer `GameRenderer.render` RETURN telemetry counts completed render-loop slots, including generated slots. This is not a physical display-present signal.
-6. On resize, world switch, target recreation, or renderer reset, invalidate the pair and require two fresh real frames.
+6. On resize, world switch, target recreation, renderer reset, or a stale pair, invalidate history and require two fresh real frames. RS currently rejects pairs older than 250 ms.
 
 A generated draw-submission counter is not the same as GPU completion or physical display-present confirmation. RS records draw submissions, failed passes and skipped slots separately; it does not claim that the display physically showed every submitted image.
 
