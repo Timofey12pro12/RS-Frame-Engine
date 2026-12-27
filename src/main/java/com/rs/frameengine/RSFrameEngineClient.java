@@ -13,6 +13,7 @@ public final class RSFrameEngineClient implements ClientModInitializer {
     public static final String MOD_ID = "rs_frame_engine";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     private static boolean recoveryChecked;
+    private static long lastAnalysisSequence;
 
     @Override
     public void onInitializeClient() {
@@ -55,6 +56,13 @@ public final class RSFrameEngineClient implements ClientModInitializer {
             }
             BenchmarkRecorder.tick(client);
             FrameCaptureReadback.tick(client);
+            if (FrameAnalysisWorker.isEnabled() && FrameCaptureReadback.hasFramePair()) {
+                long sequence = FrameCaptureReadback.getLatestFrameSequence();
+                if (sequence > 0L && sequence != lastAnalysisSequence) {
+                    lastAnalysisSequence = sequence;
+                    FrameAnalysisWorker.submitLatestPair(sequence);
+                }
+            }
             FrameCaptureDiagnostics.refreshClientState(client);
         });
 
