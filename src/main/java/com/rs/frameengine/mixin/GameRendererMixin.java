@@ -3,6 +3,7 @@ package com.rs.frameengine.mixin;
 import com.rs.frameengine.FrameCaptureDiagnostics;
 import com.rs.frameengine.FrameTelemetry;
 import com.rs.frameengine.FrameCaptureReadback;
+import com.rs.frameengine.FrameGenerationController;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
