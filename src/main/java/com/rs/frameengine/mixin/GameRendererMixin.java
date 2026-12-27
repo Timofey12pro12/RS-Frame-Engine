@@ -1,6 +1,7 @@
 package com.rs.frameengine.mixin;
 
 import com.rs.frameengine.FrameTelemetry;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +19,7 @@ public abstract class GameRendererMixin {
             method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
             at = @At("RETURN")
     )
-    private void rsFrameEngine$afterCompleteRender(CallbackInfo callbackInfo) {
+    private void rsFrameEngine$afterCompleteRender(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
         if (!Minecraft.getInstance().noRender) {
             FrameTelemetry.onCompletedRenderFrame();
         }
