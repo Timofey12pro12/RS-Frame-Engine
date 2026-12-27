@@ -6,7 +6,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 ### GPU timer-query capability
 
-The renderer probe checks for timestamp-query support, and a four-slot asynchronous query ring measures the GPU duration between Fabric's main-world-pass start/end events. The HUD labels this value `GPU MAIN` in milliseconds. It is not full-frame GPU time, display-present latency, or GPU utilization. On MobileGlues, timer-query exposure depends on backend support and the `enableExtTimerQuery` setting. RS Frame Engine does not display fabricated GPU percentages. This source implementation is not yet compiled or device-validated.
+The renderer probe checks for timestamp-query support, and a four-slot asynchronous query ring measures the GPU duration between Fabric's main-world-pass start/end events. The HUD labels this value `GPU MAIN` in milliseconds and shows the latest completed value plus a rolling average. If all four query slots are still pending, the render thread never waits: that interval is dropped and counted in the Benchmark CSV. It is not full-frame GPU time, display-present latency, or GPU utilization. On MobileGlues, timer-query exposure depends on backend support and the `enableExtTimerQuery` setting. RS Frame Engine does not display fabricated GPU percentages. This source implementation is not yet compiled or device-validated.
 
 ## Initial target
 
