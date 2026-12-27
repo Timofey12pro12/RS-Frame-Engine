@@ -103,7 +103,7 @@ The source-reviewed `GameRenderer.render(DeltaTracker, boolean)` method draws th
 
 ## Target-observation hardening
 
-The current diagnostics distinguish three separate facts: (1) Minecraft's main `RenderTarget` object and non-zero dimensions were observed at the completed-composition hook, (2) the Java GL capability probe exposed PBO and sync-object support, and (3) a real readback path has **not** been verified or enabled. Target object replacement and dimension changes increment a generation counter; `noRender` and invalid-target observations clear the active target instead of leaving stale dimensions on screen. This is still not proof of the active GL READ_FRAMEBUFFER or its implementation format/type. The settings screen therefore never paints the readback line green and explicitly shows `READBACK OFF`. No PBO, fence, framebuffer binding, or pixel read is performed.
+The diagnostics distinguish (1) observation of Minecraft's main `RenderTarget` and dimensions, (2) GL capability visibility, and (3) the separate opt-in readback implementation. Target object replacement and dimension changes increment a generation counter; client-tick lifecycle handling clears stale target state when world rendering is unavailable. The diagnostic observer itself performs no GL work. The readback implementation is present in source but remains OFF by default and has not been validated on the target device; enabling it uses Minecraft's GPU API and its backend-managed PBO/fence path.
 
 
 ## Minecraft GPU API readback prototype
