@@ -90,3 +90,13 @@ No automatic GitHub Actions workflow is enabled. Builds are intentionally deferr
 ## Rust native core
 
 `native/rs-frame-core` is a standalone Rust library scaffold targeting Android ARM64. It exports RGBA8 cross-dissolve and grayscale block-matching C ABI primitives, plus small unit tests. Cross-dissolve is only a reference blend and causes ghosting on motion; it is not motion-compensated frame generation. The crate is not wired into Gradle/JNI and has not been compiled. A renderer-supported frame capture and presentation bridge remains a prerequisite for real in-game frame generation.
+
+
+## Frame preprocessing and scene-change gate
+
+The native ABI v3 adds two CPU reference operations ahead of optical-flow estimation:
+
+1. `rsfe_rgba8_to_luma_u8` converts captured RGBA8 frames into a stride-aware luma plane. This reduces the data volume consumed by block matching from four channels to one and keeps row-padding semantics explicit.
+2. `rsfe_measure_scene_change_u8` computes mean luma difference and the percentage of pixels crossing a configurable difference threshold. It provides a simple cut/flash/discontinuity signal so a future frame pipeline can reject unsafe interpolation across abrupt changes.
+
+These operations are source-only native primitives. They are not connected to Java capture buffers, JNI, or the render loop yet. The exhaustive block matcher and midpoint reconstruction remain CPU reference implementations, not a mobile real-time optical-flow backend.
