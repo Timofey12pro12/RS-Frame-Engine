@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Locale;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 
 /**
  * Records one short, manually guided movement scenario.
@@ -64,6 +63,7 @@ public final class BenchmarkRecorder {
         recording = true;
         startedAtNanos = System.nanoTime();
         lastRecordedFrameNanos = 0L;
+        lastFile = "";
         RSFrameEngineClient.LOGGER.info("AutoBenchmark started: {} (20 seconds). Follow the movement prompt.", scenario.label());
     }
 
@@ -121,7 +121,7 @@ public final class BenchmarkRecorder {
 
         lastResult = String.format(Locale.ROOT, "%.1f FPS avg | 1%% low %.1f | p95 %.1f ms | hitches %d",
                 fps, onePercentLow, p95, hitches);
-        saveCsv(sorted, fps, onePercentLow, p95, p99, min, max, hitches);
+        saveCsv(fps, onePercentLow, p95, p99, min, max, hitches);
         RSFrameEngineClient.LOGGER.info("AutoBenchmark complete: scenario={}, samples={}, {}, p99={} ms, max={} ms, file={}",
                 scenario.label(), samples.size(), lastResult, p99, max, lastFile);
     }
@@ -131,7 +131,7 @@ public final class BenchmarkRecorder {
         return sorted.get(Math.max(0, Math.min(sorted.size() - 1, index)));
     }
 
-    private static void saveCsv(List<Long> sorted, double fps, double onePercentLow,
+    private static void saveCsv(double fps, double onePercentLow,
                                 double p95, double p99, double min, double max, int hitches) {
         try {
             Path directory = FabricLoader.getInstance().getConfigDir()
