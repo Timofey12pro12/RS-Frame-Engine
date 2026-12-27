@@ -95,10 +95,11 @@ No automatic GitHub Actions workflow is enabled. Builds are intentionally deferr
 
 ## Frame preprocessing and scene-change gate
 
-The native ABI v3 adds two CPU reference operations ahead of optical-flow estimation:
+The native ABI v4 adds two CPU reference operations ahead of optical-flow estimation:
 
 1. `rsfe_rgba8_to_luma_u8` converts captured RGBA8 frames into a stride-aware luma plane. This reduces the data volume consumed by block matching from four channels to one and keeps row-padding semantics explicit.
-2. `rsfe_measure_scene_change_u8` computes mean luma difference and the percentage of pixels crossing a configurable difference threshold. It provides a simple cut/flash/discontinuity signal so a future frame pipeline can reject unsafe interpolation across abrupt changes.
+2. `rsfe_downsample_luma_box_u8` box-averages the luma plane by a factor of 2–4, including partial edge blocks for odd dimensions. This can reduce later motion-search work substantially, at the cost of fine detail; callers must scale estimated vectors back to source-frame coordinates.
+3. `rsfe_measure_scene_change_u8` computes mean luma difference and the percentage of pixels crossing a configurable difference threshold. It provides a simple cut/flash/discontinuity signal so a future frame pipeline can reject unsafe interpolation across abrupt changes.
 
 These operations are source-only native primitives. They are not connected to Java capture buffers, JNI, or the render loop yet. The exhaustive block matcher and midpoint reconstruction remain CPU reference implementations, not a mobile real-time optical-flow backend.
 
@@ -120,7 +121,7 @@ The native core adds a forward/backward consistency validator. It checks that a 
 
 ## Native packaging boundary
 
-The Rust crate and its C header (ABI version 3) are currently maintained as a standalone native component. The Fabric Gradle build does not invoke Cargo, Android NDK, JNI generation, or native-library packaging. The Java capture ring therefore remains independent of the native algorithms. The capture path uses Minecraft's backend-neutral `CommandEncoder.copyTextureToBuffer` abstraction and does not gate itself on OpenGL PBO/sync extension flags; the separate GL probe remains informational. A future integration stage must add reproducible arm64 Android builds, load-time ABI/version checks, JNI ownership rules, and a worker-thread execution boundary before any native analysis is called from the mod.
+The Rust crate and its C header (ABI version 4) are currently maintained as a standalone native component. The Fabric Gradle build does not invoke Cargo, Android NDK, JNI generation, or native-library packaging. The Java capture ring therefore remains independent of the native algorithms. The capture path uses Minecraft's backend-neutral `CommandEncoder.copyTextureToBuffer` abstraction and does not gate itself on OpenGL PBO/sync extension flags; the separate GL probe remains informational. A future integration stage must add reproducible arm64 Android builds, load-time ABI/version checks, JNI ownership rules, and a worker-thread execution boundary before any native analysis is called from the mod.
 
 
 The validity mask can be applied in place to the forward SAD array: rejected blocks receive the existing `u32::MAX` sentinel, which the midpoint reconstruction interprets as unreliable and sends through its cross-dissolve fallback. This creates a source-level sequence of forward/backward validation → mask application → confidence-aware reconstruction without changing the reconstruction ABI. It is still not wired into a live frame pipeline.
