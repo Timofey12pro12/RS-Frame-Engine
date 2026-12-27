@@ -354,6 +354,25 @@ mod tests {
     }
 
     #[test]
+    fn invalid_motion_blocks_fall_back_to_cross_dissolve() {
+        let frame_a = [0u8, 0, 0, 255];
+        let frame_b = [100u8, 100, 100, 255];
+        let dx = [0i16];
+        let dy = [0i16];
+        let sad = [u32::MAX];
+        let mut output = [0u8; 4];
+        let status = unsafe {
+            rsfe_interpolate_midpoint_rgba8(
+                frame_a.as_ptr(), frame_b.as_ptr(), 1, 1, 4, 4,
+                dx.as_ptr(), dy.as_ptr(), sad.as_ptr(), 1, u32::MAX,
+                output.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(output, [50, 50, 50, 255]);
+    }
+
+    #[test]
     fn rejects_wrong_motion_field_size() {
         let frame = [0u8; 8 * 4 * 4];
         let dx = [0i16];
