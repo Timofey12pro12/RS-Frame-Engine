@@ -38,7 +38,7 @@ public final class FrameOverlay {
         graphics.fill(left, top, left + Math.max(2, 2 * unit / 100), top + height, accentColor);
 
         graphics.drawString(client.font, "RS PERFORMANCE", left + 8 * unit / 100, top + 5 * unit / 100, 0xFFFFFFFF, true);
-        graphics.drawString(client.font, "HUD FPS  " + FrameTelemetry.getHudCallbackFps() + " FPS",
+        graphics.drawString(client.font, "RENDER FPS  " + FrameTelemetry.getCompletedRenderFps() + " FPS",
                 left + 8 * unit / 100, top + 18 * unit / 100, 0xFFFFFFFF, true);
         graphics.drawString(client.font, "FRAME  " + formatMs(FrameTelemetry.getAverageFrameTimeMs()) + " ms",
                 left + 8 * unit / 100, top + 30 * unit / 100, 0xFFCCCCCC, true);
