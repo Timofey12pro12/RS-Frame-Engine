@@ -510,7 +510,7 @@ public final class BenchmarkRecorder {
     }
     public static String getAssistantTitle() { return "RS • ПОМОЩНИК ПО ОПТИМИЗАЦИИ"; }
     public static String getAssistantMessage() {
-        return switch (stage) {
+        String message = switch (stage) {
             case INTRO -> "Привет! Я помощник по оптимизации. Сейчас проверим телефон и Minecraft. Ну что, приступаем?";
             case RUN_JUMP -> "Пробегись по миру вприпрыжку! Продолжай двигаться до следующего задания.";
             case CAMERA_TURNS -> "Теперь резко поворачивай камерой в разные стороны.";
@@ -519,8 +519,10 @@ public final class BenchmarkRecorder {
             case VERIFY_RUN_JUMP -> "Настройки применены! Повтори бег и прыжки для контрольного замера.";
             case VERIFY_CAMERA_TURNS -> "Теперь повтори резкие повороты камеры.";
             case VERIFY_WALK -> "Повтори обычную прогулку для завершения контрольного замера.";
-            case COMPLETE -> stoppedEarly ? "Тест остановлен досрочно. Оптимизация не запускалась." : "Проверка завершена. Настройки оптимизации применены.";
+            case COMPLETE -> getCompletionStatus();
         };
+        String retry = getAssistantRetryHint();
+        return retry.isEmpty() ? message : message + " " + retry;
     }
     public static String getLastResult() { return lastResult; }
     public static String getLastFile() { return lastFile; }
