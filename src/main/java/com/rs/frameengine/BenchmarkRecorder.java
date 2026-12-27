@@ -12,94 +12,106 @@ import java.util.List;
 import java.util.Locale;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 
 /**
- * Records one short, manually guided movement scenario.
- * Frame intervals come from Minecraft's HUD render callback, not display-present timestamps.
+ * One-button guided benchmark flow: assistant prompts, movement sampling,
+ * then automatic safe optimization and a final report.
  */
 public final class BenchmarkRecorder {
-    public enum Scenario {
-        RUN_JUMP("Running + jumping"),
-        CAMERA_TURNS("Fast camera turns"),
-        SLOW_WALK("Slow walking");
-
-        private final String label;
-        Scenario(String label) { this.label = label; }
-        public String label() { return label; }
+    public enum Stage {
+        INTRO, RUN_JUMP, CAMERA_TURNS, WALK, OPTIMIZING, COMPLETE
     }
 
-    private static final long DURATION_NANOS = 20_000_000_000L;
+    private static final long INTRO_NANOS = 4_000_000_000L;
+    private static final long STAGE_NANOS = 15_000_000_000L;
     private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
-
     private static final List<Long> samples = new ArrayList<>();
-    private static Scenario scenario = Scenario.RUN_JUMP;
-    private static boolean recording;
+
+    private static Stage stage = Stage.COMPLETE;
+    private static boolean active;
     private static boolean finishPending;
-    private static long startedAtNanos;
-    private static long lastRecordedFrameNanos;
-    private static String lastResult = "No benchmark yet";
+    private static long stageStartedAtNanos;
+    private static String lastResult = "Тест ещё не запускался";
     private static String lastFile = "";
+    private static String optimizationReport = "";
 
     private BenchmarkRecorder() {}
 
-    public static void nextScenario() {
-        if (recording) return;
-        Scenario[] values = Scenario.values();
-        scenario = values[(scenario.ordinal() + 1) % values.length];
-    }
-
-    public static void toggle() {
-        if (recording) {
-            finishPending = true;
-            return;
-        }
+    public static void start() {
+        if (active) return;
         if (!FrameTelemetry.isInWorld()) {
-            RSFrameEngineClient.LOGGER.info("Enter a Minecraft world before starting AutoBenchmark.");
+            lastResult = "Сначала войди в мир Minecraft";
+            RSFrameEngineClient.LOGGER.info("Benchmark requires an active Minecraft world.");
             return;
         }
         samples.clear();
         finishPending = false;
-        recording = true;
-        startedAtNanos = System.nanoTime();
-        lastRecordedFrameNanos = 0L;
+        active = true;
+        stage = Stage.INTRO;
+        stageStartedAtNanos = System.nanoTime();
         lastFile = "";
-        RSFrameEngineClient.LOGGER.info("AutoBenchmark started: {} (20 seconds). Follow the movement prompt.", scenario.label());
+        optimizationReport = "";
+        RSFrameEngineClient.LOGGER.info("RS Benchmark assistant started.");
+    }
+
+    /** F7 acts as a safety stop while the guided flow is running. */
+    public static void toggle() {
+        if (active) {
+            finishPending = true;
+            return;
+        }
+        start();
     }
 
     public static void recordFrame(long frameIntervalNanos) {
-        if (!recording || frameIntervalNanos <= 0L) return;
-        long now = System.nanoTime();
-        if (lastRecordedFrameNanos == 0L) {
-            lastRecordedFrameNanos = now;
-            return;
-        }
-        if (now - startedAtNanos >= DURATION_NANOS) {
-            finishPending = true;
-            return;
-        }
+        if (!active || frameIntervalNanos <= 0L || stage == Stage.INTRO
+                || stage == Stage.OPTIMIZING || stage == Stage.COMPLETE) return;
         samples.add(frameIntervalNanos);
-        lastRecordedFrameNanos = now;
     }
 
-    /** Called on the client tick so file I/O never runs inside the render callback. */
-    public static void tick() {
-        if (recording && System.nanoTime() - startedAtNanos >= DURATION_NANOS) {
-            finishPending = true;
-        }
-        if (!recording || !finishPending) return;
-        recording = false;
-        finishPending = false;
-        finishBenchmark();
-    }
-
-    private static void finishBenchmark() {
-        if (samples.size() < 10) {
-            lastResult = "Not enough frames (" + samples.size() + ")";
-            RSFrameEngineClient.LOGGER.warn("AutoBenchmark discarded: only {} frame intervals collected.", samples.size());
+    /** Called from END_CLIENT_TICK; optimization and file I/O stay off the render callback. */
+    public static void tick(Minecraft client) {
+        if (!active) return;
+        if (finishPending) {
+            finishPending = false;
+            completeFlow(client, true);
             return;
         }
 
+        long elapsed = System.nanoTime() - stageStartedAtNanos;
+        if (stage == Stage.INTRO && elapsed >= INTRO_NANOS) {
+            advance(Stage.RUN_JUMP);
+        } else if (stage == Stage.RUN_JUMP && elapsed >= STAGE_NANOS) {
+            advance(Stage.CAMERA_TURNS);
+        } else if (stage == Stage.CAMERA_TURNS && elapsed >= STAGE_NANOS) {
+            advance(Stage.WALK);
+        } else if (stage == Stage.WALK && elapsed >= STAGE_NANOS) {
+            stage = Stage.OPTIMIZING;
+            stageStartedAtNanos = System.nanoTime();
+            optimizationReport = OptimizationManager.apply(client);
+            finishFlowAfterOptimization();
+        }
+    }
+
+    private static void advance(Stage next) {
+        stage = next;
+        stageStartedAtNanos = System.nanoTime();
+    }
+
+    private static void finishFlowAfterOptimization() {
+        finishPending = true;
+    }
+
+    private static void completeFlow(Minecraft client, boolean stoppedEarly) {
+        active = false;
+        stage = Stage.COMPLETE;
+        finishPending = false;
+        if (samples.size() < 10) {
+            lastResult = "Недостаточно данных для анализа";
+            return;
+        }
         List<Long> sorted = new ArrayList<>(samples);
         Collections.sort(sorted);
         long total = 0L;
@@ -109,27 +121,26 @@ public final class BenchmarkRecorder {
             if (value >= HITCH_THRESHOLD_NANOS) hitches++;
         }
         double mean = total / (double) samples.size();
-        double squaredDeviationTotal = 0.0;
+        double squared = 0.0;
         for (long value : samples) {
             double difference = value - mean;
-            squaredDeviationTotal += difference * difference;
+            squared += difference * difference;
         }
-        double jitterMs = Math.sqrt(squaredDeviationTotal / samples.size()) / 1_000_000.0;
+        double jitterMs = Math.sqrt(squared / samples.size()) / 1_000_000.0;
         double fps = 1_000_000_000.0 / mean;
         double p95 = percentile(sorted, 0.95) / 1_000_000.0;
         double p99 = percentile(sorted, 0.99) / 1_000_000.0;
-        double min = sorted.get(0) / 1_000_000.0;
-        double max = sorted.get(sorted.size() - 1) / 1_000_000.0;
-        int onePercentCount = Math.max(1, (int) Math.ceil(sorted.size() * 0.01));
+        int lowCount = Math.max(1, (int) Math.ceil(sorted.size() * 0.01));
         long slowTotal = 0L;
-        for (int i = sorted.size() - onePercentCount; i < sorted.size(); i++) slowTotal += sorted.get(i);
-        double onePercentLow = onePercentCount * 1_000_000_000.0 / slowTotal;
+        for (int i = sorted.size() - lowCount; i < sorted.size(); i++) slowTotal += sorted.get(i);
+        double onePercentLow = lowCount * 1_000_000_000.0 / slowTotal;
 
-        lastResult = String.format(Locale.ROOT, "%.1f FPS avg | 1%% low %.1f | jitter %.1f ms | p95 %.1f ms | hitches %d",
+        lastResult = String.format(Locale.ROOT,
+                "%.1f FPS avg | 1%% low %.1f | jitter %.1f ms | p95 %.1f ms | hitches %d",
                 fps, onePercentLow, jitterMs, p95, hitches);
-        saveCsv(fps, onePercentLow, jitterMs, p95, p99, min, max, hitches);
-        RSFrameEngineClient.LOGGER.info("AutoBenchmark complete: scenario={}, samples={}, {}, p99={} ms, max={} ms, file={}",
-                scenario.label(), samples.size(), lastResult, p99, max, lastFile);
+        saveCsv(fps, onePercentLow, jitterMs, p95, p99, hitches, stoppedEarly);
+        RSFrameEngineClient.LOGGER.info("RS Benchmark complete: {}, optimization={}, file={}",
+                lastResult, optimizationReport, lastFile);
     }
 
     private static long percentile(List<Long> sorted, double percentile) {
@@ -138,51 +149,66 @@ public final class BenchmarkRecorder {
     }
 
     private static void saveCsv(double fps, double onePercentLow, double jitterMs,
-                                double p95, double p99, double min, double max, int hitches) {
+                                double p95, double p99, int hitches, boolean stoppedEarly) {
         try {
             Path directory = FabricLoader.getInstance().getConfigDir()
                     .resolve("rs-frame-engine").resolve("benchmarks");
             Files.createDirectories(directory);
-            String stamp = LocalDateTime.now().format(FILE_TIME);
-            Path file = directory.resolve("benchmark-" + stamp + ".csv");
+            Path file = directory.resolve("benchmark-" + LocalDateTime.now().format(FILE_TIME) + ".csv");
             StringBuilder csv = new StringBuilder();
-            csv.append("scenario,sample_index,frame_interval_ns,frame_interval_ms\n");
-            for (int i = 0; i < samples.size(); i++) {
-                long value = samples.get(i);
-                csv.append('"').append(scenario.label()).append('"').append(',')
-                        .append(i + 1).append(',').append(value).append(',')
-                        .append(String.format(Locale.ROOT, "%.4f", value / 1_000_000.0)).append('\n');
-            }
-            csv.append("\nmetric,value\n")
+            csv.append("metric,value\n")
+                    .append("flow_completed,").append(!stoppedEarly).append('\n')
+                    .append("captured_frame_intervals,").append(samples.size()).append('\n')
                     .append("average_fps,").append(String.format(Locale.ROOT, "%.3f", fps)).append('\n')
                     .append("one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", onePercentLow)).append('\n')
                     .append("frametime_jitter_ms,").append(String.format(Locale.ROOT, "%.4f", jitterMs)).append('\n')
                     .append("p95_ms,").append(String.format(Locale.ROOT, "%.4f", p95)).append('\n')
                     .append("p99_ms,").append(String.format(Locale.ROOT, "%.4f", p99)).append('\n')
-                    .append("min_ms,").append(String.format(Locale.ROOT, "%.4f", min)).append('\n')
-                    .append("max_ms,").append(String.format(Locale.ROOT, "%.4f", max)).append('\n')
-                    .append("hitches_50ms_or_more,").append(hitches).append('\n');
+                    .append("hitches_50ms_or_more,").append(hitches).append('\n')
+                    .append("optimization_report,\"").append(optimizationReport.replace("\"", "\"\"")).append("\"\n")
+                    .append("\nframe_index,frame_interval_ns,frame_interval_ms\n");
+            for (int i = 0; i < samples.size(); i++) {
+                long value = samples.get(i);
+                csv.append(i + 1).append(',').append(value).append(',')
+                        .append(String.format(Locale.ROOT, "%.4f", value / 1_000_000.0)).append('\n');
+            }
             Files.writeString(file, csv, StandardCharsets.UTF_8);
             lastFile = file.toString();
         } catch (IOException exception) {
-            lastFile = "Save failed";
-            RSFrameEngineClient.LOGGER.warn("Could not save AutoBenchmark CSV", exception);
+            lastFile = "Не удалось сохранить CSV";
+            RSFrameEngineClient.LOGGER.warn("Could not save RS Benchmark CSV", exception);
         }
     }
 
-    public static boolean isRecording() { return recording; }
-    public static String getScenarioLabel() { return scenario.label(); }
-    public static String getPromptLabel() {
-        return switch (scenario) {
-            case RUN_JUMP -> "RUN + JUMP";
-            case CAMERA_TURNS -> "CAMERA TURNS";
-            case SLOW_WALK -> "WALK SLOWLY";
+    public static boolean isActive() { return active; }
+    public static Stage getStage() { return stage; }
+    public static int getStageSecondsRemaining() {
+        if (!active) return 0;
+        long duration = stage == Stage.INTRO ? INTRO_NANOS : STAGE_NANOS;
+        return (int) Math.max(0L, (duration - (System.nanoTime() - stageStartedAtNanos) + 999_999_999L) / 1_000_000_000L);
+    }
+    public static int getProgressStep() {
+        return switch (stage) {
+            case INTRO -> 0;
+            case RUN_JUMP -> 1;
+            case CAMERA_TURNS -> 2;
+            case WALK -> 3;
+            case OPTIMIZING -> 4;
+            case COMPLETE -> 5;
         };
     }
-    public static String getStatusLabel() { return recording ? "RECORDING" : "IDLE"; }
-    public static int getElapsedSeconds() {
-        return recording ? (int) Math.min(20L, (System.nanoTime() - startedAtNanos) / 1_000_000_000L) : 0;
+    public static String getAssistantTitle() { return "RS • ПОМОЩНИК ПО ОПТИМИЗАЦИИ"; }
+    public static String getAssistantMessage() {
+        return switch (stage) {
+            case INTRO -> "Привет! Я помощник по оптимизации. Сейчас проверим Minecraft и подберём настройки. Ну что, приступаем?";
+            case RUN_JUMP -> "Пробегись по миру вприпрыжку! Продолжай двигаться до следующего задания.";
+            case CAMERA_TURNS -> "Теперь резко поворачивай камерой в разные стороны.";
+            case WALK -> "А теперь спокойно походи по миру. Осталось совсем немного!";
+            case OPTIMIZING -> "Анализирую результаты и автоматически применяю безопасные настройки...";
+            case COMPLETE -> "Проверка завершена. Настройки оптимизации применены.";
+        };
     }
     public static String getLastResult() { return lastResult; }
     public static String getLastFile() { return lastFile; }
+    public static String getOptimizationReport() { return optimizationReport; }
 }
