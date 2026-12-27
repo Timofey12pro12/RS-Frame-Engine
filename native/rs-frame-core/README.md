@@ -4,9 +4,9 @@ First native-code milestone for RS Frame Engine.
 
 ## Scope
 
-The current C ABI version is `2` (`RSFE_CORE_ABI_VERSION` in the header and `rsfe_core_abi_version()` at runtime).
+The current C ABI version is `3` (`RSFE_CORE_ABI_VERSION` in the header and `rsfe_core_abi_version()` at runtime).
 
-A Rust cdylib/staticlib with a C ABI and portable CPU reference primitives: RGBA8 cross-dissolve, grayscale block-motion estimation, and experimental motion-compensated midpoint reconstruction using a supplied motion field. The block matcher now uses checked signed coordinate offsets and stops evaluating a losing candidate as soon as its accumulated SAD cannot beat the best match; this reduces wasted CPU work but does not change its exhaustive search-space or make it real-time.
+A Rust cdylib/staticlib with a C ABI and portable CPU reference primitives: RGBA8 cross-dissolve, stride-aware RGBA-to-luma conversion, scene-change metrics, exhaustive and coarse-to-fine grayscale block-motion estimation, bidirectional motion validation, confidence-mask application, and experimental motion-compensated midpoint reconstruction using a supplied motion field. The block matcher now uses checked signed coordinate offsets and stops evaluating a losing candidate as soon as its accumulated SAD cannot beat the best match; this reduces wasted CPU work but does not change its exhaustive search-space or make it real-time.
 
 This is NOT a working Minecraft frame-generation backend. It does not capture Minecraft/MobileGlues frames and does not submit frames to EGL/Vulkan or the display. Block matching is exhaustive CPU reference code; midpoint reconstruction uses bilinearly interpolated block vectors, falls back to cross-dissolve for high-SAD/out-of-bounds pixels, and is not occlusion-aware. It can still ghost, tear at motion boundaries, and is not suitable for synchronous full-resolution mobile rendering.
 
