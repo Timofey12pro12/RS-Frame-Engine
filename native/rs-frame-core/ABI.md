@@ -53,3 +53,8 @@ This method is not occlusion-aware. Disocclusions, motion boundaries, inaccurate
 ## Validation status
 
 Source tests cover blend behavior, RGBA-to-luma conversion and padding, scene-change metrics, null/overflow checks, static midpoint reconstruction, one-pixel horizontal translation, invalid-motion fallback, padded row strides, wrong motion-field size, and zero-dimension rejection. Tests have **not** been run. No Rust build, Android cross-build, JNI integration, or on-device performance measurement has been performed.
+
+
+### `rsfe_estimate_motion_fast_u8`
+
+Uses a coarse-to-fine eight-neighbour search at descending power-of-two scales. It evaluates a bounded subset of the full search window and uses early SAD termination. It is intended as a mobile-oriented approximation and may settle in local minima or miss motion in repetitive textures. The exhaustive `rsfe_estimate_motion_u8` remains the correctness reference. Both return vectors in source-to-destination pixel offsets and per-block mean absolute difference.
