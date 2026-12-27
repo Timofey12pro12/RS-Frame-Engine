@@ -213,9 +213,10 @@ public final class EngineSettingsScreen extends Screen {
                         + " • timer query: " + RendererProbe.getGpuTimerQueryStatus()
                         + " • GPU% недоступен",
                 center, 82, RendererProbe.isGpuTimerQueryAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
-        String readbackStatus = RendererProbe.getAsyncReadbackCapabilityStatus();
-        graphics.drawCenteredString(this.font, "READBACK: " + readbackStatus
-                        + " • это ещё не захват полного кадра",
+        String readbackStatus = FrameCaptureDiagnostics.getStatus()
+                + " • " + FrameCaptureDiagnostics.getTargetWidth() + "×" + FrameCaptureDiagnostics.getTargetHeight();
+        graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus
+                        + " • до FSR; кадры пока не читаются",
                 center, 96, RendererProbe.isPixelPackBufferAvailable()
                         && RendererProbe.isSyncObjectsAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
