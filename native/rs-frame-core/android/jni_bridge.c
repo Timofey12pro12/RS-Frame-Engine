@@ -4,6 +4,20 @@
 #include <limits.h>
 #include "rs_frame_core.h"
 
+#if RSFE_CORE_ABI_VERSION != 4u
+#error "JNI bridge source and rs-frame-core header ABI versions do not match"
+#endif
+
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void)reserved;
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK || env == NULL)
+        return JNI_ERR;
+    if (rsfe_core_abi_version() != RSFE_CORE_ABI_VERSION)
+        return JNI_ERR;
+    return JNI_VERSION_1_6;
+}
+
 static int checked_image_bytes(jint width, jint height, jint stride, size_t bytes_per_pixel,
                                size_t *out_length) {
     if (width <= 0 || height <= 0 || stride <= 0) return 0;
