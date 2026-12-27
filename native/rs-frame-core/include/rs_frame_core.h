@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define RSFE_CORE_ABI_VERSION 2u
+#define RSFE_CORE_ABI_VERSION 3u
 
 /* Shared C ABI return codes. */
 #define RSFE_STATUS_OK 0
@@ -30,6 +30,36 @@ int32_t rsfe_blend_rgba8(
     uint8_t *output,
     size_t pixel_count,
     float weight_b
+);
+
+/*
+ * Convert RGBA8 pixels to luma using (54R + 183G + 19B) >> 8.
+ * Input/output use independent byte strides; output row padding is untouched.
+ * Returns 0 on success, -1 for null pointers, -2 for invalid dimensions/strides.
+ */
+int32_t rsfe_rgba8_to_luma_u8(
+    const uint8_t *rgba,
+    size_t width,
+    size_t height,
+    size_t rgba_stride,
+    uint8_t *luma,
+    size_t luma_stride
+);
+
+/*
+ * Measure global luma change. out_mean_sad receives mean absolute difference;
+ * out_changed_permille receives the fraction of pixels at/above pixel_threshold
+ * in permille (0..1000). pixel_threshold must be 1..255.
+ */
+int32_t rsfe_measure_scene_change_u8(
+    const uint8_t *previous,
+    const uint8_t *current,
+    size_t width,
+    size_t height,
+    size_t stride,
+    uint8_t pixel_threshold,
+    uint32_t *out_mean_sad,
+    uint32_t *out_changed_permille
 );
 
 /*
