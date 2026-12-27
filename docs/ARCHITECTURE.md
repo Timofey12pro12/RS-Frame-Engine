@@ -83,4 +83,4 @@ No automatic GitHub Actions workflow is enabled. Builds are intentionally deferr
 
 ## Rust native core
 
-`native/rs-frame-core` is a standalone Rust library scaffold targeting Android ARM64. It exports an RGBA8 cross-dissolve C ABI primitive and small unit tests. Cross-dissolve is only a reference blend and causes ghosting on motion; it is not motion-compensated frame generation. The crate is not wired into Gradle/JNI and has not been compiled. A renderer-supported frame capture and presentation bridge remains a prerequisite for real in-game frame generation.
+`native/rs-frame-core` is a standalone Rust library scaffold targeting Android ARM64. It exports RGBA8 cross-dissolve and grayscale block-matching C ABI primitives, plus small unit tests. Cross-dissolve is only a reference blend and causes ghosting on motion; it is not motion-compensated frame generation. The crate is not wired into Gradle/JNI and has not been compiled. A renderer-supported frame capture and presentation bridge remains a prerequisite for real in-game frame generation.
