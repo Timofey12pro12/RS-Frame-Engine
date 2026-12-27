@@ -31,7 +31,7 @@ public final class BenchmarkRecorder {
 
     private static final long DURATION_NANOS = 20_000_000_000L;
     private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
-    private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
     private static final List<Long> samples = new ArrayList<>();
     private static Scenario scenario = Scenario.RUN_JUMP;
@@ -165,6 +165,13 @@ public final class BenchmarkRecorder {
 
     public static boolean isRecording() { return recording; }
     public static String getScenarioLabel() { return scenario.label(); }
+    public static String getPromptLabel() {
+        return switch (scenario) {
+            case RUN_JUMP -> "RUN + JUMP";
+            case CAMERA_TURNS -> "TURN CAMERA LEFT / RIGHT";
+            case SLOW_WALK -> "WALK SLOWLY";
+        };
+    }
     public static String getStatusLabel() { return recording ? "RECORDING" : "IDLE"; }
     public static int getElapsedSeconds() {
         return recording ? (int) Math.min(20L, (System.nanoTime() - startedAtNanos) / 1_000_000_000L) : 0;
