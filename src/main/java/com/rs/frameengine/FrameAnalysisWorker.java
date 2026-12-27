@@ -49,6 +49,7 @@ public final class FrameAnalysisWorker {
     private static int lastSceneMean;
     private static int lastSceneChangedPermille;
     private static String status = "OFF";
+    private static final int[] SCENE_METRICS = new int[2];
 
     private FrameAnalysisWorker() {}
 
@@ -216,9 +217,8 @@ public final class FrameAnalysisWorker {
                 latestLuma, lumaStride);
         if (result != NativeFrameCore.STATUS_OK) return result;
 
-        int[] metrics = new int[2];
         result = NativeFrameCore.measureSceneChange(previousLuma, latestLuma,
-                width, height, lumaStride, 12, metrics);
+                width, height, lumaStride, 12, SCENE_METRICS);
         if (result != NativeFrameCore.STATUS_OK) return result;
 
         result = NativeFrameCore.downsampleLuma(previousLuma, width, height, lumaStride,
@@ -234,8 +234,8 @@ public final class FrameAnalysisWorker {
         if (result != NativeFrameCore.STATUS_OK) return result;
 
         synchronized (LOCK) {
-            lastSceneMean = metrics[0];
-            lastSceneChangedPermille = metrics[1];
+            lastSceneMean = SCENE_METRICS[0];
+            lastSceneChangedPermille = SCENE_METRICS[1];
         }
         return NativeFrameCore.STATUS_OK;
     }
@@ -263,6 +263,7 @@ public final class FrameAnalysisWorker {
         smallWidth = smallHeight = smallStride = motionCount = 0;
     }
 
+    public static boolean isEnabled() { synchronized (LOCK) { return enabled; } }
     public static boolean isBusy() { synchronized (LOCK) { return busy || hasPendingFrame; } }
     public static long getSubmitted() { synchronized (LOCK) { return submitted; } }
     public static long getCompleted() { synchronized (LOCK) { return completed; } }
