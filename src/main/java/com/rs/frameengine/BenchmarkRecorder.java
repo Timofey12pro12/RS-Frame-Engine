@@ -28,6 +28,10 @@ public final class BenchmarkRecorder {
     private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
     private static final List<Long> samples = new ArrayList<>();
+    private static final List<Long> baselineSamples = new ArrayList<>();
+    private static final List<Long> verificationSamples = new ArrayList<>();
+    private static double baselineOnePercentLow;
+    private static double verificationOnePercentLow;
 
     private static Stage stage = Stage.COMPLETE;
     private static boolean active;
@@ -56,6 +60,10 @@ public final class BenchmarkRecorder {
             return;
         }
         samples.clear();
+        baselineSamples.clear();
+        verificationSamples.clear();
+        baselineOnePercentLow = 0.0;
+        verificationOnePercentLow = 0.0;
         finishPending = false;
         active = true;
         stage = Stage.INTRO;
@@ -103,7 +111,12 @@ public final class BenchmarkRecorder {
             finishPending = false;
             if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS
                     || stage == Stage.VERIFY_WALK) {
+                verificationSamples.clear();
+                verificationSamples.addAll(samples);
                 optimizationReport += "; ручная остановка: " + OptimizationManager.rollback(client);
+            } else if (stage == Stage.RUN_JUMP || stage == Stage.CAMERA_TURNS || stage == Stage.WALK) {
+                baselineSamples.clear();
+                baselineSamples.addAll(samples);
             }
             completeFlow(client, true);
             return;
@@ -118,6 +131,9 @@ public final class BenchmarkRecorder {
             advance(Stage.WALK);
         } else if (stage == Stage.WALK && elapsed >= STAGE_NANOS) {
             baselineFps = calculateAverageFps(samples);
+            baselineOnePercentLow = calculateOnePercentLowFps(samples);
+            baselineSamples.clear();
+            baselineSamples.addAll(samples);
             stage = Stage.OPTIMIZING;
             stageStartedAtNanos = System.nanoTime();
             optimizationReport = OptimizationManager.apply(client);
@@ -129,6 +145,9 @@ public final class BenchmarkRecorder {
             advance(Stage.VERIFY_WALK);
         } else if (stage == Stage.VERIFY_WALK && elapsed >= STAGE_NANOS) {
             optimizedFps = calculateAverageFps(samples);
+            verificationOnePercentLow = calculateOnePercentLowFps(samples);
+            verificationSamples.clear();
+            verificationSamples.addAll(samples);
             if (baselineFps <= 0.0 || optimizedFps <= 0.0 || samples.size() < 10) {
                 String rollback = OptimizationManager.rollback(client);
                 optimizationReport += "; " + rollback
@@ -202,6 +221,16 @@ public final class BenchmarkRecorder {
         return total > 0L ? values.size() * 1_000_000_000.0 / total : 0.0;
     }
 
+    private static double calculateOnePercentLowFps(List<Long> values) {
+        if (values.isEmpty()) return 0.0;
+        List<Long> sorted = new ArrayList<>(values);
+        Collections.sort(sorted);
+        int lowCount = Math.max(1, (int) Math.ceil(sorted.size() * 0.01));
+        long slowTotal = 0L;
+        for (int i = sorted.size() - lowCount; i < sorted.size(); i++) slowTotal += sorted.get(i);
+        return slowTotal > 0L ? lowCount * 1_000_000_000.0 / slowTotal : 0.0;
+    }
+
     private static long percentile(List<Long> sorted, double percentile) {
         int index = (int) Math.ceil(percentile * sorted.size()) - 1;
         return sorted.get(Math.max(0, Math.min(sorted.size() - 1, index)));
@@ -218,7 +247,9 @@ public final class BenchmarkRecorder {
             csv.append("metric,value\n")
                     .append("flow_completed,").append(!stoppedEarly).append('\n')
                     .append("baseline_average_fps,").append(String.format(Locale.ROOT, "%.3f", baselineFps)).append('\n')
+                    .append("baseline_one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", baselineOnePercentLow)).append('\n')
                     .append("verification_average_fps,").append(String.format(Locale.ROOT, "%.3f", optimizedFps)).append('\n')
+                    .append("verification_one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", verificationOnePercentLow)).append('\n')
                     .append("verification_change_percent,").append(baselineFps > 0.0 && optimizedFps > 0.0
                             ? String.format(Locale.ROOT, "%.3f", ((optimizedFps - baselineFps) / baselineFps) * 100.0) : "n/a").append('\n')
                     .append("measurement_source,minecraft_hud_render_callback\n")
@@ -230,17 +261,25 @@ public final class BenchmarkRecorder {
                     .append("p99_ms,").append(String.format(Locale.ROOT, "%.4f", p99)).append('\n')
                     .append("hitches_50ms_or_more,").append(hitches).append('\n')
                     .append("optimization_report,\"").append(optimizationReport.replace("\"", "\"\"")).append("\"\n")
-                    .append("\nframe_index,frame_interval_ns,frame_interval_ms\n");
-            for (int i = 0; i < samples.size(); i++) {
-                long value = samples.get(i);
-                csv.append(i + 1).append(',').append(value).append(',')
-                        .append(String.format(Locale.ROOT, "%.4f", value / 1_000_000.0)).append('\n');
+                    .append("\nphase,frame_index,frame_interval_ns,frame_interval_ms\n");
+            appendSamples(csv, "baseline", baselineSamples);
+            appendSamples(csv, "verification", verificationSamples);
+            if (stoppedEarly && verificationSamples.isEmpty() && baselineSamples.isEmpty()) {
+                appendSamples(csv, "interrupted", samples);
             }
             Files.writeString(file, csv, StandardCharsets.UTF_8);
             lastFile = file.toString();
         } catch (IOException exception) {
             lastFile = "Не удалось сохранить CSV";
             RSFrameEngineClient.LOGGER.warn("Could not save RS Benchmark CSV", exception);
+        }
+    }
+
+    private static void appendSamples(StringBuilder csv, String phase, List<Long> values) {
+        for (int i = 0; i < values.size(); i++) {
+            long value = values.get(i);
+            csv.append(phase).append(',').append(i + 1).append(',').append(value).append(',')
+                    .append(String.format(Locale.ROOT, "%.4f", value / 1_000_000.0)).append('\n');
         }
     }
 
@@ -283,6 +322,12 @@ public final class BenchmarkRecorder {
     public static String getLastFile() { return lastFile; }
     public static String getOptimizationReport() { return optimizationReport; }
     public static String getCompletionStatus() {
+        if (optimizationReport.contains("Не удалось удалить журнал")) {
+            return "Проверка завершена, но журнал не удалось закрыть. При следующем запуске будет выполнено восстановление.";
+        }
+        if (optimizationReport.contains("недостаточно данных для достоверного сравнения")) {
+            return "Недостаточно данных для сравнения. Исходные настройки восстановлены.";
+        }
         if (optimizationReport.contains("Откат не завершён")) {
             return "Откат не завершён. Журнал восстановления сохранён; проверь конфиг перед следующим Benchmark.";
         }
