@@ -103,13 +103,15 @@ public final class FrameOverlay {
             }
             case COMPLETE -> {
                 first = BenchmarkRecorder.wasStoppedEarly()
-                        ? "Тест остановлен досрочно." : "Готово! Настройки оптимизированы.";
+                        ? "Тест остановлен." : "Проверка завершена.";
                 second = BenchmarkRecorder.getCompletionStatus();
             }
             default -> {
                 first = "Подготовка...";
             }
         }
+        String retryHint = BenchmarkRecorder.getAssistantRetryHint();
+        if (!retryHint.isEmpty()) second = retryHint;
         graphics.drawString(client.font, first, left + 11, top + 27, 0xFFFFFFFF, true);
         if (!second.isEmpty()) {
             graphics.drawString(client.font, second, left + 11, top + 43, 0xFFCCCCCC, true);
