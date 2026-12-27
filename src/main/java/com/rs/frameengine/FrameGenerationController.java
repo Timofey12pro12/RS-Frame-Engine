@@ -36,6 +36,7 @@ public final class FrameGenerationController {
     private static final long MAX_PAIR_AGE_NS = 250_000_000L;
 
     private static GpuDevice ownerDevice;
+    private static Object worldIdentity;
     private static TextureTarget frameA;
     private static TextureTarget frameB;
     private static GpuBuffer frameConfig;
@@ -68,8 +69,15 @@ public final class FrameGenerationController {
             return false;
         }
         if (!validGameplayContext(client)) {
+            worldIdentity = null;
             resetHistory();
             status = "ожидание игрового мира";
+            return false;
+        }
+        if (worldIdentity != client.level) {
+            worldIdentity = client.level;
+            resetHistory();
+            status = "новый мир • накопление двух кадров";
             return false;
         }
         if (broken || generatedRemaining <= 0 || olderTarget < 0 || newerTarget < 0) return false;
@@ -98,6 +106,7 @@ public final class FrameGenerationController {
     /** Called at GameRenderer.renderLevel RETURN, after a real world frame has completed. */
     public static void onRealFrameCompleted(Minecraft client) {
         if (!EngineConfig.isFrameGenerationEnabled() || !validGameplayContext(client) || broken) {
+            if (!validGameplayContext(client)) worldIdentity = null;
             resetHistory();
             return;
         }
