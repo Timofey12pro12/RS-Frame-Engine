@@ -55,6 +55,11 @@ public final class BenchmarkRecorder {
     private static long captureMapCopyTotalNanosAtBenchmarkStart;
     private static long captureReservedBytesAtBenchmarkStart;
     private static double captureRateLimitAtBenchmarkStart;
+    private static boolean analysisEnabledAtBenchmarkStart;
+    private static long analysisSubmittedAtBenchmarkStart;
+    private static long analysisCompletedAtBenchmarkStart;
+    private static long analysisDroppedAtBenchmarkStart;
+    private static long analysisFailedAtBenchmarkStart;
 
     private static Stage stage = Stage.COMPLETE;
     private static boolean active;
@@ -116,6 +121,11 @@ public final class BenchmarkRecorder {
         captureMapCopyTotalNanosAtBenchmarkStart = FrameCaptureReadback.getMapCopyTotalNanos();
         captureReservedBytesAtBenchmarkStart = FrameCaptureReadback.getAllocatedBufferBytes();
         captureRateLimitAtBenchmarkStart = FrameCaptureReadback.getAdaptiveCaptureRateLimitFps();
+        analysisEnabledAtBenchmarkStart = FrameAnalysisWorker.isEnabled();
+        analysisSubmittedAtBenchmarkStart = FrameAnalysisWorker.getSubmitted();
+        analysisCompletedAtBenchmarkStart = FrameAnalysisWorker.getCompleted();
+        analysisDroppedAtBenchmarkStart = FrameAnalysisWorker.getDropped();
+        analysisFailedAtBenchmarkStart = FrameAnalysisWorker.getFailed();
         finishPending = false;
         active = true;
         stage = Stage.INTRO;
@@ -581,6 +591,18 @@ public final class BenchmarkRecorder {
                     .append("capture_map_copy_average_ms_during_benchmark,").append(formatCaptureMapCopyAverage()).append('\n')
                     .append("capture_map_copy_max_ms_at_report,").append(String.format(Locale.ROOT, "%.3f", FrameCaptureReadback.getMaxMapCopyMs())).append('\n')
                     .append("capture_frame_pair_ready_at_report,").append(FrameCaptureReadback.hasFramePair()).append('\n')
+                    .append("native_core_available_at_report,").append(NativeFrameCore.isAvailable()).append('\n')
+                    .append("analysis_enabled_at_benchmark_start,").append(analysisEnabledAtBenchmarkStart).append('\n')
+                    .append("analysis_enabled_at_report,").append(FrameAnalysisWorker.isEnabled()).append('\n')
+                    .append("analysis_submitted_during_benchmark,").append(Math.max(0L, FrameAnalysisWorker.getSubmitted() - analysisSubmittedAtBenchmarkStart)).append('\n')
+                    .append("analysis_completed_during_benchmark,").append(Math.max(0L, FrameAnalysisWorker.getCompleted() - analysisCompletedAtBenchmarkStart)).append('\n')
+                    .append("analysis_dropped_during_benchmark,").append(Math.max(0L, FrameAnalysisWorker.getDropped() - analysisDroppedAtBenchmarkStart)).append('\n')
+                    .append("analysis_failed_during_benchmark,").append(Math.max(0L, FrameAnalysisWorker.getFailed() - analysisFailedAtBenchmarkStart)).append('\n')
+                    .append("analysis_midpoint_ready_at_report,").append(FrameAnalysisWorker.hasMidpointFrame()).append('\n')
+                    .append("analysis_midpoint_sequence_at_report,").append(FrameAnalysisWorker.getLastMidpointSequence()).append('\n')
+                    .append("analysis_last_duration_ms_at_report,").append(String.format(Locale.ROOT, "%.3f", FrameAnalysisWorker.getLastDurationMs())).append('\n')
+                    .append("analysis_last_valid_motion_blocks_at_report,").append(FrameAnalysisWorker.getLastValidBlocks()).append('\n')
+                    .append("analysis_last_total_motion_blocks_at_report,").append(FrameAnalysisWorker.getLastTotalBlocks()).append('\n')
                     .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
                     .append("verification_gpu_main_average_ms,").append(formatAverage(verificationGpuMainMs)).append('\n')
                     .append("optimization_committed,").append(optimizationReport.contains("Транзакция оптимизации подтверждена")).append('\n')
