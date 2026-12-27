@@ -97,20 +97,65 @@ public final class GpuTimerQueryRing {
         lastMainPassMs = 0.0;
         averageMainPassMs = 0.0;
 
-        for (int i = 0; i < RING_SIZE; i++) {
-            Slot slot = new Slot();
-            slot.startQuery = GL15.glGenQueries();
-            slot.endQuery = GL15.glGenQueries();
-            if (slot.startQuery == 0 || slot.endQuery == 0) {
-                failedForContext = true;
-                RSFrameEngineClient.LOGGER.warn("RS Frame Engine could not allocate GPU timer queries");
-                return false;
+        // Allocate into a temporary array. Publishing partially-created slots
+        // would leave zero query names in the ring and make later polling unsafe.
+        Slot[] allocated = new Slot[RING_SIZE];
+        try {
+            for (int i = 0; i < RING_SIZE; i++) {
+                Slot slot = new Slot();
+                slot.startQuery = GL15.glGenQueries();
+                slot.endQuery = GL15.glGenQueries();
+                if (slot.startQuery == 0 || slot.endQuery == 0) {
+                    deleteAllocatedQueries(allocated, slot);
+                    failedForContext = true;
+                    RSFrameEngineClient.LOGGER.warn(
+                            "RS Frame Engine could not allocate the complete GPU timer query ring");
+                    return false;
+                }
+                allocated[i] = slot;
             }
-            SLOTS[i] = slot;
+        } catch (RuntimeException exception) {
+            deleteAllocatedQueries(allocated, null);
+            failedForContext = true;
+            throw exception;
         }
+
+        System.arraycopy(allocated, 0, SLOTS, 0, RING_SIZE);
         initialized = true;
         RSFrameEngineClient.LOGGER.info("RS Frame Engine asynchronous GPU main-pass timer enabled");
         return true;
+    }
+
+    /**
+     * Deletes only names allocated in the current, still-current GL context.
+     * A context replacement deliberately does not attempt to delete names
+     * owned by the old context.
+     */
+    private static void deleteAllocatedQueries(Slot[] allocated, Slot incomplete) {
+        for (Slot slot : allocated) {
+            if (slot != null) deleteSlotQueries(slot);
+        }
+        if (incomplete != null) deleteSlotQueries(incomplete);
+    }
+
+    private static void deleteSlotQueries(Slot slot) {
+        if (slot.startQuery != 0) {
+            try {
+                GL15.glDeleteQueries(slot.startQuery);
+            } catch (RuntimeException ignored) {
+                // Context teardown can invalidate deletion; do not mask the
+                // original allocation failure.
+            }
+            slot.startQuery = 0;
+        }
+        if (slot.endQuery != 0) {
+            try {
+                GL15.glDeleteQueries(slot.endQuery);
+            } catch (RuntimeException ignored) {
+                // See above.
+            }
+            slot.endQuery = 0;
+        }
     }
 
     private static void pollCompletedQueries() {
