@@ -74,8 +74,8 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 3. **First optimizer pass** — conservative Minecraft vanilla and Sodium settings with backups; not compiled or device-tested.
 4. **More mod adapters** — version detection and safe config handling.
 5. **Before/after analysis, rollback and crash recovery journal** — implemented in source; not compiled or device-validated.
-6. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
-7. **Frame reconstruction prototype** — motion estimation, frame synthesis and pacing.
+6. **Minecraft texture readback** — source-level CommandEncoder/PBO/fence prototype implemented; validate on the exact MobileGlues build and measure overhead.
+7. **Frame reconstruction and native integration** — connect captured frame pairs to the Rust/GPU motion pipeline; intermediate-frame presentation remains unimplemented.
 8. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
 
 No APK/JAR build has been run for these changes.
