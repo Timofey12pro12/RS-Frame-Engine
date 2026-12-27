@@ -2,7 +2,7 @@
 
 Advanced Android Minecraft performance and frame-generation engine.
 
-> **Status: early development (0.1.0-dev).** The HUD, guided Benchmark assistant, conservative Minecraft/Sodium optimizer, and opt-in Minecraft GPU texture-readback prototype are present in source. Native preprocessing and motion-analysis primitives are being developed separately; JNI wiring, generated-frame presentation, and real frame generation are not implemented.
+> **Status: early development (0.1.0-dev).** The HUD, guided Benchmark assistant, conservative Minecraft/Sodium optimizer, and opt-in Minecraft GPU texture-readback prototype are present in source. Native preprocessing and motion-analysis primitives are developed separately; an ABI-checked Java facade, JNI C bridge, and Android CMake scaffold now exist as source, but they are not built, packaged, or connected to capture/rendering. Generated-frame presentation and real frame generation are not implemented.
 
 ### GPU timer-query capability
 
@@ -40,7 +40,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 - Rolling average frametime, approximate 1% low, jitter and long-frame count.
 - Asynchronous OpenGL timestamp-query ring for GPU main-world-pass duration; unfinished results are never synchronously waited on. This is a scoped pass-time measurement, not GPU utilization. Benchmark CSV now stores baseline and verification GPU-main-pass samples separately, using the phase captured when each query starts; these values are diagnostic only and do not drive automatic settings changes.
 - Opt-in asynchronous Minecraft RGBA8 texture readback prototype with three GPU slots and two reusable CPU frame buffers. Completed frames carry monotonic submission sequence/timestamps; late callbacks cannot roll the pair backwards, and a preallocated-buffer copy API exposes the latest pair without per-call allocation. It does not generate or present an intermediate frame; driver behavior and performance are not device-validated.
-- Rust native core ABI v4 adds stride-aware RGBA8-to-luma conversion, box-filter luma downsampling, global scene-change metrics, a bounded coarse-to-fine motion estimator, forward/backward vector-consistency validation, and an in-place confidence-mask adapter that routes rejected blocks to the reconstruction fallback, alongside the exhaustive reference search. These primitives have source tests but are not connected to Java capture buffers/JNI. The midpoint reconstruction remains a CPU reference, not a real-time mobile backend. The current Gradle project does not invoke Cargo or package an Android native library.
+- Rust native core ABI v4 adds stride-aware RGBA8-to-luma conversion, box-filter luma downsampling, global scene-change metrics, a bounded coarse-to-fine motion estimator, forward/backward vector-consistency validation, and an in-place confidence-mask adapter that routes rejected blocks to the reconstruction fallback, alongside the exhaustive reference search. These primitives have source tests. A checked JNI bridge and explicit ABI-4 Java facade now expose them through direct ByteBuffers, but neither native library is built or packaged, the facade is not called by the render loop, and no launcher class-loader integration exists. The midpoint reconstruction remains a CPU reference, not a real-time mobile backend. The current Gradle project does not invoke Cargo or package Android native libraries.
 - Black/red RS performance panel; size, opacity and position can be configured and persisted.
 
 ## Planned features
