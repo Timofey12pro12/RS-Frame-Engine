@@ -256,10 +256,13 @@ public final class OptimizationManager {
                         + "перезапусти игру ещё раз для загрузки исходных параметров. Журнал сохранён.";
             }
             if (runtimeNeedsRestart && !startupRecoveryInProgress) {
-                // The exact original config is already on disk, but this process may still
-                // hold modified Sodium fields. Keep the journal until the next launch reloads it.
-                return "Откат не завершён полностью: исходная конфигурация Sodium восстановлена на диске, "
-                        + "но активные параметры требуют перезапуска. Журнал сохранён.";
+                // The live fields could not be restored, but the disk config has been
+                // restored (or an intentional user deletion preserved). Let Sodium load
+                // that final on-disk state on the next process launch before clearing the journal.
+                journal.setProperty("sodium.reloadRequired", "true");
+                writePropertiesAtomically(PENDING_FILE, journal);
+                return "Откат не завершён полностью: конфигурация подготовлена; перезапусти игру "
+                        + "для загрузки исходных параметров Sodium. Журнал сохранён.";
             }
 
             // During next-launch recovery, the original Sodium config was loaded before
