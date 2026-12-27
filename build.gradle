@@ -45,14 +45,10 @@ sourceSets {
 }
 
 tasks.register("stageAndroidNativeLibraries", Sync) {
-    // Sync also removes stale staged binaries when either input is absent.
-    from(fileTree(rustCoreLibrary.parentFile) {
-        include rustCoreLibrary.name
-    }) {
-        into("META-INF/native/arm64-v8a")
-    }
-    from(fileTree(jniBridgeLibrary.parentFile) {
-        include jniBridgeLibrary.name
+    // Stage the pair atomically; Sync removes stale files when either input is absent.
+    from({
+        rustCoreLibrary.isFile() && jniBridgeLibrary.isFile()
+                ? [rustCoreLibrary, jniBridgeLibrary] : []
     }) {
         into("META-INF/native/arm64-v8a")
     }
