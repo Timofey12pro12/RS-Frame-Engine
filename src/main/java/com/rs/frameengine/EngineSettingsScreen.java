@@ -100,7 +100,7 @@ public final class EngineSettingsScreen extends Screen {
     }
 
     private int previewHeight() {
-        return PREVIEW_BASE_HEIGHT * EngineConfig.getScalePercent() / 100;
+        return (EngineConfig.isCompactHud() ? 44 : PREVIEW_BASE_HEIGHT) * EngineConfig.getScalePercent() / 100;
     }
 
     private int previewLeft() {
@@ -185,13 +185,15 @@ public final class EngineSettingsScreen extends Screen {
                 panelLeft + 8, panelTop + 18, 0xFFFFFFFF, true);
         graphics.drawString(this.font, "FRAME  " + Math.round(FrameTelemetry.getAverageFrameTimeMs() * 10.0) / 10.0 + " ms",
                 panelLeft + 8, panelTop + 30, 0xFFCCCCCC, true);
-        graphics.drawString(this.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
-                panelLeft + 8, panelTop + 42, 0xFFCCCCCC, true);
-        graphics.drawString(this.font, "JITTER  " + String.format(java.util.Locale.ROOT, "%.1f", FrameTelemetry.getFrameTimeJitterMs())
-                        + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
-                panelLeft + 8, panelTop + 54, 0xFFCCCCCC, true);
-        graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
-                panelLeft + 8, panelTop + 66, 0xFFFF6666, true);
+        if (!EngineConfig.isCompactHud()) {
+            graphics.drawString(this.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
+                    panelLeft + 8, panelTop + 42, 0xFFCCCCCC, true);
+            graphics.drawString(this.font, "JITTER  " + String.format(java.util.Locale.ROOT, "%.1f", FrameTelemetry.getFrameTimeJitterMs())
+                            + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
+                    panelLeft + 8, panelTop + 54, 0xFFCCCCCC, true);
+            graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
+                    panelLeft + 8, panelTop + 66, 0xFFFF6666, true);
+        }
 
         graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 12, 0xFFFF4444);
         graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
