@@ -19,6 +19,7 @@ public final class EngineConfig {
     private static boolean overlayEnabled = true;
     private static boolean compactHud = false;
     private static boolean frameCaptureEnabled = false;
+    private static boolean frameGenerationEnabled = true;
     private static int scalePercent = 100;
     private static int opacityPercent = 85;
     private static int positionX = 8;
@@ -35,6 +36,7 @@ public final class EngineConfig {
             overlayEnabled = Boolean.parseBoolean(p.getProperty("overlay.enabled", "true"));
             compactHud = Boolean.parseBoolean(p.getProperty("overlay.compact", "false"));
             frameCaptureEnabled = Boolean.parseBoolean(p.getProperty("capture.enabled", "false"));
+            frameGenerationEnabled = Boolean.parseBoolean(p.getProperty("framegen.enabled", "true"));
             scalePercent = clamp(Integer.parseInt(p.getProperty("overlay.scale", "100")), 75, 150);
             opacityPercent = clamp(Integer.parseInt(p.getProperty("overlay.opacity", "85")), 30, 100);
             try { position = Position.valueOf(p.getProperty("overlay.position", "TOP_LEFT")); }
@@ -51,6 +53,7 @@ public final class EngineConfig {
         p.setProperty("overlay.enabled", Boolean.toString(overlayEnabled));
         p.setProperty("overlay.compact", Boolean.toString(compactHud));
         p.setProperty("capture.enabled", Boolean.toString(frameCaptureEnabled));
+        p.setProperty("framegen.enabled", Boolean.toString(frameGenerationEnabled));
         p.setProperty("overlay.scale", Integer.toString(scalePercent));
         p.setProperty("overlay.opacity", Integer.toString(opacityPercent));
         p.setProperty("overlay.position", position.name());
@@ -79,6 +82,8 @@ public final class EngineConfig {
     public static boolean isOverlayEnabled() { return overlayEnabled; }
     public static boolean isCompactHud() { return compactHud; }
     public static boolean isFrameCaptureEnabled() { return frameCaptureEnabled; }
+    public static boolean isFrameGenerationEnabled() { return frameGenerationEnabled; }
+    public static void setFrameGenerationEnabled(boolean value) { frameGenerationEnabled = value; save(); }
     public static void setFrameCaptureEnabled(boolean value) { frameCaptureEnabled = value; save(); }
     public static void setCompactHud(boolean value) { compactHud = value; save(); }
     public static void setOverlayEnabled(boolean value) { overlayEnabled = value; save(); }
