@@ -54,7 +54,7 @@ public final class FrameOverlay {
                     : "--";
             graphics.drawString(client.font, "GPU MAIN  " + gpuMain,
                     left + 8 * unit / 100, top + 66 * unit / 100, 0xFFCCCCCC, true);
-            graphics.drawString(client.font, "GPU GENERATED  " + FrameGenerationController.getGeneratedFrames()
+            graphics.drawString(client.font, "GPU GEN SUBMITTED  " + FrameGenerationController.getGeneratedFrames()
                             + "  •  MODE x" + FrameGenerationController.getOutputFactor(),
                     left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF6666, true);
         }
