@@ -110,3 +110,8 @@ The native core now offers two block estimators behind the same output conventio
 - `rsfe_estimate_motion_fast_u8`: coarse-to-fine eight-neighbour search with at most eight candidate directions per scale and early SAD termination. This sharply reduces candidate count but is approximate and can miss matches in repeated textures or local minima.
 
 The intended mobile pipeline can use the fast estimator for a first pass, reject blocks with high SAD, and fall back to the exhaustive estimator only in small uncertain regions. That hybrid policy is not implemented yet. No native benchmark has been run, so no speedup figure is claimed.
+
+
+## Bidirectional motion confidence
+
+The native core adds a forward/backward consistency validator. It checks that a forward vector approximately cancels the backward vector at the corresponding block and that both directional SAD scores remain under a caller-supplied threshold. The output is a byte validity mask. This is a conservative rejection signal for mismatches and some disocclusions; it is not a depth-aware occlusion model. The current midpoint reconstruction has not yet been updated to consume this mask.
