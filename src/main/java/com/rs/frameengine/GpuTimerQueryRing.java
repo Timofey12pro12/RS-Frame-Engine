@@ -229,11 +229,6 @@ public final class GpuTimerQueryRing {
         return averageMainPassMs;
     }
 
-    /** Number of timing intervals deliberately dropped rather than stalling the render thread. */
-    public static long getDroppedSampleCount() {
-        return droppedSamples;
-    }
-
     public static int getSampleCount() {
         return historyCount;
     }
