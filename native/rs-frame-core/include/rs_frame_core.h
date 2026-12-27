@@ -84,6 +84,16 @@ int32_t rsfe_estimate_motion_u8(
 
 
 /*
+ * Apply a per-block validity mask to motion_sad in place. Invalid entries
+ * become UINT32_MAX, which midpoint reconstruction treats as unreliable.
+ */
+int32_t rsfe_apply_motion_validity_mask_u8(
+    uint32_t *motion_sad,
+    const uint8_t *motion_valid,
+    size_t block_count
+);
+
+/*
  * Validate forward/backward motion consistency. Each block is marked 1 when
  * both SAD values are within max_sad and the L1 round-trip vector error is
  * within max_roundtrip_error; otherwise it is marked 0.
