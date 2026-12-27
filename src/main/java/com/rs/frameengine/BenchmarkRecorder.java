@@ -93,7 +93,7 @@ public final class BenchmarkRecorder {
             stage = Stage.OPTIMIZING;
             stageStartedAtNanos = System.nanoTime();
             optimizationReport = OptimizationManager.apply(client);
-            finishFlowAfterOptimization();
+            completeFlow(client, false);
         }
     }
 
@@ -102,9 +102,6 @@ public final class BenchmarkRecorder {
         stageStartedAtNanos = System.nanoTime();
     }
 
-    private static void finishFlowAfterOptimization() {
-        finishPending = true;
-    }
 
     private static void completeFlow(Minecraft client, boolean stoppedEarly) {
         active = false;
