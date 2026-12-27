@@ -222,7 +222,7 @@ public final class OptimizationManager {
                     journal.getProperty("sodium.backup", snapshotAvailable ? sodiumBackupName : ""));
 
             if (configExisted && configModified) {
-                if (sodiumBackup == null || !Files.isRegularFile(sodiumBackup)) {
+                if (!reloadWasScheduled && (sodiumBackup == null || !Files.isRegularFile(sodiumBackup))) {
                     throw new IOException("Оригинальная резервная копия Sodium не найдена");
                 }
                 if (hasRuntimeSnapshot && runtimeRestored) {
