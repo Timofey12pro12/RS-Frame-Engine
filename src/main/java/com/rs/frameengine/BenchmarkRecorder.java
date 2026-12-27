@@ -621,7 +621,7 @@ public final class BenchmarkRecorder {
                     .append("frame_generation_failed_passes_during_benchmark,").append(Math.max(0L, FrameGenerationController.getFailedPasses() - frameGenerationFailedAtBenchmarkStart)).append('\n')
                     .append("frame_generation_skipped_slots_during_benchmark,").append(Math.max(0L, FrameGenerationController.getSkippedSlots() - frameGenerationSkippedAtBenchmarkStart)).append('\n')
                     .append("frame_generation_status_at_report,").append(csvValue(FrameGenerationController.getStatus())).append('\n')
-                    .append("frame_generation_measurement_note,").append(csvValue("GPU interpolation draws counted; physical display presentation is not independently confirmed")).append('\n')
+                    .append("frame_generation_measurement_note,").append(csvValue("GPU interpolation draw commands submitted; GPU completion and physical display presentation are not independently confirmed")).append('\n')
                     .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
                     .append("verification_gpu_main_average_ms,").append(formatAverage(verificationGpuMainMs)).append('\n')
                     .append("optimization_committed,").append(optimizationReport.contains("Транзакция оптимизации подтверждена")).append('\n')
