@@ -138,6 +138,7 @@ public final class FrameGenerationController {
             realFrames++;
         } catch (RuntimeException exception) {
             broken = true;
+            failedPasses++;
             skippedSlots += generatedRemaining;
             generatedRemaining = 0;
             status = "GPU frame generation error; disabled until F6 retry";
