@@ -32,6 +32,10 @@ public final class FrameAnalysisWorker {
     private static ByteBuffer motionDx;
     private static ByteBuffer motionDy;
     private static ByteBuffer motionSad;
+    private static ByteBuffer backwardDx;
+    private static ByteBuffer backwardDy;
+    private static ByteBuffer backwardSad;
+    private static ByteBuffer motionValidMask;
     private static int width;
     private static int height;
     private static int rgbaStride;
@@ -48,6 +52,8 @@ public final class FrameAnalysisWorker {
     private static long lastDurationNanos;
     private static int lastSceneMean;
     private static int lastSceneChangedPermille;
+    private static int lastValidBlocks;
+    private static int lastTotalBlocks;
     private static String status = "OFF";
     private static final int[] SCENE_METRICS = new int[2];
 
@@ -120,7 +126,8 @@ public final class FrameAnalysisWorker {
         int blocksX = (newSmallWidth + MOTION_BLOCK_SIZE - 1) / MOTION_BLOCK_SIZE;
         int blocksY = (newSmallHeight + MOTION_BLOCK_SIZE - 1) / MOTION_BLOCK_SIZE;
         long newMotionCount = (long) blocksX * blocksY;
-        long workspaceBytes = newMotionCount * 8L;
+        // Forward + backward dx/dy/SAD plus one byte of validity per block.
+        long workspaceBytes = newMotionCount * 17L;
         long totalBytes = rgbaBytes * 2L + lumaBytes * 2L + smallBytes * 2L + workspaceBytes;
         if (newWidth <= 0 || newHeight <= 0 || rgbaStrideLong > Integer.MAX_VALUE
                 || newMotionCount <= 0 || newMotionCount > Integer.MAX_VALUE
@@ -143,6 +150,10 @@ public final class FrameAnalysisWorker {
             motionDx = direct(count * 2).order(ByteOrder.nativeOrder());
             motionDy = direct(count * 2).order(ByteOrder.nativeOrder());
             motionSad = direct(count * 4).order(ByteOrder.nativeOrder());
+            backwardDx = direct(count * 2).order(ByteOrder.nativeOrder());
+            backwardDy = direct(count * 2).order(ByteOrder.nativeOrder());
+            backwardSad = direct(count * 4).order(ByteOrder.nativeOrder());
+            motionValidMask = direct(count);
             width = newWidth;
             height = newHeight;
             rgbaStride = newRgbaStride;
@@ -233,9 +244,28 @@ public final class FrameAnalysisWorker {
                 MOTION_SEARCH_RADIUS, motionDx, motionDy, motionSad);
         if (result != NativeFrameCore.STATUS_OK) return result;
 
+        // Reverse flow is required to reject vectors that do not return near
+        // their source block. Invalid vectors are marked as unreliable so the
+        // future reconstruction stage can use a conservative fallback.
+        result = NativeFrameCore.estimateMotionFast(latestSmall, previousSmall,
+                smallWidth, smallHeight, smallStride, MOTION_BLOCK_SIZE,
+                MOTION_SEARCH_RADIUS, backwardDx, backwardDy, backwardSad);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+        result = NativeFrameCore.validateBidirectionalMotion(motionDx, motionDy, motionSad,
+                backwardDx, backwardDy, backwardSad, motionCount, 4096, 2, motionValidMask);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+        result = NativeFrameCore.applyMotionValidityMask(motionSad, motionValidMask, motionCount);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+
+        int valid = 0;
+        for (int i = 0; i < motionCount; i++) {
+            if (motionValidMask.get(i) != 0) valid++;
+        }
         synchronized (LOCK) {
             lastSceneMean = SCENE_METRICS[0];
             lastSceneChangedPermille = SCENE_METRICS[1];
+            lastValidBlocks = valid;
+            lastTotalBlocks = motionCount;
         }
         return NativeFrameCore.STATUS_OK;
     }
@@ -259,6 +289,10 @@ public final class FrameAnalysisWorker {
         motionDx = null;
         motionDy = null;
         motionSad = null;
+        backwardDx = null;
+        backwardDy = null;
+        backwardSad = null;
+        motionValidMask = null;
         width = height = rgbaStride = lumaStride = 0;
         smallWidth = smallHeight = smallStride = motionCount = 0;
     }
@@ -273,6 +307,8 @@ public final class FrameAnalysisWorker {
     public static double getLastDurationMs() { synchronized (LOCK) { return lastDurationNanos / 1_000_000.0; } }
     public static int getLastSceneMean() { synchronized (LOCK) { return lastSceneMean; } }
     public static int getLastSceneChangedPermille() { synchronized (LOCK) { return lastSceneChangedPermille; } }
+    public static int getLastValidBlocks() { synchronized (LOCK) { return lastValidBlocks; } }
+    public static int getLastTotalBlocks() { synchronized (LOCK) { return lastTotalBlocks; } }
     public static String getStatus() { synchronized (LOCK) { return status; } }
 
     public static long getWorkspaceBytes() {
@@ -281,7 +317,9 @@ public final class FrameAnalysisWorker {
             return (long) previousRgba.capacity() + latestRgba.capacity()
                     + previousLuma.capacity() + latestLuma.capacity()
                     + previousSmall.capacity() + latestSmall.capacity()
-                    + motionDx.capacity() + motionDy.capacity() + motionSad.capacity();
+                    + motionDx.capacity() + motionDy.capacity() + motionSad.capacity()
+                    + backwardDx.capacity() + backwardDy.capacity() + backwardSad.capacity()
+                    + motionValidMask.capacity();
         }
     }
 }
