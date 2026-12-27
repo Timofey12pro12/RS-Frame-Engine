@@ -100,3 +100,13 @@ The native ABI v3 adds two CPU reference operations ahead of optical-flow estima
 2. `rsfe_measure_scene_change_u8` computes mean luma difference and the percentage of pixels crossing a configurable difference threshold. It provides a simple cut/flash/discontinuity signal so a future frame pipeline can reject unsafe interpolation across abrupt changes.
 
 These operations are source-only native primitives. They are not connected to Java capture buffers, JNI, or the render loop yet. The exhaustive block matcher and midpoint reconstruction remain CPU reference implementations, not a mobile real-time optical-flow backend.
+
+
+## Bounded mobile motion search
+
+The native core now offers two block estimators behind the same output convention:
+
+- `rsfe_estimate_motion_u8`: exhaustive search reference, highest search coverage but potentially very expensive.
+- `rsfe_estimate_motion_fast_u8`: coarse-to-fine eight-neighbour search with at most eight candidate directions per scale and early SAD termination. This sharply reduces candidate count but is approximate and can miss matches in repeated textures or local minima.
+
+The intended mobile pipeline can use the fast estimator for a first pass, reject blocks with high SAD, and fall back to the exhaustive estimator only in small uncertain regions. That hybrid policy is not implemented yet. No native benchmark has been run, so no speedup figure is claimed.
