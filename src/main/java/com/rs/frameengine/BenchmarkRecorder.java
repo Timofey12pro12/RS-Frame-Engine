@@ -2,8 +2,10 @@ package com.rs.frameengine;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -543,11 +545,17 @@ public final class BenchmarkRecorder {
                         .append(String.format(Locale.ROOT, "%.3f", activity.verticalRangeBlocks())).append(',')
                         .append(activity.retries()).append('\n');
             }
-            Files.writeString(file, csv, StandardCharsets.UTF_8);
+            Path temporary = file.resolveSibling(file.getFileName().toString() + ".tmp");
+            Files.writeString(temporary, csv, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
             lastFile = file.toString();
         } catch (IOException exception) {
             lastFile = "Не удалось сохранить CSV";
-            RSFrameEngineClient.LOGGER.warn("Could not save RS Benchmark CSV", exception);
+            RSFrameEngineClient.LOGGER.warn("Could not save RS Benchmark CSV atomically", exception);
         }
     }
 
