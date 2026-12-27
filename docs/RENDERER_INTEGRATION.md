@@ -1,5 +1,7 @@
 # Renderer integration research — MobileGlues
 
+> **Current implementation note (2026-12-28):** The older Stage 2 gate and integration-decision notes below describe the state before the PureScale JAR analysis. RS Frame Engine now contains a source-only GPU color-interpolation path in `FrameGenerationController`: two GPU history targets, a two-sampler fullscreen pipeline, a cancellable `GameRenderer.render` HEAD hook, and two generated slots per real frame (intended x3 cadence). F6 toggles it. It is color blending, not optical flow; successful GPU draws are not confirmed physical presentations. It has not been built or tested on MobileGlues. See [FRAME_GENERATION.md](FRAME_GENERATION.md) for the current design and limitations.
+
 Research snapshot: 2026-12-27
 
 ## Findings
