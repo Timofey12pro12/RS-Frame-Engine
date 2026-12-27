@@ -56,7 +56,7 @@ public final class FrameOverlay {
     private static void renderAssistant(GuiGraphics graphics, Minecraft client) {
         int screenWidth = client.getWindow().getGuiScaledWidth();
         int screenHeight = client.getWindow().getGuiScaledHeight();
-        int width = Math.min(286, screenWidth - 16);
+        int width = Math.min(340, screenWidth - 16);
         int height = 82;
         int left = (screenWidth - width) / 2;
         int top = Math.max(8, screenHeight - height - 14);
@@ -71,7 +71,7 @@ public final class FrameOverlay {
         switch (BenchmarkRecorder.getStage()) {
             case INTRO -> {
                 first = "Привет! Я помощник по оптимизации.";
-                second = "Проверим Minecraft. Ну что, приступаем?";
+                second = "Проверим телефон и Minecraft. Ну что, приступаем?";
             }
             case RUN_JUMP -> {
                 first = "Пробегись по миру вприпрыжку!";
