@@ -18,22 +18,34 @@ public final class RendererProbe {
     private static boolean pixelPackBufferAvailable;
     private static boolean syncObjectsAvailable;
     private static boolean capabilitiesCaptured;
+    private static GLCapabilities ownerCapabilities;
     private static long lastAttemptNanos;
 
     private RendererProbe() {}
 
     public static void captureIfNeeded() {
-        if (captured) return;
         long now = System.nanoTime();
         if (now - lastAttemptNanos < 1_000_000_000L) return;
         lastAttemptNanos = now;
         try {
+            GLCapabilities capabilities = GL.getCapabilities();
+            if (captured && ownerCapabilities == capabilities) return;
+            if (ownerCapabilities != null && ownerCapabilities != capabilities) {
+                // Renderer/context replacement: discard capability flags from the
+                // old context and probe the new one rather than reporting stale data.
+                captured = false;
+                capabilitiesCaptured = false;
+                gpuTimerQueryAvailable = false;
+                pixelPackBufferAvailable = false;
+                syncObjectsAvailable = false;
+                displayName = "Определяется...";
+            }
+
             String renderer = GL11.glGetString(GL11.GL_RENDERER);
             if (renderer == null || renderer.isBlank()) return;
 
-            Set<String> extensions = readExtensions();
+            Set<String> extensions = readExtensions(capabilities);
             boolean mobileGlues = extensions.contains("GL_MG_mobileglues");
-            var capabilities = GL.getCapabilities();
             gpuTimerQueryAvailable = capabilities.OpenGL33 || capabilities.GL_ARB_timer_query;
             // These are prerequisites for a future asynchronous readback ring,
             // not proof that a complete Minecraft frame can be captured.
@@ -45,6 +57,7 @@ public final class RendererProbe {
                     || extensions.contains("GL_APPLE_sync");
             capabilitiesCaptured = true;
             displayName = mobileGlues ? "MobileGlues" : shorten(renderer, 30);
+            ownerCapabilities = capabilities;
             captured = true;
 
             String vendor = GL11.glGetString(GL11.GL_VENDOR);
@@ -63,9 +76,9 @@ public final class RendererProbe {
         }
     }
 
-    private static Set<String> readExtensions() {
+    private static Set<String> readExtensions(GLCapabilities capabilities) {
         Set<String> extensions = new HashSet<>();
-        if (GL.getCapabilities().OpenGL30) {
+        if (capabilities.OpenGL30) {
             int extensionCount = GL11.glGetInteger(GL30.GL_NUM_EXTENSIONS);
             for (int i = 0; i < extensionCount; i++) {
                 String extension = GL30.glGetStringi(GL11.GL_EXTENSIONS, i);
