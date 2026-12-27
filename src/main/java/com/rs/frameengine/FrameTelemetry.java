@@ -31,7 +31,6 @@ public final class FrameTelemetry {
         long now = System.nanoTime();
         if (windowStartNanos == 0L) {
             windowStartNanos = now;
-            framesInWindow = 1;
             lastFrameNanos = now;
             return;
         }
@@ -42,14 +41,14 @@ public final class FrameTelemetry {
                 BenchmarkRecorder.recordFrame(frameTime);
                 sampleIndex = (sampleIndex + 1) % SAMPLE_CAPACITY;
                 sampleCount = Math.min(sampleCount + 1, SAMPLE_CAPACITY);
+                framesInWindow++;
             }
         }
         lastFrameNanos = now;
-        framesInWindow++;
 
         long elapsed = now - windowStartNanos;
         if (elapsed >= 1_000_000_000L) {
-            hudCallbackFps = Math.round(framesInWindow * 1_000_000_000.0f / elapsed);
+            hudCallbackFps = (int) Math.round(framesInWindow * 1_000_000_000.0 / elapsed);
             updateFrameTimeStatistics();
             framesInWindow = 0;
             windowStartNanos = now;
