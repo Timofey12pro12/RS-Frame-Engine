@@ -56,7 +56,7 @@ The first pass is deliberately conservative:
 
 Before applying settings, the optimizer copies the current `options.txt`, RS Frame Engine properties and Sodium configuration (when present) into `config/rs-frame-engine/backups/`. Benchmark CSV reports are written to `config/rs-frame-engine/benchmarks/`.
 
-The flow now records a baseline average callback FPS, applies optimization, then records a second timed verification pass and reports the percentage difference. This is a simple comparison, not a controlled scientific test: world activity, camera direction, chunk loading and thermal state can vary. It does not yet automatically roll back a regression or expose a one-click restore control. Additional mod adapters must be version-aware and must preserve backups. No arbitrary config file should be edited by guessing its schema.
+The flow now records a baseline average callback FPS, applies optimization, then records a second pass repeating all three movement scenarios and reports the percentage difference. This is a simple comparison, not a controlled scientific test: world activity, camera direction, chunk loading and thermal state can vary. It does not yet automatically roll back a regression or expose a one-click restore control. Additional mod adapters must be version-aware and must preserve backups. No arbitrary config file should be edited by guessing its schema.
 
 ## Telemetry and engineering constraints
 
