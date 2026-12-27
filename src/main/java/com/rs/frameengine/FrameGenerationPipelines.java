@@ -1,6 +1,7 @@
 package com.rs.frameengine;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -25,7 +26,9 @@ public final class FrameGenerationPipelines {
             .withSampler("FramePrevious")
             .withSampler("FrameCurrent")
             .withUniform("FrameConfig", UniformType.UNIFORM_BUFFER)
-            .withColorWrite(true)
+            .withColorWrite(true, true)
+            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withDepthWrite(false)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
             .withCull(false)
             .build();
