@@ -6,7 +6,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 ### GPU timer-query capability
 
-The settings screen reports whether the active GL context exposes timer-query support. This is only a capability indicator: GPU time and GPU utilization are not measured yet. On MobileGlues, timer-query exposure depends on backend support and the `enableExtTimerQuery` setting. RS Frame Engine does not display fabricated GPU percentages.
+The renderer probe checks for timestamp-query support, and a four-slot asynchronous query ring measures the GPU duration between Fabric's main-world-pass start/end events. The HUD labels this value `GPU MAIN` in milliseconds. It is not full-frame GPU time, display-present latency, or GPU utilization. On MobileGlues, timer-query exposure depends on backend support and the `enableExtTimerQuery` setting. RS Frame Engine does not display fabricated GPU percentages. This source implementation is not yet compiled or device-validated.
 
 ## Initial target
 
@@ -35,6 +35,7 @@ The settings screen reports whether the active GL context exposes timer-query su
 - Benchmark CSV reports are saved under `config/rs-frame-engine/benchmarks/`, including even incomplete/aborted runs. They contain separate baseline, verification, retry and interrupted frame intervals; explicit optimization-commit and pending-rollback state; average FPS and approximate 1% low for each pass; per-action movement metrics and retry counts; OS/architecture/Java version; JVM heap and renderer identity; plus verification jitter, p95/p99, hitch count and the optimization report.
 - HUD-callback FPS is measured at Minecraft's HUD render callback, even when the performance overlay is hidden. It is not a physical display-present FPS counter.
 - Rolling average frametime, approximate 1% low, jitter and long-frame count.
+- Asynchronous OpenGL timestamp-query ring for GPU main-world-pass duration; unfinished results are never synchronously waited on. This is a scoped pass-time measurement, not GPU utilization.
 - Standalone Rust CPU reference core: grayscale block-motion estimation and experimental RGBA8 midpoint reconstruction with bilinear motion-field interpolation and high-error fallback. It is not connected to Minecraft/MobileGlues and is not a real-time frame-generation backend.
 - Black/red RS performance panel; size, opacity and position can be configured and persisted.
 
