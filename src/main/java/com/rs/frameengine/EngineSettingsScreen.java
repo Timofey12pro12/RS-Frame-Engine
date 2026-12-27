@@ -181,7 +181,7 @@ public final class EngineSettingsScreen extends Screen {
         graphics.fill(panelLeft, panelTop, panelLeft + 2, panelTop + panelHeight,
                 (accentAlpha << 24) | 0x00FF3333);
         graphics.drawString(this.font, "RS PERFORMANCE", panelLeft + 8, panelTop + 5, 0xFFFFFFFF, true);
-        graphics.drawString(this.font, "REAL  " + FrameTelemetry.getRealFps() + " FPS",
+        graphics.drawString(this.font, "HUD FPS  " + FrameTelemetry.getHudCallbackFps() + " FPS",
                 panelLeft + 8, panelTop + 18, 0xFFFFFFFF, true);
         graphics.drawString(this.font, "FRAME  " + Math.round(FrameTelemetry.getAverageFrameTimeMs() * 10.0) / 10.0 + " ms",
                 panelLeft + 8, panelTop + 30, 0xFFCCCCCC, true);
