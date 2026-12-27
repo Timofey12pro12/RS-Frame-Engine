@@ -27,12 +27,20 @@ public final class GpuTimerQueryRing {
     private static int historyCount;
     private static double lastMainPassMs;
     private static double averageMainPassMs;
+    private static long droppedSamples;
 
     private GpuTimerQueryRing() {}
 
     /** Called from WorldRenderEvents.START_MAIN on the render thread. */
     public static void beginMainPass() {
         try {
+            // If END_MAIN was skipped by an interrupted render pass, abandon the
+            // previous timestamp instead of permanently wedging the ring.
+            if (activeSlot >= 0) {
+                SLOTS[activeSlot].pending = false;
+                activeSlot = -1;
+                droppedSamples++;
+            }
             GLCapabilities capabilities = GL.getCapabilities();
             if (!supportsTimestampQueries(capabilities)) return;
             if (!ensureContext(capabilities)) return;
@@ -44,6 +52,7 @@ public final class GpuTimerQueryRing {
             if (selected < 0) return; // Never wait for the GPU; drop this sample.
 
             Slot slot = SLOTS[selected];
+            slot.phase = BenchmarkRecorder.getGpuMeasurementPhase();
             ARBTimerQuery.glQueryCounter(slot.startQuery, ARBTimerQuery.GL_TIMESTAMP);
             activeSlot = selected;
         } catch (RuntimeException exception) {
@@ -122,7 +131,9 @@ public final class GpuTimerQueryRing {
 
             long elapsedNanos = endNanos - startNanos;
             if (elapsedNanos <= 0L || elapsedNanos > 1_000_000_000L) continue;
-            recordSample(elapsedNanos / 1_000_000.0);
+            double elapsedMs = elapsedNanos / 1_000_000.0;
+            recordSample(elapsedMs);
+            BenchmarkRecorder.recordGpuMainPass(slot.phase, elapsedMs);
         }
     }
 
@@ -171,9 +182,14 @@ public final class GpuTimerQueryRing {
         return historyCount;
     }
 
+    public static long getDroppedSampleCount() {
+        return droppedSamples;
+    }
+
     private static final class Slot {
         private int startQuery;
         private int endQuery;
         private boolean pending;
+        private String phase = "other";
     }
 }
