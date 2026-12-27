@@ -210,7 +210,7 @@ public final class EngineSettingsScreen extends Screen {
                 center, 58, 0xFFFFFFFF);
         graphics.drawCenteredString(this.font, "Рендерер: " + RendererProbe.getDisplayName(),
                 center, 80, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "F8 — начать/остановить тест • " + BenchmarkRecorder.getStatusLabel(),
+        graphics.drawCenteredString(this.font, "F7 — начать/остановить тест • " + BenchmarkRecorder.getStatusLabel(),
                 center, 94, BenchmarkRecorder.isRecording() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, BenchmarkRecorder.getLastResult(),
                 center, 106, 0xFFCCCCCC);
