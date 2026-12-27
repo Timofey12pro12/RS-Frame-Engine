@@ -117,6 +117,16 @@ public final class EngineSettingsScreen extends Screen {
         return Component.literal("GPU Readback: " + (EngineConfig.isFrameCaptureEnabled() ? "ВКЛ" : "ВЫКЛ"));
     }
 
+    private static Component analysisLabel() {
+        if (FrameAnalysisWorker.isEnabled() && NativeFrameCore.isAvailable()) {
+            return Component.literal("Native Analysis: ВЫКЛЮЧИТЬ");
+        }
+        if (FrameAnalysisWorker.isEnabled()) {
+            return Component.literal("Native Analysis: JNI НЕДОСТУПЕН");
+        }
+        return Component.literal("Native Analysis: ВКЛЮЧИТЬ");
+    }
+
     private int previewWidth() {
         return PREVIEW_BASE_WIDTH * EngineConfig.getScalePercent() / 100;
     }
@@ -260,6 +270,16 @@ public final class EngineSettingsScreen extends Screen {
                         + Math.round(FrameCaptureReadback.getAllocatedBufferBytes() / 1024.0 / 1024.0)
                         + " / 48 MiB • " + FrameCaptureReadback.getAdaptiveCaptureRateLimitFps() + " FPS cap",
                 center, 208, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "ANALYSIS: " + FrameAnalysisWorker.getStatus()
+                        + " • " + FrameAnalysisWorker.getCompleted() + "/" + FrameAnalysisWorker.getSubmitted()
+                        + " • drop " + FrameAnalysisWorker.getDropped()
+                        + " • " + Math.round(FrameAnalysisWorker.getLastDurationMs() * 10.0) / 10.0 + " ms",
+                center, 236, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "SCENE: mean " + FrameAnalysisWorker.getLastSceneMean()
+                        + " • changed " + FrameAnalysisWorker.getLastSceneChangedPermille() + "‰"
+                        + " • valid " + FrameAnalysisWorker.getLastValidBlocks() + "/" + FrameAnalysisWorker.getLastTotalBlocks()
+                        + " • workspace " + Math.round(FrameAnalysisWorker.getWorkspaceBytes() / 1024.0 / 1024.0 * 10.0) / 10.0 + " MiB",
+                center, 250, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F8 — переключить GPU Readback",
                 center, 222, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
