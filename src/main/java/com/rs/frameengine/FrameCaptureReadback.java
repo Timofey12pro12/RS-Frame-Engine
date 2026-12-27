@@ -434,7 +434,7 @@ public final class FrameCaptureReadback {
         return interval > 0L ? interval / 1_000_000.0 : 0.0;
     }
 
-    private static double getRecentAverageMapCopyMs() {
+    public static double getRecentAverageMapCopyMs() {
         return recentMapCopyCount == 0 ? 0.0
                 : recentMapCopyTotalNanos / (double) recentMapCopyCount / 1_000_000.0;
     }
