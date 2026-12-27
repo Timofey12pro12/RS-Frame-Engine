@@ -547,6 +547,7 @@ public final class BenchmarkRecorder {
                     .append("baseline_gpu_main_samples,").append(baselineGpuMainMs.size()).append('\n')
                     .append("verification_gpu_main_samples,").append(verificationGpuMainMs.size()).append('\n')
                     .append("other_gpu_main_samples,").append(otherGpuMainMs.size()).append('\n')
+                    .append("gpu_main_dropped_samples,").append(GpuTimerQueryRing.getDroppedSampleCount()).append('\n')
                     .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
                     .append("verification_gpu_main_average_ms,").append(formatAverage(verificationGpuMainMs)).append('\n')
                     .append("optimization_committed,").append(optimizationReport.contains("Транзакция оптимизации подтверждена")).append('\n')
