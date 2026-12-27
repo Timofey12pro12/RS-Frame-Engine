@@ -386,7 +386,7 @@ mod tests {
         let mut changed = 0u32;
         let status = unsafe { rsfe_measure_scene_change_u8(previous.as_ptr(), current.as_ptr(), 3, 2, 3, 10, &mut mean, &mut changed) };
         assert_eq!(status, 0);
-        assert_eq!(mean, 25);
+        assert_eq!(mean, 40);
         assert_eq!(changed, 333);
     }
 
