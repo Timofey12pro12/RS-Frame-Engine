@@ -186,6 +186,8 @@ public final class EngineSettingsScreen extends Screen {
         graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 12, 0xFFFF4444);
         graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
                 center, 58, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.font, "Рендерер: " + RendererProbe.getDisplayName(),
+                center, 80, 0xFFCCCCCC);
         int y = Math.max(108, this.height / 2 - 84);
         graphics.drawCenteredString(this.font,
                 "Размер: " + EngineConfig.getScalePercent() + "%  •  Прозрачность: " + opacity + "%",
