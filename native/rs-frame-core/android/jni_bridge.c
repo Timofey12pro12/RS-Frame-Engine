@@ -148,3 +148,103 @@ Java_com_rs_frameengine_NativeFrameCore_nativeEstimateMotionFast(
             (size_t)block_size, (size_t)search_radius,
             (int16_t *)dx_bytes, (int16_t *)dy_bytes, (uint32_t *)sad_bytes_ptr);
 }
+
+JNIEXPORT jint JNICALL
+Java_com_rs_frameengine_NativeFrameCore_nativeValidateBidirectionalMotion(
+        JNIEnv *env, jclass type,
+        jobject fdx_buffer, jobject fdy_buffer, jobject fsad_buffer,
+        jobject bdx_buffer, jobject bdy_buffer, jobject bsad_buffer,
+        jint block_count, jint max_sad, jint max_roundtrip_error, jobject valid_buffer) {
+    (void)type;
+    if (block_count <= 0 || max_sad < 0 || max_roundtrip_error < 0 || max_roundtrip_error > UINT16_MAX)
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    size_t count = (size_t)block_count;
+    if (count > SIZE_MAX / sizeof(int16_t) || count > SIZE_MAX / sizeof(uint32_t))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    size_t vector_bytes = count * sizeof(int16_t);
+    size_t sad_bytes = count * sizeof(uint32_t);
+    int16_t *fdx, *fdy, *bdx, *bdy;
+    uint32_t *fsad, *bsad;
+    uint8_t *valid;
+    if (!get_direct_buffer(env, fdx_buffer, vector_bytes, (uint8_t **)&fdx)
+            || !get_direct_buffer(env, fdy_buffer, vector_bytes, (uint8_t **)&fdy)
+            || !get_direct_buffer(env, fsad_buffer, sad_bytes, (uint8_t **)&fsad)
+            || !get_direct_buffer(env, bdx_buffer, vector_bytes, (uint8_t **)&bdx)
+            || !get_direct_buffer(env, bdy_buffer, vector_bytes, (uint8_t **)&bdy)
+            || !get_direct_buffer(env, bsad_buffer, sad_bytes, (uint8_t **)&bsad)
+            || !get_direct_buffer(env, valid_buffer, count, &valid))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    if (((uintptr_t)fdx % _Alignof(int16_t)) || ((uintptr_t)fdy % _Alignof(int16_t))
+            || ((uintptr_t)bdx % _Alignof(int16_t)) || ((uintptr_t)bdy % _Alignof(int16_t))
+            || ((uintptr_t)fsad % _Alignof(uint32_t)) || ((uintptr_t)bsad % _Alignof(uint32_t))
+            || ranges_overlap(valid, count, fdx, vector_bytes)
+            || ranges_overlap(valid, count, fdy, vector_bytes)
+            || ranges_overlap(valid, count, fsad, sad_bytes)
+            || ranges_overlap(valid, count, bdx, vector_bytes)
+            || ranges_overlap(valid, count, bdy, vector_bytes)
+            || ranges_overlap(valid, count, bsad, sad_bytes))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    return (jint)rsfe_validate_bidirectional_motion_u8(
+            fdx, fdy, fsad, bdx, bdy, bsad, count,
+            (uint32_t)max_sad, (uint16_t)max_roundtrip_error, valid);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_rs_frameengine_NativeFrameCore_nativeApplyMotionValidityMask(
+        JNIEnv *env, jclass type, jobject sad_buffer, jobject valid_buffer, jint block_count) {
+    (void)type;
+    if (block_count <= 0 || (size_t)block_count > SIZE_MAX / sizeof(uint32_t))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    size_t count = (size_t)block_count;
+    size_t sad_bytes = count * sizeof(uint32_t);
+    uint8_t *sad_bytes_ptr, *valid;
+    if (!get_direct_buffer(env, sad_buffer, sad_bytes, &sad_bytes_ptr)
+            || !get_direct_buffer(env, valid_buffer, count, &valid)
+            || ((uintptr_t)sad_bytes_ptr % _Alignof(uint32_t))
+            || ranges_overlap(sad_bytes_ptr, sad_bytes, valid, count))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    return (jint)rsfe_apply_motion_validity_mask_u8(
+            (uint32_t *)sad_bytes_ptr, valid, count);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_rs_frameengine_NativeFrameCore_nativeInterpolateMidpoint(
+        JNIEnv *env, jclass type, jobject frame_a_buffer, jobject frame_b_buffer,
+        jint width, jint height, jint rgba_stride, jint block_size,
+        jobject dx_buffer, jobject dy_buffer, jobject sad_buffer,
+        jint motion_count, jint max_sad, jobject output_buffer) {
+    (void)type;
+    size_t image_bytes;
+    if (!checked_image_bytes(width, height, rgba_stride, 4, &image_bytes)
+            || block_size < 4 || block_size > 32 || motion_count <= 0 || max_sad < 0)
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    size_t blocks_x = ((size_t)width + (size_t)block_size - 1u) / (size_t)block_size;
+    size_t blocks_y = ((size_t)height + (size_t)block_size - 1u) / (size_t)block_size;
+    if (blocks_x > SIZE_MAX / blocks_y || blocks_x * blocks_y != (size_t)motion_count)
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    size_t count = (size_t)motion_count;
+    if (count > SIZE_MAX / sizeof(int16_t) || count > SIZE_MAX / sizeof(uint32_t))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    size_t vector_bytes = count * sizeof(int16_t);
+    size_t sad_bytes = count * sizeof(uint32_t);
+    uint8_t *frame_a, *frame_b, *dx_bytes, *dy_bytes, *sad_bytes_ptr, *output;
+    if (!get_direct_buffer(env, frame_a_buffer, image_bytes, &frame_a)
+            || !get_direct_buffer(env, frame_b_buffer, image_bytes, &frame_b)
+            || !get_direct_buffer(env, dx_buffer, vector_bytes, &dx_bytes)
+            || !get_direct_buffer(env, dy_buffer, vector_bytes, &dy_bytes)
+            || !get_direct_buffer(env, sad_buffer, sad_bytes, &sad_bytes_ptr)
+            || !get_direct_buffer(env, output_buffer, image_bytes, &output))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    if (((uintptr_t)dx_bytes % _Alignof(int16_t)) || ((uintptr_t)dy_bytes % _Alignof(int16_t))
+            || ((uintptr_t)sad_bytes_ptr % _Alignof(uint32_t))
+            || ranges_overlap(output, image_bytes, frame_a, image_bytes)
+            || ranges_overlap(output, image_bytes, frame_b, image_bytes)
+            || ranges_overlap(output, image_bytes, dx_bytes, vector_bytes)
+            || ranges_overlap(output, image_bytes, dy_bytes, vector_bytes)
+            || ranges_overlap(output, image_bytes, sad_bytes_ptr, sad_bytes))
+        return RSFE_STATUS_INVALID_ARGUMENT;
+    return (jint)rsfe_interpolate_midpoint_rgba8(
+            frame_a, frame_b, (size_t)width, (size_t)height, (size_t)rgba_stride,
+            (size_t)block_size, (int16_t *)dx_bytes, (int16_t *)dy_bytes,
+            (uint32_t *)sad_bytes_ptr, count, (uint32_t)max_sad, output);
+}
