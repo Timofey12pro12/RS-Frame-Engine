@@ -8,8 +8,8 @@ The uploaded reference mod, PureScale Normal 1.4.0 for Minecraft 1.21.11, confir
 
 RS Frame Engine now has a first implementation of that route:
 
-1. At the end of a real `GameRenderer.render(DeltaTracker, boolean)` call, it copies the completed RGBA8 main color texture into one of two GPU-owned `TextureTarget` history buffers using `CommandEncoder.copyTextureToTexture`.
-2. On subsequent render-loop calls, a cancellable HEAD hook can draw a generated image into the main target and skip that real render invocation.
+1. At `GameRenderer.renderLevel(DeltaTracker)` RETURN, it copies the completed RGBA8 world color texture into one of two GPU-owned `TextureTarget` history buffers using `CommandEncoder.copyTextureToTexture`.
+2. At `GameRenderer.renderLevel(DeltaTracker)` HEAD, a cancellable hook can draw a generated image into the main target and skip only that world-render invocation. Minecraft continues through post-processing and GUI composition.
 3. Two GPU-generated images are scheduled between real frames, at alpha 1/3 and 2/3 (intended 3x output cadence).
 4. The shader uses two texture samples and one color blend. It does not read pixels back to the CPU, call JNI, or depend on a private MobileGlues EGL function.
 5. F6 toggles frame generation. It is enabled by default and the setting is saved in `config/rs-frame-engine.properties` as `framegen.enabled`.
@@ -29,7 +29,7 @@ The current implementation does not guarantee 60 FPS with shaders. It must be co
 - Unsupported main-target formats or missing copy-source usage stop frame generation rather than attempting a CPU fallback.
 - A runtime GPU failure disables further generation attempts until F6 is toggled to retry.
 - Frame capture/readback and the experimental CPU analysis worker are not part of the generated-frame hot path.
-- Generated frames are not counted as real Minecraft simulation ticks.
+- Generated frames are not counted as real world renders or simulation ticks. The outer `GameRenderer.render` RETURN telemetry still counts completed render-loop slots, including generated ones; this is render-loop output cadence, not a physical display-present measurement.
 
 ## Next technical work
 
