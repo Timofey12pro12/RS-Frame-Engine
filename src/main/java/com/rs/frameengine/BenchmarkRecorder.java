@@ -128,6 +128,7 @@ public final class BenchmarkRecorder {
     public static void tick(Minecraft client) {
         if (!active) return;
         if (!FrameTelemetry.isInWorld()) {
+            recordInterruptedActivity();
             failedSamples.addAll(stageSamples);
             if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS || stage == Stage.VERIFY_WALK) {
                 verificationSamples.clear();
@@ -147,6 +148,7 @@ public final class BenchmarkRecorder {
         }
         if (finishPending) {
             finishPending = false;
+            recordInterruptedActivity();
             failedSamples.addAll(stageSamples);
             if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS
                     || stage == Stage.VERIFY_WALK) {
@@ -311,6 +313,14 @@ public final class BenchmarkRecorder {
         return value;
     }
 
+    private static void recordInterruptedActivity() {
+        if (!isMovementStage(stage) || !activityInitialized) return;
+        double netDistance = Math.hypot(lastPlayerX - stageStartX, lastPlayerZ - stageStartZ);
+        activitySamples.add(new ActivitySample("interrupted", stage.name(), stageTravelBlocks, netDistance,
+                stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
+                stageMaxY - stageMinY, stageRetries));
+    }
+
     private static boolean completeMovementStage(Minecraft client) {
         double netDistance = Math.hypot(lastPlayerX - stageStartX, lastPlayerZ - stageStartZ);
         boolean valid = switch (stage) {
@@ -335,6 +345,10 @@ public final class BenchmarkRecorder {
         }
 
         if (stageRetries < MAX_ACTIVITY_RETRIES) {
+            failedSamples.addAll(stageSamples);
+            activitySamples.add(new ActivitySample("retry", stage.name(), stageTravelBlocks, netDistance,
+                    stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
+                    stageMaxY - stageMinY, stageRetries + 1));
             stageRetries++;
             stageStartedAtNanos = System.nanoTime();
             currentStageDurationNanos = RETRY_STAGE_NANOS;
