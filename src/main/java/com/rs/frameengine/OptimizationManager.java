@@ -213,34 +213,34 @@ public final class OptimizationManager {
                     : Boolean.parseBoolean(journal.getProperty("sodium.configExisted", "false"));
             boolean configModified = sodiumModified
                     || Boolean.parseBoolean(journal.getProperty("sodium.modified", "false"));
+            boolean hasRuntimeSnapshot = journal.stringPropertyNames().stream()
+                    .anyMatch(key -> key.startsWith("sodium.runtime."));
+            Path sodiumBackup = safeSodiumBackupPath(
+                    journal.getProperty("sodium.backup", snapshotAvailable ? sodiumBackupName : ""));
 
-            if (configExisted) {
-                byte[] originalBytes = null;
-                if (snapshotAvailable && sodiumConfigExisted) {
-                    // Prefer the exact bytes captured before the optimization pass.
-                    Path backup = safeSodiumBackupPath(journal.getProperty("sodium.backup", sodiumBackupName));
-                    if (backup != null && Files.isRegularFile(backup)) {
-                        originalBytes = Files.readAllBytes(backup);
-                    }
-                } else {
-                    Path backup = safeSodiumBackupPath(journal.getProperty("sodium.backup", ""));
-                    if (backup != null && Files.isRegularFile(backup)) {
-                        originalBytes = Files.readAllBytes(backup);
-                    }
-                }
-                if (originalBytes == null) {
+            if (configExisted && configModified) {
+                if (sodiumBackup == null || !Files.isRegularFile(sodiumBackup)) {
                     throw new IOException("Оригинальная резервная копия Sodium не найдена");
                 }
-                Files.write(SODIUM_FILE, originalBytes);
-                restored.add("конфиг Sodium");
-            } else if (configModified) {
+                if (hasRuntimeSnapshot && runtimeRestored) {
+                    // The runtime adapter saved only the booleans it changed; keep unrelated user edits.
+                    restored.add("изменённые параметры Sodium восстановлены");
+                } else if (hasRuntimeSnapshot) {
+                    // Runtime fields could not be restored in this process. Put the original
+                    // config back on disk and keep the journal until the next launch reloads it.
+                    Files.write(SODIUM_FILE, Files.readAllBytes(sodiumBackup));
+                    restored.add("исходный конфиг Sodium восстановлен на диске");
+                } else {
+                    // JSON fallback: merge back only keys RS changed, preserving unrelated edits.
+                    restoreSodiumJsonBackup(sodiumBackup);
+                    restored.add("изменённые параметры конфига Sodium восстановлены");
+                }
+            } else if (!configExisted && configModified) {
                 Files.deleteIfExists(SODIUM_FILE);
                 restored.add("новый конфиг Sodium удалён");
             }
             if (runtimeRestored) restored.add("активные параметры Sodium");
 
-            boolean hasRuntimeSnapshot = journal.stringPropertyNames().stream()
-                    .anyMatch(key -> key.startsWith("sodium.runtime."));
             boolean runtimeNeedsRestart = hasRuntimeSnapshot && !runtimeRestored;
             if (runtimeNeedsRestart && !startupRecoveryInProgress) {
                 // The exact original config is already on disk, but this process may still
@@ -307,6 +307,56 @@ public final class OptimizationManager {
         sodiumBackupName = "";
         sodiumOptionsObject = null;
         RUNTIME_SODIUM_SNAPSHOT.clear();
+    }
+
+    private static void restoreSodiumJsonBackup(Path backup) throws IOException {
+        if (startupRecoveryInProgress) {
+            // No user edits can occur between a process crash and this startup recovery.
+            Files.write(SODIUM_FILE, Files.readAllBytes(backup));
+            return;
+        }
+        if (!Files.isRegularFile(SODIUM_FILE)) {
+            // Preserve an intentional deletion made while the Benchmark was running.
+            return;
+        }
+
+        JsonObject original;
+        JsonObject current;
+        try {
+            original = JsonParser.parseString(Files.readString(backup)).getAsJsonObject();
+            current = JsonParser.parseString(Files.readString(SODIUM_FILE)).getAsJsonObject();
+        } catch (RuntimeException exception) {
+            throw new IOException("Не удалось безопасно объединить текущий конфиг Sodium с резервной копией", exception);
+        }
+
+        boolean modified = false;
+        modified |= restoreFalseBoolean(original, current, "performance", "use_entity_culling");
+        modified |= restoreFalseBoolean(original, current, "performance", "animate_only_visible_textures");
+        modified |= restoreFalseBoolean(original, current, "performance", "use_block_face_culling");
+        modified |= restoreFalseBoolean(original, current, "performance", "use_fog_occlusion");
+        modified |= restoreFalseBoolean(original, current, "quality", "hidden_fluid_culling");
+        modified |= restoreFalseBoolean(original, current, "quality", "use_closest_point_entity_sort");
+        if (modified) Files.writeString(SODIUM_FILE, GSON.toJson(current));
+    }
+
+    private static boolean restoreFalseBoolean(JsonObject original, JsonObject current,
+                                               String section, String key) {
+        JsonObject originalSection = childObject(original, section);
+        JsonObject currentSection = childObject(current, section);
+        if (originalSection == null || currentSection == null
+                || !originalSection.has(key) || !currentSection.has(key)
+                || !originalSection.get(key).isJsonPrimitive()
+                || !currentSection.get(key).isJsonPrimitive()
+                || !originalSection.getAsJsonPrimitive(key).isBoolean()
+                || !currentSection.getAsJsonPrimitive(key).isBoolean()) return false;
+
+        boolean originalValue = originalSection.get(key).getAsBoolean();
+        boolean currentValue = currentSection.get(key).getAsBoolean();
+        if (!originalValue && currentValue) {
+            currentSection.addProperty(key, false);
+            return true;
+        }
+        return false;
     }
 
     private static String applySodiumConfig(Minecraft client) throws IOException {
