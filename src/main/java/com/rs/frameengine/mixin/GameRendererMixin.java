@@ -2,6 +2,7 @@ package com.rs.frameengine.mixin;
 
 import com.rs.frameengine.FrameCaptureDiagnostics;
 import com.rs.frameengine.FrameTelemetry;
+import com.rs.frameengine.FrameCaptureReadback;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -21,6 +22,7 @@ public abstract class GameRendererMixin {
         Minecraft client = Minecraft.getInstance();
         // Always notify diagnostics so noRender / target loss clears stale target state.
         FrameCaptureDiagnostics.observeCompletedRender(client);
+        FrameCaptureReadback.captureCompletedRender(client);
         if (!client.noRender) {
             FrameTelemetry.onCompletedRenderFrame();
         }
