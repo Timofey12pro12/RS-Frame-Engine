@@ -97,11 +97,16 @@ pub unsafe extern "C" fn rsfe_estimate_motion_u8(
                         continue;
                     }
                     let mut sad = 0u64;
-                    for row in 0..bh {
+                    // SAD is non-negative. Once a candidate cannot beat the
+                    // current best, stop scanning its remaining pixels.
+                    'rows: for row in 0..bh {
                         let a_start = (y0 + row) * stride + x0;
                         let b_start = (sy + row) * stride + sx;
                         for col in 0..bw {
                             sad += prev[a_start + col].abs_diff(curr[b_start + col]) as u64;
+                            if sad >= best_sad {
+                                break 'rows;
+                            }
                         }
                     }
                     if sad < best_sad {
