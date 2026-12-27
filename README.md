@@ -19,6 +19,7 @@ Advanced Android Minecraft frame-generation and performance engine.
 - HUD overlay registered through Fabric's current HudElementRegistry API.
 - Real FPS estimate measured from the client HUD render loop, including while the overlay is hidden.
 - Rolling average frametime and an approximate 1% low based on the slowest samples in a 120-frame window.
+- Frame-pacing telemetry: standard-deviation jitter and count of long frames (50 ms or more) in the same rolling window.
 - Black/red RS performance panel.
 - F9 keybinding opens the RS settings screen.
 - Overlay can be enabled/disabled.
@@ -32,7 +33,7 @@ Advanced Android Minecraft frame-generation and performance engine.
 
 - Finer scaling controls, true font scaling and additional HUD themes.
 - Real / generated / presented-output FPS counters.
-- Frametime graph, frame pacing and motion-stability controller.
+- Frametime graph, adaptive pacing analysis and motion-stability controller.
 - Guided AutoBenchmark: running+jumping, fast camera turns, and slow walking.
 - Device-aware profiles for Mali, Adreno, and other GPU families.
 - Optional adapters for Sodium, Iris, FerriteCore, and particle optimizers.
@@ -42,7 +43,7 @@ Advanced Android Minecraft frame-generation and performance engine.
 
 Generated FPS must be measured from frames actually submitted for presentation. The overlay must never invent a generated-FPS value. Frame generation cannot replace missing game simulation updates, so extremely low real FPS will still have input-latency and prediction limits.
 
-The current HUD settings screen is an early implementation. Its scale control changes panel geometry and spacing; font glyphs are not yet transformed. Frametime statistics use a rolling 120-frame sample window and are not yet device-validated. No performance claims are made until tested on actual devices.
+The current HUD settings screen is an early implementation. Its scale control changes panel geometry and spacing; font glyphs are not yet transformed. Frametime statistics use a rolling 120-frame sample window and are not yet device-validated. Jitter is the standard deviation of sampled frame intervals; a hitch is counted at 50 ms or longer. These are diagnostic indicators, not an automatic frame limiter or a claim of display-present timing. No performance claims are made until tested on actual devices.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries and milestones.
 
@@ -57,10 +58,11 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 
 1. **Foundation** — project structure, metadata, telemetry and configuration model.
 2. **HUD controls** — F9 screen, enable/disable, 2D position controls, draggable preview, preset positions, scaling, opacity and persistence.
-3. **HUD refinement** — precise scale, font scaling, style and display metrics.
-4. **Benchmark** — guided movement scenarios and frame-time analysis.
-5. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
-6. **Reconstruction prototype** — motion estimation, frame synthesis and pacing.
-7. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
+3. **Frame pacing telemetry** — rolling jitter and long-frame counters; passive diagnostics only.
+4. **HUD refinement** — precise scale, font scaling, style and display metrics.
+5. **Benchmark** — guided movement scenarios and frame-time analysis.
+6. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
+7. **Reconstruction prototype** — motion estimation, frame synthesis and pacing.
+8. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
 
 No APK/JAR build has been run for these changes yet.
