@@ -36,6 +36,7 @@ public final class BenchmarkRecorder {
     private static String lastResult = "Тест ещё не запускался";
     private static String lastFile = "";
     private static String optimizationReport = "";
+    private static boolean stoppedEarly;
     private static long assistantVisibleUntilNanos;
 
     private BenchmarkRecorder() {}
@@ -55,6 +56,7 @@ public final class BenchmarkRecorder {
         lastFile = "";
         optimizationReport = "";
         assistantVisibleUntilNanos = 0L;
+        stoppedEarly = false;
         RSFrameEngineClient.LOGGER.info("RS Benchmark assistant started.");
     }
 
@@ -103,7 +105,8 @@ public final class BenchmarkRecorder {
     }
 
 
-    private static void completeFlow(Minecraft client, boolean stoppedEarly) {
+    private static void completeFlow(Minecraft client, boolean wasStoppedEarly) {
+        stoppedEarly = wasStoppedEarly;
         active = false;
         stage = Stage.COMPLETE;
         assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
@@ -138,7 +141,7 @@ public final class BenchmarkRecorder {
         lastResult = String.format(Locale.ROOT,
                 "%.1f FPS avg | 1%% low %.1f | jitter %.1f ms | p95 %.1f ms | hitches %d",
                 fps, onePercentLow, jitterMs, p95, hitches);
-        saveCsv(fps, onePercentLow, jitterMs, p95, p99, hitches, stoppedEarly);
+        saveCsv(fps, onePercentLow, jitterMs, p95, p99, hitches, wasStoppedEarly);
         RSFrameEngineClient.LOGGER.info("RS Benchmark complete: {}, optimization={}, file={}",
                 lastResult, optimizationReport, lastFile);
     }
@@ -201,15 +204,16 @@ public final class BenchmarkRecorder {
     public static String getAssistantTitle() { return "RS • ПОМОЩНИК ПО ОПТИМИЗАЦИИ"; }
     public static String getAssistantMessage() {
         return switch (stage) {
-            case INTRO -> "Привет! Я помощник по оптимизации. Сейчас проверим Minecraft и подберём настройки. Ну что, приступаем?";
+            case INTRO -> "Привет! Я помощник по оптимизации. Сейчас проверим Minecraft. Ну что, приступаем?";
             case RUN_JUMP -> "Пробегись по миру вприпрыжку! Продолжай двигаться до следующего задания.";
             case CAMERA_TURNS -> "Теперь резко поворачивай камерой в разные стороны.";
             case WALK -> "А теперь спокойно походи по миру. Осталось совсем немного!";
             case OPTIMIZING -> "Анализирую результаты и автоматически применяю безопасные настройки...";
-            case COMPLETE -> "Проверка завершена. Настройки оптимизации применены.";
+            case COMPLETE -> stoppedEarly ? "Тест остановлен досрочно. Оптимизация не запускалась." : "Проверка завершена. Настройки оптимизации применены.";
         };
     }
     public static String getLastResult() { return lastResult; }
     public static String getLastFile() { return lastFile; }
     public static String getOptimizationReport() { return optimizationReport; }
+    public static boolean wasStoppedEarly() { return stoppedEarly; }
 }
