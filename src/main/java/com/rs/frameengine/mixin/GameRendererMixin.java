@@ -1,5 +1,6 @@
 package com.rs.frameengine.mixin;
 
+import com.rs.frameengine.FrameCaptureDiagnostics;
 import com.rs.frameengine.FrameTelemetry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -9,10 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Observes the completed world + GUI composition, before Minecraft's outer
- * frame loop copies/presents the main render target.
- */
+/** Observes completed world + GUI composition before outer-loop presentation. */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Inject(
@@ -20,9 +18,11 @@ public abstract class GameRendererMixin {
             at = @At("RETURN")
     )
     private void rsFrameEngine$afterCompleteRender(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
-        if (!Minecraft.getInstance().noRender) {
+        Minecraft client = Minecraft.getInstance();
+        // Always notify diagnostics so noRender / target loss clears stale target state.
+        FrameCaptureDiagnostics.observeCompletedRender(client);
+        if (!client.noRender) {
             FrameTelemetry.onCompletedRenderFrame();
-            FrameCaptureDiagnostics.observeCompletedRender(Minecraft.getInstance());
         }
     }
 }
