@@ -38,7 +38,7 @@ A deeper inspection of MobileGlues source revision `e341beb88fea57e9e4153d36efa0
 
 The Java-side renderer probe now reports only whether pixel-pack-buffer and GL sync-object capabilities are exposed. The F9 screen labels this as **READBACK prerequisites**, explicitly not as full-frame capture support. It does not allocate buffers, call `glReadPixels`, or submit fences.
 
-This does not solve the central timing problem: Fabric's `END_MAIN` is before particles, clouds, weather and later rendering, while MobileGlues applies FSR at its native presentation boundary. Reading at `END_MAIN` would capture an incomplete scene. Reading after the complete HUD/world render still lacks a documented callback guaranteed to run after all final render work but before MobileGlues' swap. The promising next step is a narrowly scoped, optional PBO experiment only after a true final-frame callback or renderer-side hook is identified; never enable it as frame generation by itself.
+This does not make Fabric's `END_MAIN` suitable for capture: it remains before particles, clouds, weather and later rendering. A separate client Mixin now observes the return of Minecraft 1.21.11 `GameRenderer.render`, after the renderer has drawn the world, screen effects, GUI, overlays, toasts and debug UI into the main render target. The inspected source mirror shows `guiRenderer.render(...)` and frame-resource cleanup immediately before the method returns. This is a much better complete-composition boundary than `END_MAIN`, but it is still pre-presentation: it does not contain MobileGlues' later FSR output, and it is not a public MobileGlues capture/present API. It is now a candidate point for a carefully gated asynchronous readback experiment, subject to confirming the active target, context and backend-native format on the actual renderer. No readback is issued yet, and this hook does not create or submit an intermediate frame.
 
 ## Fabric render-event boundary
 
@@ -50,7 +50,7 @@ These events are useful for renderer diagnostics and carefully scoped in-pass ef
 - display presentation timestamps or swap completion;
 - a supported way to submit an additional frame to MobileGlues' presentation queue.
 
-Therefore, the mod must not treat `END_MAIN`, `AFTER_ENTITIES`, or a HUD callback as a frame-generation injection point. Any future Fabric-side observer must remain non-invasive and must not read back the framebuffer synchronously. A real adapter still requires a renderer-owned API or a maintained native integration at the presentation layer.
+Therefore, the mod must not treat `END_MAIN`, `AFTER_ENTITIES`, or the new `GameRenderer.render` return observer as a frame-generation injection point. The return observer is only a complete-composition timing boundary. Any future Fabric-side observer must remain non-invasive and must not read back the framebuffer synchronously. A real adapter still requires a renderer-owned API or a maintained native integration at the presentation layer.
 
 ## Integration decision
 
@@ -61,6 +61,8 @@ Therefore, the mod must not treat `END_MAIN`, `AFTER_ENTITIES`, or a HUD callbac
 5. Until that exists, RS Frame Engine remains a Fabric-side diagnostics and benchmark mod. Generated FPS and output FPS stay unavailable.
 
 ## Probe status and next milestone
+
+A client Mixin in `GameRendererMixin.java` now samples completed render passes at `GameRenderer.render` return. This is after Minecraft's world and GUI composition, but before outer presentation and MobileGlues FSR. It replaces the earlier HUD-callback FPS sampling; the HUD label is `RENDER FPS`, not display-present FPS. The hook is source-reviewed only and has not been compiled or run on device.
 
 An initial Fabric-side probe is now implemented in `RendererProbe.java`. It reads `GL_RENDERER`, `GL_VENDOR`, `GL_VERSION`, and checks `GL_MG_mobileglues` when the active context supports indexed extension queries. It runs once from the HUD render callback and displays the renderer name in the F9 settings screen. If the extension is hidden, the probe falls back to the renderer string; it does not infer frame-generation support.
 
@@ -87,3 +89,8 @@ Rust does not by itself provide a frame-generation speedup. The dominant constra
 ## Rust native core milestone
 
 A standalone Rust crate is present at `native/rs-frame-core`, with an Android ARM64 target path, a C ABI RGBA8 cross-dissolve primitive, and an exhaustive grayscale block-matching motion-estimation reference. This is only a native-boundary/reference milestone. It is not connected to Minecraft, does not capture frames, and does not yet perform motion-compensated frame reconstruction. The block matcher is a correctness-oriented CPU reference, not a real-time GPU implementation. The Rust Android target is officially supported through cross-compilation with the Android NDK: https://doc.rust-lang.org/rustc/platform-support/android.html
+
+
+## Minecraft 1.21.11 completed-composition hook
+
+The source-reviewed `GameRenderer.render(DeltaTracker, boolean)` method draws the world and post-effects, extracts and renders the GUI (including overlays, toasts and debug UI), closes its frame resources, and then returns. `GameRendererMixin` injects at this method's `RETURN` and calls `FrameTelemetry.onCompletedRenderFrame()`. This provides a whole-composition render-pass interval for Benchmark and the overlay. It does not measure the later outer-loop blit, EGL swap, MobileGlues FSR, or physical display presentation. The inspected source is a community 1.21.11 source mirror, not an official Mojang source distribution: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/net/minecraft/client/renderer/GameRenderer.java
