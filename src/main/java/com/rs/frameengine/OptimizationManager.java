@@ -50,14 +50,14 @@ public final class OptimizationManager {
             }
 
             int oldRender = client.options.renderDistance().get();
-            int newRender = Math.min(oldRender, 6);
+            int newRender = Math.min(oldRender, 5);
             if (newRender != oldRender) {
                 client.options.renderDistance().set(newRender);
                 changes.add("Minecraft: дальность прорисовки " + oldRender + " → " + newRender);
             }
 
             int oldSimulation = client.options.simulationDistance().get();
-            int newSimulation = Math.min(oldSimulation, 4);
+            int newSimulation = Math.min(oldSimulation, 5);
             if (newSimulation != oldSimulation) {
                 client.options.simulationDistance().set(newSimulation);
                 changes.add("Minecraft: дальность симуляции " + oldSimulation + " → " + newSimulation);
