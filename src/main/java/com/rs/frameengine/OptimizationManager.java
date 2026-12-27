@@ -12,6 +12,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -336,7 +337,7 @@ public final class OptimizationManager {
         modified |= restoreFalseBoolean(original, current, "performance", "use_fog_occlusion");
         modified |= restoreFalseBoolean(original, current, "quality", "hidden_fluid_culling");
         modified |= restoreFalseBoolean(original, current, "quality", "use_closest_point_entity_sort");
-        if (modified) Files.writeString(SODIUM_FILE, GSON.toJson(current));
+        if (modified) writeStringAtomically(SODIUM_FILE, GSON.toJson(current));
     }
 
     private static boolean restoreFalseBoolean(JsonObject original, JsonObject current,
@@ -389,7 +390,7 @@ public final class OptimizationManager {
         if (!modified) return "Sodium: подходящие известные параметры уже включены или отсутствуют";
         sodiumModified = true;
         writePendingJournal();
-        Files.writeString(SODIUM_FILE, GSON.toJson(root));
+        writeStringAtomically(SODIUM_FILE, GSON.toJson(root));
         return "Sodium: конфиг сохранён (" + String.join(", ", changed)
                 + "); если игра не подхватит изменения, потребуется перезапуск";
     }
@@ -432,6 +433,10 @@ public final class OptimizationManager {
             return "Sodium: применено в памяти и сохранено (" + String.join(", ", changed) + ")"
                     + (rendererReloaded ? "; рендерер обновлён" : "; отдельным параметрам может понадобиться перезапуск");
         } catch (ReflectiveOperationException | LinkageError exception) {
+            if (!RUNTIME_SODIUM_SNAPSHOT.isEmpty()) {
+                RSFrameEngineClient.LOGGER.warn("Sodium runtime options were partially changed; refusing the config-file fallback.", exception);
+                return "Ошибка оптимизации Sodium runtime: " + exception.getClass().getSimpleName();
+            }
             RSFrameEngineClient.LOGGER.info("Loaded Sodium runtime API unavailable; trying guarded config-file adapter.");
             return null;
         }
@@ -532,7 +537,7 @@ public final class OptimizationManager {
 
     private static void writePendingJournal() throws IOException {
         Properties properties = new Properties();
-        properties.setProperty("schema", "1");
+        properties.setProperty("schema", "2");
         properties.setProperty("created", LocalDateTime.now().toString());
         properties.setProperty("minecraft.renderDistance", Integer.toString(originalRenderDistance));
         properties.setProperty("minecraft.simulationDistance", Integer.toString(originalSimulationDistance));
@@ -550,6 +555,27 @@ public final class OptimizationManager {
                     Boolean.toString(snapshot.value()));
         }
         writePropertiesAtomically(PENDING_FILE, properties);
+    }
+
+    private static void writeStringAtomically(Path target, String content) throws IOException {
+        writeBytesAtomically(target, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void writeBytesAtomically(Path target, byte[] content) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path temporary = target.resolveSibling(target.getFileName().toString() + ".rsfe.tmp");
+        try {
+            Files.write(temporary, content);
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException exception) {
+            try { Files.deleteIfExists(temporary); }
+            catch (IOException cleanupError) { exception.addSuppressed(cleanupError); }
+            throw exception;
+        }
     }
 
     private static void writePropertiesAtomically(Path target, Properties properties) throws IOException {
