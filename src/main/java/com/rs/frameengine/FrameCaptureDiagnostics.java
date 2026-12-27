@@ -44,6 +44,13 @@ public final class FrameCaptureDiagnostics {
         observedFrames++;
     }
 
+    /** Clears world-target observations when Minecraft is not rendering a world. */
+    public static void refreshClientState(Minecraft client) {
+        if (client == null || client.noRender || client.level == null) {
+            resetActiveTarget();
+        }
+    }
+
     private static void resetActiveTarget() {
         observedTarget = null;
         targetWidth = 0;
