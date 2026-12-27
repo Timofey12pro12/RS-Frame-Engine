@@ -17,6 +17,7 @@ Advanced Android Minecraft frame-generation and performance engine.
 
 - Fabric client entrypoint.
 - HUD overlay registered through Fabric's current HudElementRegistry API.
+- Informational OpenGL renderer probe, with MobileGlues extension detection when the extension is exposed; no renderer state is changed.
 - Real FPS estimate measured from the client HUD render loop, including while the overlay is hidden.
 - Rolling average frametime and an approximate 1% low based on the slowest samples in a 120-frame window.
 - Frame-pacing telemetry: standard-deviation jitter and count of long frames (50 ms or more) in the same rolling window.
