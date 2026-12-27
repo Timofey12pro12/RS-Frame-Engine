@@ -185,12 +185,20 @@ public final class BenchmarkRecorder {
                     String rollback = OptimizationManager.rollback(client);
                     optimizationReport += "; " + rollback
                             + " (недостаточно данных для достоверного сравнения)";
-                } else if (optimizedFps < baselineFps * 0.95) {
-                    String rollback = OptimizationManager.rollback(client);
-                    optimizationReport += "; " + rollback
-                            + " (снижение контрольного FPS более чем на 5%)";
                 } else {
-                    optimizationReport += "; " + OptimizationManager.commit();
+                    boolean averageRegressed = optimizedFps < baselineFps * 0.95;
+                    boolean onePercentLowRegressed = baselineOnePercentLow > 0.0
+                            && verificationOnePercentLow > 0.0
+                            && verificationOnePercentLow < baselineOnePercentLow * 0.85;
+                    if (averageRegressed || onePercentLowRegressed) {
+                        String rollback = OptimizationManager.rollback(client);
+                        String reason = averageRegressed
+                                ? "средний FPS снизился более чем на 5%"
+                                : "1% low снизился более чем на 15%";
+                        optimizationReport += "; " + rollback + " (регрессия производительности: " + reason + ")";
+                    } else {
+                        optimizationReport += "; " + OptimizationManager.commit();
+                    }
                 }
                 completeFlow(client, false);
             }
@@ -435,6 +443,8 @@ public final class BenchmarkRecorder {
                     .append("verification_one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", verificationOnePercentLow)).append('\n')
                     .append("verification_change_percent,").append(baselineFps > 0.0 && optimizedFps > 0.0
                             ? String.format(Locale.ROOT, "%.3f", ((optimizedFps - baselineFps) / baselineFps) * 100.0) : "n/a").append('\n')
+                    .append("one_percent_low_change_percent,").append(baselineOnePercentLow > 0.0 && verificationOnePercentLow > 0.0
+                            ? String.format(Locale.ROOT, "%.3f", ((verificationOnePercentLow - baselineOnePercentLow) / baselineOnePercentLow) * 100.0) : "n/a").append('\n')
                     .append("measurement_source,minecraft_hud_render_callback\n")
                     .append("captured_frame_intervals,").append(samples.size()).append('\n')
                     .append("average_fps,").append(String.format(Locale.ROOT, "%.3f", fps)).append('\n')
@@ -550,8 +560,8 @@ public final class BenchmarkRecorder {
             return "Тест остановлен; исходные настройки восстановлены.";
         }
         if (stoppedEarly) return "Тест остановлен до применения оптимизации.";
-        if (optimizationReport.contains("снижение контрольного FPS")) {
-            return "Настройки возвращены: контрольный FPS снизился более чем на 5%.";
+        if (optimizationReport.contains("регрессия производительности")) {
+            return "Настройки возвращены: средний FPS или 1% low ухудшились сверх порога.";
         }
         if (optimizationReport.contains("Ошибка оптимизации")) {
             return "Оптимизация завершилась ошибкой; выполнена попытка восстановления.";
