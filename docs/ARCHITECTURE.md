@@ -14,7 +14,7 @@
 | Module | Responsibility | Status |
 |---|---|---|
 | Fabric client entrypoint | Mod lifecycle | Implemented |
-| Frame telemetry | Count real HUD render frames | Initial implementation |
+| Frame telemetry | FPS, rolling average frametime and approximate 1% low | Initial implementation, uncompiled |
 | RS FPS Overlay | Display real FPS and future generated/output counters | Initial implementation |
 | F9 settings screen | Toggle HUD, adjust scale/opacity, nudge position and select presets | Implemented, uncompiled |
 | Config persistence | Store HUD preferences in config directory | Implemented, uncompiled |
@@ -37,9 +37,9 @@
 
 ## Current HUD behavior
 
-The mod registers a Fabric HudElement using HudElementRegistry. It estimates real FPS from frames reaching the Minecraft HUD render callback. The F9 key opens a settings screen with HUD enable/disable, panel scale (75–150%), background opacity (30–100%), directional position nudges (5% per press), center positioning, seven preset positions and direct dragging of the preview panel. Preferences are stored in `config/rs-frame-engine.properties`.
+The mod registers a Fabric HudElement using HudElementRegistry. It estimates real FPS from frames reaching the Minecraft HUD render callback, even when the overlay is hidden. A rolling 120-frame window provides average frametime and an approximate 1% low based on the slowest samples. The F9 key opens a settings screen with HUD enable/disable, panel scale (75–150%), background opacity (30–100%), directional position nudges (5% per press), center positioning, seven preset positions and direct dragging of the preview panel. Preferences are stored in `config/rs-frame-engine.properties`.
 
-The panel position is represented as normalized X/Y percentages of the available screen travel, so it remains within the visible screen bounds when the GUI dimensions change. Scale currently changes panel geometry and spacing, not font glyph dimensions.
+The panel position is represented as normalized X/Y percentages of the available screen travel, so it remains within the visible screen bounds when the GUI dimensions change. Scale currently changes panel geometry and spacing, not font glyph dimensions. Telemetry calculations have not been validated on the target phone.
 
 Generated and output FPS remain marked unavailable because no generation backend exists yet. Direct pointer dragging is implemented in the settings screen but has not been compiled or device-tested. Android touch-to-mouse behavior remains unverified.
 
