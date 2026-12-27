@@ -45,7 +45,7 @@ Generated FPS must be measured from frames actually submitted for presentation. 
 
 The current HUD settings screen is an early implementation. Its scale control changes panel geometry and spacing; font glyphs are not yet transformed. Frametime statistics use a rolling 120-frame sample window and are not yet device-validated. Jitter is the standard deviation of sampled frame intervals; a hitch is counted at 50 ms or longer. These are diagnostic indicators, not an automatic frame limiter or a claim of display-present timing. No performance claims are made until tested on actual devices.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries and milestones.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries and milestones, and [docs/RENDERER_INTEGRATION.md](docs/RENDERER_INTEGRATION.md) for MobileGlues integration findings.
 
 ## Build requirements
 
