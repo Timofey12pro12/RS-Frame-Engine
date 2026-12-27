@@ -22,6 +22,7 @@ public abstract class GameRendererMixin {
     private void rsFrameEngine$afterCompleteRender(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
         if (!Minecraft.getInstance().noRender) {
             FrameTelemetry.onCompletedRenderFrame();
+            FrameCaptureDiagnostics.observeCompletedRender(Minecraft.getInstance());
         }
     }
 }
