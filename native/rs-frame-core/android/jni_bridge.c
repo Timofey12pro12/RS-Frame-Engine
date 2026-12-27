@@ -2,7 +2,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <limits.h>
-#include <stdint.h>
 #include "rs_frame_core.h"
 
 static int checked_image_bytes(jint width, jint height, jint stride, size_t bytes_per_pixel,
@@ -163,29 +162,30 @@ Java_com_rs_frameengine_NativeFrameCore_nativeValidateBidirectionalMotion(
         return RSFE_STATUS_INVALID_ARGUMENT;
     size_t vector_bytes = count * sizeof(int16_t);
     size_t sad_bytes = count * sizeof(uint32_t);
-    int16_t *fdx, *fdy, *bdx, *bdy;
-    uint32_t *fsad, *bsad;
+    uint8_t *fdx_bytes, *fdy_bytes, *bdx_bytes, *bdy_bytes;
+    uint8_t *fsad_bytes, *bsad_bytes;
     uint8_t *valid;
-    if (!get_direct_buffer(env, fdx_buffer, vector_bytes, (uint8_t **)&fdx)
-            || !get_direct_buffer(env, fdy_buffer, vector_bytes, (uint8_t **)&fdy)
-            || !get_direct_buffer(env, fsad_buffer, sad_bytes, (uint8_t **)&fsad)
-            || !get_direct_buffer(env, bdx_buffer, vector_bytes, (uint8_t **)&bdx)
-            || !get_direct_buffer(env, bdy_buffer, vector_bytes, (uint8_t **)&bdy)
-            || !get_direct_buffer(env, bsad_buffer, sad_bytes, (uint8_t **)&bsad)
+    if (!get_direct_buffer(env, fdx_buffer, vector_bytes, &fdx_bytes)
+            || !get_direct_buffer(env, fdy_buffer, vector_bytes, &fdy_bytes)
+            || !get_direct_buffer(env, fsad_buffer, sad_bytes, &fsad_bytes)
+            || !get_direct_buffer(env, bdx_buffer, vector_bytes, &bdx_bytes)
+            || !get_direct_buffer(env, bdy_buffer, vector_bytes, &bdy_bytes)
+            || !get_direct_buffer(env, bsad_buffer, sad_bytes, &bsad_bytes)
             || !get_direct_buffer(env, valid_buffer, count, &valid))
         return RSFE_STATUS_INVALID_ARGUMENT;
-    if (((uintptr_t)fdx % _Alignof(int16_t)) || ((uintptr_t)fdy % _Alignof(int16_t))
-            || ((uintptr_t)bdx % _Alignof(int16_t)) || ((uintptr_t)bdy % _Alignof(int16_t))
-            || ((uintptr_t)fsad % _Alignof(uint32_t)) || ((uintptr_t)bsad % _Alignof(uint32_t))
-            || ranges_overlap(valid, count, fdx, vector_bytes)
-            || ranges_overlap(valid, count, fdy, vector_bytes)
-            || ranges_overlap(valid, count, fsad, sad_bytes)
-            || ranges_overlap(valid, count, bdx, vector_bytes)
-            || ranges_overlap(valid, count, bdy, vector_bytes)
-            || ranges_overlap(valid, count, bsad, sad_bytes))
+    if (((uintptr_t)fdx_bytes % _Alignof(int16_t)) || ((uintptr_t)fdy_bytes % _Alignof(int16_t))
+            || ((uintptr_t)bdx_bytes % _Alignof(int16_t)) || ((uintptr_t)bdy_bytes % _Alignof(int16_t))
+            || ((uintptr_t)fsad_bytes % _Alignof(uint32_t)) || ((uintptr_t)bsad_bytes % _Alignof(uint32_t))
+            || ranges_overlap(valid, count, fdx_bytes, vector_bytes)
+            || ranges_overlap(valid, count, fdy_bytes, vector_bytes)
+            || ranges_overlap(valid, count, fsad_bytes, sad_bytes)
+            || ranges_overlap(valid, count, bdx_bytes, vector_bytes)
+            || ranges_overlap(valid, count, bdy_bytes, vector_bytes)
+            || ranges_overlap(valid, count, bsad_bytes, sad_bytes))
         return RSFE_STATUS_INVALID_ARGUMENT;
     return (jint)rsfe_validate_bidirectional_motion_u8(
-            fdx, fdy, fsad, bdx, bdy, bsad, count,
+            (int16_t *)fdx_bytes, (int16_t *)fdy_bytes, (uint32_t *)fsad_bytes,
+            (int16_t *)bdx_bytes, (int16_t *)bdy_bytes, (uint32_t *)bsad_bytes, count,
             (uint32_t)max_sad, (uint16_t)max_roundtrip_error, valid);
 }
 
