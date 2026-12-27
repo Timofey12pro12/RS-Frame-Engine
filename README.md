@@ -2,7 +2,7 @@
 
 Advanced Android Minecraft frame-generation and performance engine.
 
-> **Status: early development (0.1.0-dev).** The first real-FPS HUD milestone is implemented. Frame generation, generated-frame counters, AutoBenchmark and renderer integration are not implemented yet.
+> **Status: early development (0.1.0-dev).** The first configurable HUD milestone is implemented. Frame generation, generated-frame counters, AutoBenchmark and renderer integration are not implemented yet.
 
 ## Initial target
 
@@ -17,15 +17,18 @@ Advanced Android Minecraft frame-generation and performance engine.
 
 - Fabric client entrypoint.
 - HUD overlay registered through Fabric's current HudElementRegistry API.
-- Real FPS measurement from the client HUD render loop.
+- Real FPS estimate measured from the client HUD render loop.
 - Black/red RS performance panel.
+- F9 keybinding opens the RS settings screen.
+- Overlay can be enabled/disabled, resized in coarse steps (75–150%), and moved between seven preset screen positions.
+- HUD settings persist in `config/rs-frame-engine.properties`.
 - Generated/output FPS are deliberately shown as unavailable until a real backend submits generated frames.
 
 ## Planned features
 
-- Movable, scalable and configurable FPS overlay.
+- Free drag positioning and finer scaling controls.
 - Real / generated / presented-output FPS counters.
-- Frame pacing and motion-stability controller.
+- Frametime graph, frame pacing and motion-stability controller.
 - Guided AutoBenchmark: running+jumping, fast camera turns, and slow walking.
 - Device-aware profiles for Mali, Adreno, and other GPU families.
 - Optional adapters for Sodium, Iris, FerriteCore, and particle optimizers.
@@ -35,7 +38,7 @@ Advanced Android Minecraft frame-generation and performance engine.
 
 Generated FPS must be measured from frames actually submitted for presentation. The overlay must never invent a generated-FPS value. Frame generation cannot replace missing game simulation updates, so extremely low real FPS will still have input-latency and prediction limits.
 
-The current HUD is an initial implementation, not yet a movable settings screen. No performance claims are made until tested on actual devices.
+The current HUD settings screen is an early implementation. Its scale control changes panel geometry and spacing; font glyphs are not yet transformed. No performance claims are made until tested on actual devices.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries and milestones.
 
@@ -49,8 +52,8 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 ## Development stages
 
 1. **Foundation** — project structure, metadata, telemetry and configuration model.
-2. **HUD (in progress)** — real FPS measurement and initial overlay rendering.
-3. **HUD controls** — F9/settings screen, drag positioning, scaling, style and persistence.
+2. **HUD controls (in progress)** — F9 screen, enable/disable, preset positioning, coarse scaling and persistence.
+3. **HUD refinement** — free dragging, precise scale, style, transparency and display metrics.
 4. **Benchmark** — guided movement scenarios and frame-time analysis.
 5. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
 6. **Reconstruction prototype** — motion estimation, frame synthesis and pacing.
