@@ -36,6 +36,7 @@ public final class BenchmarkRecorder {
     private static String lastResult = "Тест ещё не запускался";
     private static String lastFile = "";
     private static String optimizationReport = "";
+    private static long assistantVisibleUntilNanos;
 
     private BenchmarkRecorder() {}
 
@@ -53,6 +54,7 @@ public final class BenchmarkRecorder {
         stageStartedAtNanos = System.nanoTime();
         lastFile = "";
         optimizationReport = "";
+        assistantVisibleUntilNanos = 0L;
         RSFrameEngineClient.LOGGER.info("RS Benchmark assistant started.");
     }
 
@@ -107,6 +109,7 @@ public final class BenchmarkRecorder {
     private static void completeFlow(Minecraft client, boolean stoppedEarly) {
         active = false;
         stage = Stage.COMPLETE;
+        assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
         finishPending = false;
         if (samples.size() < 10) {
             lastResult = "Недостаточно данных для анализа";
@@ -181,6 +184,7 @@ public final class BenchmarkRecorder {
     }
 
     public static boolean isActive() { return active; }
+    public static boolean isAssistantVisible() { return active || System.nanoTime() < assistantVisibleUntilNanos; }
     public static Stage getStage() { return stage; }
     public static int getStageSecondsRemaining() {
         if (!active) return 0;
