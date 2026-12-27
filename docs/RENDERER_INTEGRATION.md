@@ -26,6 +26,18 @@ The current MobileGlues release documentation advertises Minecraft GPU% reportin
 
 RS Frame Engine now reports only whether timer-query support is exposed by the active GL context: OpenGL 3.3 core timer queries, `GL_ARB_timer_query`, or `GL_EXT_disjoint_timer_query`. This is a capability check, not a GPU utilization measurement. The mod does not yet issue timer queries, calculate GPU busy time, or claim a GPU% value. A future implementation must use a non-blocking query ring, check disjoint/timing validity where applicable, and avoid waiting for unfinished GPU results on the render thread. Timer availability may depend on the MobileGlues backend driver and its `enableExtTimerQuery` setting.
 
+## Fabric render-event boundary
+
+For Minecraft 1.21.11, Fabric's current world-render API separates extraction events from drawing events. The drawing events permit GL calls and are intended for renderer-compatible custom drawing, but they are still points inside the world's render pass. In particular, `END_MAIN` occurs after terrain/entities/translucent terrain and before particles, clouds, weather, and late debug rendering. It is not a completed whole-frame callback and is not the EGL/Vulkan presentation boundary.
+
+These events are useful for renderer diagnostics and carefully scoped in-pass effects. They do not by themselves provide:
+- a stable, owned copy of two consecutive final frames;
+- the renderer's complete post-processing result;
+- display presentation timestamps or swap completion;
+- a supported way to submit an additional frame to MobileGlues' presentation queue.
+
+Therefore, the mod must not treat `END_MAIN`, `AFTER_ENTITIES`, or a HUD callback as a frame-generation injection point. Any future Fabric-side observer must remain non-invasive and must not read back the framebuffer synchronously. A real adapter still requires a renderer-owned API or a maintained native integration at the presentation layer.
+
 ## Integration decision
 
 1. Keep the Fabric mod responsible for Minecraft-side telemetry, UI, benchmark orchestration, and capability reporting.
