@@ -20,6 +20,12 @@ MobileGlues also advertises the following GL extensions when its environment-ide
 
 These extension strings can help identify the renderer from a native GL context when available. They are not proof that a Java mod has a supported capture/injection API; the extensions can be hidden by renderer configuration.
 
+## GPU timing capability — MobileGlues 2.x
+
+The current MobileGlues release documentation advertises Minecraft GPU% reporting. Its native GLES loader detects `GL_EXT_disjoint_timer_query`; when the MobileGlues `enableExtTimerQuery` setting is enabled, it exposes the desktop-facing `GL_ARB_timer_query` and `GL_EXT_timer_query` extensions. The inspected current source files are `MobileGlues-cpp/config/settings.cpp` (revision `43d5dd08245a7d9bdee2f0ff05732fa4fee98c7c`) and `MobileGlues-cpp/gles/loader.cpp` (revision `ccc8e2228ae77716c92a8c96bbb6e9ae71ce43c1`).
+
+RS Frame Engine now reports only whether timer-query support is exposed by the active GL context: OpenGL 3.3 core timer queries, `GL_ARB_timer_query`, or `GL_EXT_disjoint_timer_query`. This is a capability check, not a GPU utilization measurement. The mod does not yet issue timer queries, calculate GPU busy time, or claim a GPU% value. A future implementation must use a non-blocking query ring, check disjoint/timing validity where applicable, and avoid waiting for unfinished GPU results on the render thread. Timer availability may depend on the MobileGlues backend driver and its `enableExtTimerQuery` setting.
+
 ## Integration decision
 
 1. Keep the Fabric mod responsible for Minecraft-side telemetry, UI, benchmark orchestration, and capability reporting.
