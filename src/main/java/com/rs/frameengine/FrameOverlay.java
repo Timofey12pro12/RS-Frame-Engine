@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiGraphics;
  * until a real frame-generation and presentation backend is implemented.
  */
 public final class FrameOverlay {
-    private static final int BASE_WIDTH = 154;
+    private static final int BASE_WIDTH = 190;
     private static final int BASE_HEIGHT = 80;
 
     private FrameOverlay() {}
