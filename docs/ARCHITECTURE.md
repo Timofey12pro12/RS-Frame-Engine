@@ -95,7 +95,7 @@ No automatic GitHub Actions workflow is enabled. Builds are intentionally deferr
 
 ## Frame preprocessing and scene-change gate
 
-The native ABI v4 adds two CPU reference operations ahead of optical-flow estimation:
+The native ABI v4 adds three CPU reference preprocessing operations ahead of optical-flow estimation:
 
 1. `rsfe_rgba8_to_luma_u8` converts captured RGBA8 frames into a stride-aware luma plane. This reduces the data volume consumed by block matching from four channels to one and keeps row-padding semantics explicit.
 2. `rsfe_downsample_luma_box_u8` box-averages the luma plane by a factor of 2–4, including partial edge blocks for odd dimensions. This can reduce later motion-search work substantially, at the cost of fine detail; callers must scale estimated vectors back to source-frame coordinates.
