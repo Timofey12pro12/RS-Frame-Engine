@@ -48,6 +48,8 @@ public final class FrameGenerationController {
     private static int generatedIndex;
     private static long generatedFrames;
     private static long realFrames;
+    private static long failedPasses;
+    private static long skippedSlots;
     private static boolean pipelineTried;
     private static boolean pipelineReady;
     private static boolean broken;
@@ -72,6 +74,8 @@ public final class FrameGenerationController {
 
         float alpha = (generatedIndex + 1.0f) / OUTPUT_FACTOR;
         if (!presentGenerated(client, alpha)) {
+            failedPasses++;
+            skippedSlots += generatedRemaining;
             generatedRemaining = 0;
             return false;
         }
@@ -97,6 +101,7 @@ public final class FrameGenerationController {
             if (source == null || source.isClosed() || source.getFormat() != TextureFormat.RGBA8
                     || (source.usage() & GpuTexture.USAGE_COPY_SRC) == 0) {
                 status = "основная цель не поддерживает RGBA8/COPY_SRC";
+                skippedSlots += generatedRemaining;
                 generatedRemaining = 0;
                 return;
             }
@@ -106,6 +111,7 @@ public final class FrameGenerationController {
             long bytes = Math.multiplyExact(Math.multiplyExact((long) w, (long) h), 4L);
             if (w <= 0 || h <= 0 || bytes > MAX_FRAME_BYTES) {
                 status = "размер кадра превышает безопасный лимит 16 MiB";
+                skippedSlots += generatedRemaining;
                 generatedRemaining = 0;
                 return;
             }
@@ -132,6 +138,7 @@ public final class FrameGenerationController {
             realFrames++;
         } catch (RuntimeException exception) {
             broken = true;
+            skippedSlots += generatedRemaining;
             generatedRemaining = 0;
             status = "GPU frame generation error; disabled until F6 retry";
             RSFrameEngineClient.LOGGER.error("RS Frame Engine GPU frame capture failed", exception);
@@ -150,6 +157,7 @@ public final class FrameGenerationController {
         }
 
         if (ownerDevice != device) {
+            skippedSlots += generatedRemaining;
             // The old GPU context may already be gone. Do not destroy its objects through the new device.
             ownerDevice = device;
             frameA = null;
@@ -277,6 +285,7 @@ public final class FrameGenerationController {
     }
 
     private static void resetHistory() {
+        skippedSlots += generatedRemaining;
         lastRealTarget = -1;
         olderTarget = -1;
         newerTarget = -1;
@@ -287,6 +296,8 @@ public final class FrameGenerationController {
     public static boolean isEnabled() { return EngineConfig.isFrameGenerationEnabled(); }
     public static long getGeneratedFrames() { return generatedFrames; }
     public static long getRealFrames() { return realFrames; }
+    public static long getFailedPasses() { return failedPasses; }
+    public static long getSkippedSlots() { return skippedSlots; }
     public static String getStatus() { return status; }
     public static int getOutputFactor() { return OUTPUT_FACTOR; }
 }
