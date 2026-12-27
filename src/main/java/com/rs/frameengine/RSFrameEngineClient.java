@@ -46,6 +46,10 @@ public final class RSFrameEngineClient implements ClientModInitializer {
                 BenchmarkRecorder.toggle();
             }
             while (EngineKeybindings.TOGGLE_FRAME_GENERATION.consumeClick()) {
+                if (BenchmarkRecorder.isActive()) {
+                    LOGGER.warn("Frame generation cannot be toggled during Benchmark; keep the output workload constant.");
+                    continue;
+                }
                 FrameGenerationController.toggle();
                 LOGGER.info("RS Frame Engine frame generation: {}", FrameGenerationController.isEnabled() ? "enabled" : "disabled");
             }
