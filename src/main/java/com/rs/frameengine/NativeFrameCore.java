@@ -43,7 +43,7 @@ public final class NativeFrameCore {
     public static int rgbaToLuma(ByteBuffer rgba, int width, int height, int rgbaStride,
                                  ByteBuffer luma, int lumaStride) {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
-        if (!isDirect(rgba) || !isDirect(luma) || width <= 0 || height <= 0
+        if (!isDirect(rgba) || !isWritableDirect(luma) || width <= 0 || height <= 0
                 || rgbaStride < (long) width * 4L || lumaStride < width) return -2;
         return nativeRgbaToLuma(rgba, width, height, rgbaStride, luma, lumaStride);
     }
@@ -51,7 +51,7 @@ public final class NativeFrameCore {
     public static int downsampleLuma(ByteBuffer input, int width, int height, int inputStride,
                                      int factor, ByteBuffer output, int outputStride) {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
-        if (!isDirect(input) || !isDirect(output) || width <= 0 || height <= 0
+        if (!isDirect(input) || !isWritableDirect(output) || width <= 0 || height <= 0
                 || inputStride < width || factor < 2 || factor > 4
                 || outputStride < (int) (((long) width + factor - 1L) / factor)) return -2;
         return nativeDownsampleLuma(input, width, height, inputStride, factor, output, outputStride);
@@ -80,7 +80,8 @@ public final class NativeFrameCore {
                                          ByteBuffer dx, ByteBuffer dy, ByteBuffer sad) {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
         if (!isDirect(previous) || !isDirect(current) || !isDirect(dx) || !isDirect(dy)
-                || !isDirect(sad) || width <= 0 || height <= 0 || stride < width
+                || !isWritableDirect(dx) || !isWritableDirect(dy)
+                || !isWritableDirect(sad) || width <= 0 || height <= 0 || stride < width
                 || blockSize < 4 || blockSize > 32 || searchRadius < 0 || searchRadius > 32) return -2;
         return nativeEstimateMotionFast(previous, current, width, height, stride,
                 blockSize, searchRadius, dx, dy, sad);
@@ -94,7 +95,7 @@ public final class NativeFrameCore {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
         if (!isDirect(forwardDx) || !isDirect(forwardDy) || !isDirect(forwardSad)
                 || !isDirect(backwardDx) || !isDirect(backwardDy) || !isDirect(backwardSad)
-                || !isDirect(validMask) || blockCount <= 0 || maxSad < 0
+                || !isWritableDirect(validMask) || blockCount <= 0 || maxSad < 0
                 || maxRoundtripError < 0 || maxRoundtripError > 65535) return -2;
         return nativeValidateBidirectionalMotion(forwardDx, forwardDy, forwardSad,
                 backwardDx, backwardDy, backwardSad, blockCount, maxSad,
@@ -104,7 +105,7 @@ public final class NativeFrameCore {
     /** Applies the validity mask in-place to the forward SAD array. */
     public static int applyMotionValidityMask(ByteBuffer forwardSad, ByteBuffer validMask, int blockCount) {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
-        if (!isDirect(forwardSad) || !isDirect(validMask) || blockCount <= 0) return -2;
+        if (!isWritableDirect(forwardSad) || !isDirect(validMask) || blockCount <= 0) return -2;
         return nativeApplyMotionValidityMask(forwardSad, validMask, blockCount);
     }
 
@@ -114,7 +115,7 @@ public final class NativeFrameCore {
                                           int motionCount, int maxSad, ByteBuffer output) {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
         if (!isDirect(frameA) || !isDirect(frameB) || !isDirect(dx) || !isDirect(dy)
-                || !isDirect(sad) || !isDirect(output) || width <= 0 || height <= 0
+                || !isDirect(sad) || !isWritableDirect(output) || width <= 0 || height <= 0
                 || rgbaStride < (long) width * 4L || blockSize < 4 || blockSize > 32
                 || motionCount <= 0 || maxSad < 0) return -2;
         return nativeInterpolateMidpoint(frameA, frameB, width, height, rgbaStride,
@@ -124,6 +125,10 @@ public final class NativeFrameCore {
     private static boolean isDirect(ByteBuffer buffer) {
         return buffer != null && buffer.isDirect()
                 && buffer.position() == 0 && buffer.limit() == buffer.capacity();
+    }
+
+    private static boolean isWritableDirect(ByteBuffer buffer) {
+        return isDirect(buffer) && !buffer.isReadOnly();
     }
 
     private static native int nativeAbiVersion();
