@@ -19,7 +19,9 @@
 | F9 settings screen | Toggle HUD, adjust scale/opacity, nudge position and select presets | Implemented, uncompiled |
 | Config persistence | Store HUD preferences in config directory | Implemented, uncompiled |
 | Drag positioning | Direct pointer drag in settings preview | Implemented, uncompiled; touch behavior unverified |
-| Frame pacing analysis | Rolling frame-interval jitter and count of intervals ≥50 ms | Initial passive diagnostics, uncompiled |\n| Frame scheduler | Presentation timing and pacing | Planned |
+| Frame pacing analysis | Rolling frame-interval jitter and count of intervals ≥50 ms | Initial passive diagnostics, uncompiled |
+| Renderer probe | Read active GL renderer and exposed MobileGlues extension without changing state | Initial implementation, uncompiled |
+| Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
 | AutoBenchmark | Guided movement tests and measured tuning | Specification |
 | Mobile Optimizer | Device-aware profiles and safe config adapters | Planned |
