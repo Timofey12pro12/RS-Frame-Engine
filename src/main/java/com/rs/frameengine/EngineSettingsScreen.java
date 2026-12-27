@@ -79,6 +79,11 @@ public final class EngineSettingsScreen extends Screen {
             else button.setMessage(benchmarkLabel());
         }).bounds(left, y + 160, buttonWidth, 20).build());
 
+        addRenderableWidget(Button.builder(captureLabel(), button -> {
+            EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
+            button.setMessage(captureLabel());
+        }).bounds(left, y + 186, buttonWidth, 20).build());
+
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
                 .bounds(left, y + 132, buttonWidth, 20).build());
     }
@@ -93,6 +98,10 @@ public final class EngineSettingsScreen extends Screen {
 
     private static Component benchmarkLabel() {
         return Component.literal("Benchmark");
+    }
+
+    private static Component captureLabel() {
+        return Component.literal("GPU Readback: " + (EngineConfig.isFrameCaptureEnabled() ? "ВКЛ" : "ВЫКЛ"));
     }
 
     private int previewWidth() {
@@ -213,12 +222,14 @@ public final class EngineSettingsScreen extends Screen {
                         + " • timer query: " + RendererProbe.getGpuTimerQueryStatus()
                         + " • GPU% недоступен",
                 center, 82, RendererProbe.isGpuTimerQueryAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
-        String readbackStatus = FrameCaptureDiagnostics.getStatus()
+        String readbackStatus = FrameCaptureReadback.getStatus()
                 + " • " + FrameCaptureDiagnostics.getTargetWidth() + "×" + FrameCaptureDiagnostics.getTargetHeight();
-        graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus + " • READBACK OFF",
+        graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus,
                 center, 96, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "MC TARGET: смена #" + FrameCaptureDiagnostics.getTargetGeneration()
-                        + " • наблюдений " + FrameCaptureDiagnostics.getObservedFrameCount(),
+                        + " • кадров " + FrameCaptureDiagnostics.getObservedFrameCount()
+                        + " • GPU readback: " + FrameCaptureReadback.getCompletedFrames()
+                        + " • drop: " + FrameCaptureReadback.getDroppedFrames(),
                 center, 152, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
                 center, 110, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
