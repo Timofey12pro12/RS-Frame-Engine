@@ -429,11 +429,11 @@ public final class FrameCaptureReadback {
         return BASE_CAPTURE_INTERVAL_NANOS;
     }
 
-    public static int getAdaptiveCaptureRateLimitFps() {
+    public static double getAdaptiveCaptureRateLimitFps() {
         double averageCopyMs = getAverageMapCopyMs();
-        if (averageCopyMs >= 8.0) return 5;
-        if (averageCopyMs >= 4.0) return 7;
-        return 15;
+        if (averageCopyMs >= 8.0) return 5.0;
+        if (averageCopyMs >= 4.0) return 7.5;
+        return 15.0;
     }
 
     public static long getFrameBytes() { return frameBytes; }
