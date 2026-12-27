@@ -115,3 +115,8 @@ The intended mobile pipeline can use the fast estimator for a first pass, reject
 ## Bidirectional motion confidence
 
 The native core adds a forward/backward consistency validator. It checks that a forward vector approximately cancels the backward vector at the corresponding block and that both directional SAD scores remain under a caller-supplied threshold. The output is a byte validity mask. This is a conservative rejection signal for mismatches and some disocclusions; it is not a depth-aware occlusion model. The current midpoint reconstruction has not yet been updated to consume this mask.
+
+
+## Native packaging boundary
+
+The Rust crate and its C header are currently maintained as a standalone native component. The Fabric Gradle build does not invoke Cargo, Android NDK, JNI generation, or native-library packaging. The Java capture ring therefore remains independent of the native algorithms. A future integration stage must add reproducible arm64 Android builds, load-time ABI/version checks, JNI ownership rules, and a worker-thread execution boundary before any native analysis is called from the mod.
