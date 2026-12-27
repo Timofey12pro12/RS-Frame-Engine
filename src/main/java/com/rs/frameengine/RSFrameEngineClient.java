@@ -35,6 +35,6 @@ public final class RSFrameEngineClient implements ClientModInitializer {
             BenchmarkRecorder.tick();
         });
 
-        LOGGER.info("RS Frame Engine initialized: F9 settings, F8 AutoBenchmark; frame generation backend is not connected.");
+        LOGGER.info("RS Frame Engine initialized: F9 settings, F7 AutoBenchmark; frame generation backend is not connected.");
     }
 }
