@@ -43,6 +43,7 @@ public final class OptimizationManager {
     private static boolean sodiumConfigExisted;
     private static boolean sodiumModified;
     private static boolean transactionPending;
+    private static boolean startupRecoveryInProgress;
     private static String sodiumBackupName = "";
     private static final List<RuntimeBooleanSnapshot> RUNTIME_SODIUM_SNAPSHOT = new ArrayList<>();
     private static Object sodiumOptionsObject;
@@ -212,13 +213,24 @@ public final class OptimizationManager {
             }
             if (runtimeRestored) restored.add("активные параметры Sodium");
 
-            // The JSON is restored after writing the runtime object, preserving its exact original bytes.
+            boolean hasRuntimeSnapshot = journal.stringPropertyNames().stream()
+                    .anyMatch(key -> key.startsWith("sodium.runtime."));
+            boolean runtimeNeedsRestart = hasRuntimeSnapshot && !runtimeRestored;
+            if (runtimeNeedsRestart && !startupRecoveryInProgress) {
+                // The exact original config is already on disk, but this process may still
+                // hold modified Sodium fields. Keep the journal until the next launch reloads it.
+                return "Откат частичный: исходная конфигурация Sodium восстановлена на диске, "
+                        + "но активные параметры требуют перезапуска. Журнал сохранён.";
+            }
+
+            // During next-launch recovery, the original Sodium config was loaded before
+            // this callback. If reflection is unavailable, that newly loaded state is authoritative.
+            if (runtimeNeedsRestart) {
+                restored.add("исходные параметры Sodium загружены из восстановленной конфигурации");
+            }
+
             Files.deleteIfExists(PENDING_FILE);
             clearMemorySnapshot();
-            if (!runtimeRestored && journal.stringPropertyNames().stream()
-                    .anyMatch(key -> key.startsWith("sodium.runtime."))) {
-                restored.add("параметры Sodium восстановлены на диске; для применения может понадобиться перезапуск");
-            }
             return restored.isEmpty() ? "Откат выполнен: исходные значения уже были установлены"
                     : "Откат выполнен: " + String.join(", ", restored);
         } catch (Exception exception) {
@@ -236,8 +248,13 @@ public final class OptimizationManager {
         sodiumConfigExisted = false;
         RUNTIME_SODIUM_SNAPSHOT.clear();
         sodiumOptionsObject = null;
-        RSFrameEngineClient.LOGGER.warn("Found an unfinished RS Frame Engine optimization transaction; restoring it.");
-        return rollback(client);
+        startupRecoveryInProgress = true;
+        try {
+            RSFrameEngineClient.LOGGER.warn("Found an unfinished RS Frame Engine optimization transaction; restoring it.");
+            return rollback(client);
+        } finally {
+            startupRecoveryInProgress = false;
+        }
     }
 
     public static boolean hasPendingRollback() {
