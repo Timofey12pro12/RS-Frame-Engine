@@ -33,6 +33,7 @@ public final class BenchmarkRecorder {
     private static final List<Long> stageSamples = new ArrayList<>();
     private static final List<Long> baselineSamples = new ArrayList<>();
     private static final List<Long> verificationSamples = new ArrayList<>();
+    private static final List<Long> failedSamples = new ArrayList<>();
     private static final List<ActivitySample> activitySamples = new ArrayList<>();
     private record ActivitySample(String phase, String stage, double travelBlocks, double netDistanceBlocks,
                                    double yawDegrees, double pitchDegrees, int jumps,
@@ -84,6 +85,7 @@ public final class BenchmarkRecorder {
         stageSamples.clear();
         baselineSamples.clear();
         verificationSamples.clear();
+        failedSamples.clear();
         activitySamples.clear();
         baselineOnePercentLow = 0.0;
         verificationOnePercentLow = 0.0;
@@ -124,19 +126,19 @@ public final class BenchmarkRecorder {
     public static void tick(Minecraft client) {
         if (!active) return;
         if (!FrameTelemetry.isInWorld()) {
+            failedSamples.addAll(stageSamples);
+            stageSamples.clear();
             if (OptimizationManager.hasPendingRollback()) {
                 optimizationReport += "; закрытие мира: " + OptimizationManager.rollback(client);
             }
-            active = false;
-            stage = Stage.COMPLETE;
-            finishPending = false;
             stoppedEarly = true;
-            assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
+            completeFlow(client, true);
             lastResult = "Benchmark прерван: мир был закрыт";
             return;
         }
         if (finishPending) {
             finishPending = false;
+            failedSamples.addAll(stageSamples);
             if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS
                     || stage == Stage.VERIFY_WALK) {
                 verificationSamples.clear();
@@ -146,6 +148,7 @@ public final class BenchmarkRecorder {
                 baselineSamples.clear();
                 baselineSamples.addAll(currentPhaseSamples());
             }
+            stageSamples.clear();
             completeFlow(client, true);
             return;
         }
@@ -178,6 +181,7 @@ public final class BenchmarkRecorder {
                     finishPending = false;
                     stoppedEarly = true;
                     assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
+                    completeFlow(client, true);
                     lastResult = "Оптимизация не завершена. Контрольный проход отменён.";
                     return;
                 }
@@ -337,6 +341,11 @@ public final class BenchmarkRecorder {
         activityFailureReason = stageRetryHint.isBlank()
                 ? "Не удалось подтвердить выполнение задания Benchmark."
                 : stageRetryHint + " Попытки закончились.";
+        failedSamples.addAll(stageSamples);
+        activitySamples.add(new ActivitySample("failed", stage.name(), stageTravelBlocks, netDistance,
+                stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
+                stageMaxY - stageMinY, stageRetries));
+        stageSamples.clear();
         if (verification && OptimizationManager.hasPendingRollback()) {
             optimizationReport += "; проверка активности не пройдена: " + OptimizationManager.rollback(client);
         }
@@ -348,6 +357,7 @@ public final class BenchmarkRecorder {
         lastResult = verification
                 ? "Контрольный Benchmark прерван: действия не подтверждены"
                 : "Benchmark прерван: действия не подтверждены; оптимизация не применялась";
+        completeFlow(client, true);
         return false;
     }
 
@@ -365,7 +375,12 @@ public final class BenchmarkRecorder {
         assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
         finishPending = false;
         if (samples.size() < 10) {
-            lastResult = "Недостаточно данных для анализа";
+            lastResult = !activityFailureReason.isBlank()
+                    ? "Неполный Benchmark: " + activityFailureReason
+                    : "Неполный Benchmark: недостаточно данных для анализа";
+            saveCsv(0.0, 0.0, 0.0, 0.0, 0.0, 0, wasStoppedEarly);
+            RSFrameEngineClient.LOGGER.info("RS Benchmark incomplete: {}, optimization={}, file={}",
+                    lastResult, optimizationReport, lastFile);
             return;
         }
         List<Long> sorted = new ArrayList<>(samples);
@@ -439,6 +454,7 @@ public final class BenchmarkRecorder {
             long heapMaxMb = runtime.maxMemory() / (1024L * 1024L);
             csv.append("metric,value\n")
                     .append("flow_completed,").append(!stoppedEarly).append('\n')
+                    .append("activity_failure_reason,").append(csvValue(activityFailureReason)).append('\n')
                     .append("os_name,").append(csvValue(System.getProperty("os.name", "unknown"))).append('\n')
                     .append("os_arch,").append(csvValue(System.getProperty("os.arch", "unknown"))).append('\n')
                     .append("java_version,").append(csvValue(System.getProperty("java.version", "unknown"))).append('\n')
@@ -472,6 +488,7 @@ public final class BenchmarkRecorder {
             if (stoppedEarly && verificationSamples.isEmpty() && baselineSamples.isEmpty()) {
                 appendSamples(csv, "interrupted", samples);
             }
+            appendSamples(csv, "failed_or_interrupted", failedSamples);
             csv.append("\naction_phase,stage,travel_blocks,net_distance_blocks,yaw_degrees,pitch_degrees,jump_events,vertical_range_blocks,retries\n");
             for (ActivitySample activity : activitySamples) {
                 csv.append(activity.phase()).append(',')
