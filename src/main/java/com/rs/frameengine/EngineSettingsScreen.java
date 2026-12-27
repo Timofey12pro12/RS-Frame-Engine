@@ -12,6 +12,8 @@ public final class EngineSettingsScreen extends Screen {
 
     private final Screen parent;
     private boolean draggingPreview;
+    private double dragOffsetX;
+    private double dragOffsetY;
 
     public EngineSettingsScreen(Screen parent) {
         super(Component.literal("RS Frame Engine"));
@@ -98,8 +100,10 @@ public final class EngineSettingsScreen extends Screen {
     private void updatePreviewPosition(double mouseX, double mouseY) {
         int travelX = Math.max(1, this.width - previewWidth());
         int travelY = Math.max(1, this.height - previewHeight());
-        int x = (int) Math.round((mouseX - previewWidth() / 2.0) * 100.0 / travelX);
-        int y = (int) Math.round((mouseY - previewHeight() / 2.0) * 100.0 / travelY);
+        int left = (int) Math.round(mouseX - dragOffsetX);
+        int top = (int) Math.round(mouseY - dragOffsetY);
+        int x = (int) Math.round(left * 100.0 / travelX);
+        int y = (int) Math.round(top * 100.0 / travelY);
         EngineConfig.setPositionPercent(x, y);
     }
 
@@ -110,7 +114,8 @@ public final class EngineSettingsScreen extends Screen {
         if (button == 0 && mouseX >= left && mouseX <= left + previewWidth()
                 && mouseY >= top && mouseY <= top + previewHeight()) {
             draggingPreview = true;
-            updatePreviewPosition(mouseX, mouseY);
+            dragOffsetX = mouseX - left;
+            dragOffsetY = mouseY - top;
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
