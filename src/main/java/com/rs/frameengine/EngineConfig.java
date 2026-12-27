@@ -16,6 +16,9 @@ public final class EngineConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine.properties");
     private static boolean overlayEnabled = true;
     private static int scalePercent = 100;
+    private static int opacityPercent = 85;
+    private static int positionX = 8;
+    private static int positionY = 8;
     private static Position position = Position.TOP_LEFT;
 
     private EngineConfig() {}
@@ -27,8 +30,11 @@ public final class EngineConfig {
             p.load(in);
             overlayEnabled = Boolean.parseBoolean(p.getProperty("overlay.enabled", "true"));
             scalePercent = clamp(Integer.parseInt(p.getProperty("overlay.scale", "100")), 75, 150);
+            opacityPercent = clamp(Integer.parseInt(p.getProperty("overlay.opacity", "85")), 30, 100);
             try { position = Position.valueOf(p.getProperty("overlay.position", "TOP_LEFT")); }
             catch (IllegalArgumentException ignored) { position = Position.TOP_LEFT; }
+            positionX = clamp(Integer.parseInt(p.getProperty("overlay.x", Integer.toString(defaultX(position)))), 0, 100);
+            positionY = clamp(Integer.parseInt(p.getProperty("overlay.y", Integer.toString(defaultY(position)))), 0, 100);
         } catch (IOException | NumberFormatException e) {
             RSFrameEngineClient.LOGGER.warn("Could not read RS Frame Engine config", e);
         }
@@ -38,7 +44,10 @@ public final class EngineConfig {
         Properties p = new Properties();
         p.setProperty("overlay.enabled", Boolean.toString(overlayEnabled));
         p.setProperty("overlay.scale", Integer.toString(scalePercent));
+        p.setProperty("overlay.opacity", Integer.toString(opacityPercent));
         p.setProperty("overlay.position", position.name());
+        p.setProperty("overlay.x", Integer.toString(positionX));
+        p.setProperty("overlay.y", Integer.toString(positionY));
         try {
             Files.createDirectories(FILE.getParent());
             try (OutputStream out = Files.newOutputStream(FILE)) {
@@ -51,10 +60,53 @@ public final class EngineConfig {
 
     public static boolean isOverlayEnabled() { return overlayEnabled; }
     public static void setOverlayEnabled(boolean value) { overlayEnabled = value; save(); }
+
     public static int getScalePercent() { return scalePercent; }
     public static void changeScale(int delta) { scalePercent = clamp(scalePercent + delta, 75, 150); save(); }
+
+    public static int getOpacityPercent() { return opacityPercent; }
+    public static void changeOpacity(int delta) { opacityPercent = clamp(opacityPercent + delta, 30, 100); save(); }
+
     public static Position getPosition() { return position; }
-    public static void nextPosition() { position = Position.values()[(position.ordinal() + 1) % Position.values().length]; save(); }
+
+    /** Move the overlay by a percentage of the currently available screen travel. */
+    public static void movePosition(int dx, int dy) {
+        positionX = clamp(positionX + dx, 0, 100);
+        positionY = clamp(positionY + dy, 0, 100);
+        save();
+    }
+
+    public static void centerPosition() {
+        positionX = 50;
+        positionY = 50;
+        save();
+    }
+
+    public static int getPositionX() { return positionX; }
+    public static int getPositionY() { return positionY; }
+
+    public static void nextPosition() {
+        position = Position.values()[(position.ordinal() + 1) % Position.values().length];
+        positionX = defaultX(position);
+        positionY = defaultY(position);
+        save();
+    }
+
+    private static int defaultX(Position value) {
+        return switch (value) {
+            case TOP_CENTER, CENTER, BOTTOM_CENTER -> 50;
+            case TOP_RIGHT, BOTTOM_RIGHT -> 100;
+            default -> 0;
+        };
+    }
+
+    private static int defaultY(Position value) {
+        return switch (value) {
+            case CENTER -> 50;
+            case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT -> 100;
+            default -> 0;
+        };
+    }
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
