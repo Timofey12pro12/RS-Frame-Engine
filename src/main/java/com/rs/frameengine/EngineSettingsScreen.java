@@ -241,8 +241,8 @@ public final class EngineSettingsScreen extends Screen {
                                 + Math.round(FrameCaptureReadback.getFramePairIntervalMs()) + " ms"
                         : "ожидание двух кадров"),
                 center, 180, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "CPU COPY: avg "
-                        + Math.round(FrameCaptureReadback.getAverageMapCopyMs() * 100.0) / 100.0
+        graphics.drawCenteredString(this.font, "CPU COPY: 8-frame avg "
+                        + Math.round(FrameCaptureReadback.getRecentAverageMapCopyMs() * 100.0) / 100.0
                         + " ms • max " + Math.round(FrameCaptureReadback.getMaxMapCopyMs() * 100.0) / 100.0 + " ms",
                 center, 194, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "READBACK MEM: "
