@@ -1,0 +1,42 @@
+# RS Frame Engine — GPU Frame Generation
+
+Status: source implementation present; **not built, tested, or validated on a device**.
+
+## What is connected now
+
+The uploaded reference mod, PureScale Normal 1.4.0 for Minecraft 1.21.11, confirmed a viable mobile strategy: keep two color frames in GPU render targets, interpolate them in a fullscreen GPU pass, write the result into Minecraft's main render target, and let the normal outer renderer present it. Its MobileGL compatibility path deliberately uses color-only interpolation instead of depth reprojection.
+
+RS Frame Engine now has a first implementation of that route:
+
+1. At the end of a real `GameRenderer.render(DeltaTracker, boolean)` call, it copies the completed RGBA8 main color texture into one of two GPU-owned `TextureTarget` history buffers using `CommandEncoder.copyTextureToTexture`.
+2. On subsequent render-loop calls, a cancellable HEAD hook can draw a generated image into the main target and skip that real render invocation.
+3. Two GPU-generated images are scheduled between real frames, at alpha 1/3 and 2/3 (intended 3x output cadence).
+4. The shader uses two texture samples and one color blend. It does not read pixels back to the CPU, call JNI, or depend on a private MobileGlues EGL function.
+5. F6 toggles frame generation. It is enabled by default and the setting is saved in `config/rs-frame-engine.properties` as `framegen.enabled`.
+6. Benchmark CSV records whether frame generation was enabled and the deltas of real-frame captures and successful GPU interpolation draws.
+
+## Important quality and performance limits
+
+This is a low-cost color blend, **not optical flow or motion-compensated frame generation**. Moving objects, particles, the crosshair, text, and GUI elements can ghost or appear doubled. Shader packs and MobileGlues post-processing compatibility have not been verified. A successful GPU render pass is counted as a generated draw; that counter does not independently prove that the outer renderer swapped/presented the image or that the physical display showed it.
+
+The x3 schedule is a target cadence, not a measured FPS result. If the real renderer sustains 20 FPS and the outer render loop presents both generated slots, x3 could theoretically approach 60 output frames per second. It can still fall short because of GPU copy/render cost, frame pacing, vsync, shader-pack cost, or renderer behavior. If the real render rate is below 20 FPS, x3 alone cannot mathematically reach 60 output FPS.
+
+The current implementation does not guarantee 60 FPS with shaders. It must be compiled and tested on the exact Redmi Note 14 4G / Android 16 / MobileGlues configuration, with the user's shader pack and actual resolution. No FPS result should be claimed until that test is completed.
+
+## Safety and fallback behavior
+
+- Frame history is reset when leaving gameplay or when the target size/device changes.
+- Unsupported main-target formats or missing copy-source usage stop frame generation rather than attempting a CPU fallback.
+- A runtime GPU failure disables further generation attempts until F6 is toggled to retry.
+- Frame capture/readback and the experimental CPU analysis worker are not part of the generated-frame hot path.
+- Generated frames are not counted as real Minecraft simulation ticks.
+
+## Next technical work
+
+1. Build once the user explicitly authorizes it; fix compile/API mismatches before any device test.
+2. Validate that the HEAD render cancellation actually yields an outer presentation on the installed Minecraft renderer.
+3. Verify history texture copies and shader compilation on MobileGlues with shaders enabled.
+4. Measure real render FPS, generated GPU draw time, total output cadence, frame pacing, memory use, and visual artifacts separately.
+5. Only after the color-only backend is stable, consider motion vectors, depth-aware reprojection, separate UI/hand handling, and better frame pacing.
+
+No Gradle, Cargo, test, APK, or CI job has been run for this source update.
