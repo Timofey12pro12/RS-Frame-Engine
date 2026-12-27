@@ -175,7 +175,7 @@ public final class BenchmarkRecorder {
     public static String getPromptLabel() {
         return switch (scenario) {
             case RUN_JUMP -> "RUN + JUMP";
-            case CAMERA_TURNS -> "TURN CAMERA LEFT / RIGHT";
+            case CAMERA_TURNS -> "CAMERA TURNS";
             case SLOW_WALK -> "WALK SLOWLY";
         };
     }
