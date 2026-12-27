@@ -14,12 +14,12 @@
 | Module | Responsibility | Status |
 |---|---|---|
 | Fabric client entrypoint | Mod lifecycle | Implemented |
-| Frame telemetry | FPS, rolling average frametime and approximate 1% low | Initial implementation, uncompiled |
+| Frame telemetry | FPS, rolling average frametime, approximate 1% low, jitter and long-frame count | Initial implementation, uncompiled |
 | RS FPS Overlay | Display real FPS and future generated/output counters | Initial implementation |
 | F9 settings screen | Toggle HUD, adjust scale/opacity, nudge position and select presets | Implemented, uncompiled |
 | Config persistence | Store HUD preferences in config directory | Implemented, uncompiled |
 | Drag positioning | Direct pointer drag in settings preview | Implemented, uncompiled; touch behavior unverified |
-| Frame scheduler | Presentation timing and pacing | Planned |
+| Frame pacing analysis | Rolling frame-interval jitter and count of intervals ≥50 ms | Initial passive diagnostics, uncompiled |\n| Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
 | AutoBenchmark | Guided movement tests and measured tuning | Specification |
 | Mobile Optimizer | Device-aware profiles and safe config adapters | Planned |
@@ -37,9 +37,9 @@
 
 ## Current HUD behavior
 
-The mod registers a Fabric HudElement using HudElementRegistry. It estimates real FPS from frames reaching the Minecraft HUD render callback, even when the overlay is hidden. A rolling 120-frame window provides average frametime and an approximate 1% low based on the slowest samples. The F9 key opens a settings screen with HUD enable/disable, panel scale (75–150%), background opacity (30–100%), directional position nudges (5% per press), center positioning, seven preset positions and direct dragging of the preview panel. Preferences are stored in `config/rs-frame-engine.properties`.
+The mod registers a Fabric HudElement using HudElementRegistry. It estimates real FPS from frames reaching the Minecraft HUD render callback, even when the overlay is hidden. A rolling 120-frame window provides average frametime, an approximate 1% low based on the slowest samples, standard-deviation jitter, and a count of intervals at least 50 ms long. The F9 key opens a settings screen with HUD enable/disable, panel scale (75–150%), background opacity (30–100%), directional position nudges (5% per press), center positioning, seven preset positions and direct dragging of the preview panel. Preferences are stored in `config/rs-frame-engine.properties`.
 
-The panel position is represented as normalized X/Y percentages of the available screen travel, so it remains within the visible screen bounds when the GUI dimensions change. Scale currently changes panel geometry and spacing, not font glyph dimensions. Telemetry calculations have not been validated on the target phone.
+The panel position is represented as normalized X/Y percentages of the available screen travel, so it remains within the visible screen bounds when the GUI dimensions change. Scale currently changes panel geometry and spacing, not font glyph dimensions. Telemetry calculations have not been validated on the target phone. Jitter and hitch values are passive diagnostics only; they do not alter Minecraft's frame cap, sleep timing, or renderer scheduling.
 
 Generated and output FPS remain marked unavailable because no generation backend exists yet. Direct pointer dragging is implemented in the settings screen but has not been compiled or device-tested. Android touch-to-mouse behavior remains unverified.
 
