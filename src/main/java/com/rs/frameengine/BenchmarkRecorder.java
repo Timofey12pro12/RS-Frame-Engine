@@ -621,14 +621,14 @@ public final class BenchmarkRecorder {
         if (optimizationReport.contains("Не удалось удалить журнал")) {
             return "Проверка завершена, но журнал не удалось закрыть. При следующем запуске будет выполнено восстановление.";
         }
+        if (optimizationReport.contains("Откат не завершён")) {
+            return "Откат не завершён. Журнал восстановления сохранён; проверь конфиг перед следующим Benchmark.";
+        }
         if (optimizationReport.contains("недостаточно данных для достоверного сравнения")) {
             return "Недостаточно данных для сравнения. Исходные настройки восстановлены.";
         }
         if (optimizationReport.contains("проходы отличаются:")) {
             return "Проходы получились слишком разными. Настройки восстановлены, сравнение FPS не принято.";
-        }
-        if (optimizationReport.contains("Откат не завершён")) {
-            return "Откат не завершён. Журнал восстановления сохранён; проверь конфиг перед следующим Benchmark.";
         }
         if (optimizationReport.contains("Ошибка оптимизации")) {
             return optimizationReport.contains("Откат не завершён")
