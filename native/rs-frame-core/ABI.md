@@ -62,7 +62,7 @@ Uses a coarse-to-fine eight-neighbour search at descending power-of-two scales. 
 
 ### `rsfe_validate_bidirectional_motion_u8`
 
-Consumes forward and backward block-motion fields. A block is marked valid only if both directional SAD values pass `max_sad` and the L1 round-trip vector error is within `max_roundtrip_error`. This rejects many mismatches and disocclusion candidates, but it is only a heuristic: it does not model depth, visibility, or object boundaries. The validity mask is a separate output and is not yet consumed by the midpoint reconstruction routine.
+Consumes forward and backward block-motion fields. A block is marked valid only if both directional SAD values pass `max_sad` and the L1 round-trip vector error is within `max_roundtrip_error`. This rejects many mismatches and disocclusion candidates, but it is only a heuristic: it does not model depth, visibility, or object boundaries. The validity mask can be passed to `rsfe_apply_motion_validity_mask_u8`, which marks rejected blocks with the `u32::MAX` SAD sentinel consumed by midpoint reconstruction. This is an explicit caller step; validation does not mutate the forward motion field.
 
 
 ### `rsfe_apply_motion_validity_mask_u8`
