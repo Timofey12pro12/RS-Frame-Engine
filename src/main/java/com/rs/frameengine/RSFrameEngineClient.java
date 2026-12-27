@@ -45,6 +45,10 @@ public final class RSFrameEngineClient implements ClientModInitializer {
             while (EngineKeybindings.TOGGLE_BENCHMARK.consumeClick()) {
                 BenchmarkRecorder.toggle();
             }
+            while (EngineKeybindings.TOGGLE_FRAME_GENERATION.consumeClick()) {
+                FrameGenerationController.toggle();
+                LOGGER.info("RS Frame Engine frame generation: {}", FrameGenerationController.isEnabled() ? "enabled" : "disabled");
+            }
             while (EngineKeybindings.TOGGLE_CAPTURE.consumeClick()) {
                 if (BenchmarkRecorder.isActive()) {
                     LOGGER.warn("GPU readback cannot be toggled during Benchmark; keep the capture load constant.");
@@ -66,6 +70,6 @@ public final class RSFrameEngineClient implements ClientModInitializer {
             FrameCaptureDiagnostics.refreshClientState(client);
         });
 
-        LOGGER.info("RS Frame Engine initialized: F9 settings, F8 GPU readback, F7 Benchmark; frame generation backend is not connected.");
+        LOGGER.info("RS Frame Engine initialized: F9 settings, F8 GPU readback, F7 Benchmark, F6 GPU frame generation.");
     }
 }
