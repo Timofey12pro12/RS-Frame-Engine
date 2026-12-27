@@ -4,6 +4,9 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * Reads renderer identity from the active GL context once.
  * This is informational only; it does not modify renderer state.
@@ -11,6 +14,8 @@ import org.lwjgl.opengl.GL30;
 public final class RendererProbe {
     private static boolean captured;
     private static String displayName = "Определяется...";
+    private static boolean gpuTimerQueryAvailable;
+    private static boolean capabilitiesCaptured;
 
     private RendererProbe() {}
 
@@ -20,36 +25,48 @@ public final class RendererProbe {
             String renderer = GL11.glGetString(GL11.GL_RENDERER);
             if (renderer == null || renderer.isBlank()) return;
 
-            boolean mobileGlues = hasMobileGluesExtension();
+            Set<String> extensions = readExtensions();
+            boolean mobileGlues = extensions.contains("GL_MG_mobileglues");
+            gpuTimerQueryAvailable = GL.getCapabilities().OpenGL33
+                    || extensions.contains("GL_ARB_timer_query")
+                    || extensions.contains("GL_EXT_disjoint_timer_query");
+            capabilitiesCaptured = true;
             displayName = mobileGlues ? "MobileGlues" : shorten(renderer, 30);
             captured = true;
 
             String vendor = GL11.glGetString(GL11.GL_VENDOR);
             String version = GL11.glGetString(GL11.GL_VERSION);
             RSFrameEngineClient.LOGGER.info(
-                    "RS Frame Engine renderer probe: renderer={}, vendor={}, version={}, MobileGlues extension={}",
-                    renderer, vendor, version, mobileGlues
+                    "RS Frame Engine renderer probe: renderer={}, vendor={}, version={}, MobileGlues extension={}, GPU timer queries={}",
+                    renderer, vendor, version, mobileGlues, gpuTimerQueryAvailable
             );
         } catch (RuntimeException exception) {
             // A missing/currently unavailable GL context must not break HUD rendering.
             displayName = "Unknown";
+            gpuTimerQueryAvailable = false;
+            capabilitiesCaptured = true;
             captured = true;
             RSFrameEngineClient.LOGGER.debug("Renderer identity probe unavailable", exception);
         }
     }
 
-    private static boolean hasMobileGluesExtension() {
+    private static Set<String> readExtensions() {
+        Set<String> extensions = new HashSet<>();
         if (GL.getCapabilities().OpenGL30) {
             int extensionCount = GL11.glGetInteger(GL30.GL_NUM_EXTENSIONS);
             for (int i = 0; i < extensionCount; i++) {
                 String extension = GL30.glGetStringi(GL11.GL_EXTENSIONS, i);
-                if ("GL_MG_mobileglues".equals(extension)) return true;
+                if (extension != null) extensions.add(extension);
             }
-            return false;
+        } else {
+            String extensionList = GL11.glGetString(GL11.GL_EXTENSIONS);
+            if (extensionList != null && !extensionList.isBlank()) {
+                for (String extension : extensionList.trim().split("\\s+")) {
+                    extensions.add(extension);
+                }
+            }
         }
-
-        String extensions = GL11.glGetString(GL11.GL_EXTENSIONS);
-        return extensions != null && extensions.contains("GL_MG_mobileglues");
+        return extensions;
     }
 
     private static String shorten(String value, int maxLength) {
@@ -65,5 +82,15 @@ public final class RendererProbe {
 
     public static boolean isCaptured() {
         return captured;
+    }
+
+    /** Capability only: no GPU time is measured until an asynchronous query backend is added. */
+    public static boolean isGpuTimerQueryAvailable() {
+        return capabilitiesCaptured && gpuTimerQueryAvailable;
+    }
+
+    public static String getGpuTimerQueryStatus() {
+        if (!capabilitiesCaptured) return "определяется";
+        return gpuTimerQueryAvailable ? "доступны" : "не обнаружены";
     }
 }
