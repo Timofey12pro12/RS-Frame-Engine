@@ -5,9 +5,13 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** First settings screen for the RS HUD. */
+/** HUD settings with a draggable live preview. */
 public final class EngineSettingsScreen extends Screen {
+    private static final int PREVIEW_BASE_WIDTH = 154;
+    private static final int PREVIEW_BASE_HEIGHT = 43;
+
     private final Screen parent;
+    private boolean draggingPreview;
 
     public EngineSettingsScreen(Screen parent) {
         super(Component.literal("RS Frame Engine"));
@@ -20,7 +24,7 @@ public final class EngineSettingsScreen extends Screen {
         int buttonWidth = Math.min(220, this.width - 24);
         int left = center - buttonWidth / 2;
         int half = (buttonWidth - 6) / 2;
-        int y = Math.max(22, this.height / 2 - 104);
+        int y = Math.max(108, this.height / 2 - 84);
 
         addRenderableWidget(Button.builder(overlayLabel(), button -> {
             EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
@@ -54,19 +58,17 @@ public final class EngineSettingsScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("→"), button -> EngineConfig.movePosition(5, 0))
                 .bounds(center + 54, y + 78, 28, 20).build());
 
-        addRenderableWidget(Button.builder(Component.literal("По центру"), button -> EngineConfig.centerPosition())
-                .bounds(left, y + 104, half, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("По центру"), button -> {
+            EngineConfig.centerPosition();
+            refreshScreen();
+        }).bounds(left, y + 104, half, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Следующий пресет"), button -> {
             EngineConfig.nextPosition();
             refreshScreen();
         }).bounds(left + half + 6, y + 104, half, 20).build());
 
-        addDoneButton(left, buttonWidth, y + 132);
-    }
-
-    private void addDoneButton(int left, int width, int y) {
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
-                .bounds(left, y, width, 20).build());
+                .bounds(left, y + 132, buttonWidth, 20).build());
     }
 
     private void refreshScreen() {
@@ -77,14 +79,91 @@ public final class EngineSettingsScreen extends Screen {
         return Component.literal("FPS Overlay: " + (EngineConfig.isOverlayEnabled() ? "ВКЛ" : "ВЫКЛ"));
     }
 
+    private int previewWidth() {
+        return PREVIEW_BASE_WIDTH * EngineConfig.getScalePercent() / 100;
+    }
+
+    private int previewHeight() {
+        return PREVIEW_BASE_HEIGHT * EngineConfig.getScalePercent() / 100;
+    }
+
+    private int previewLeft() {
+        return Math.max(0, this.width - previewWidth()) * EngineConfig.getPositionX() / 100;
+    }
+
+    private int previewTop() {
+        return Math.max(0, this.height - previewHeight()) * EngineConfig.getPositionY() / 100;
+    }
+
+    private void updatePreviewPosition(double mouseX, double mouseY) {
+        int travelX = Math.max(1, this.width - previewWidth());
+        int travelY = Math.max(1, this.height - previewHeight());
+        int x = (int) Math.round((mouseX - previewWidth() / 2.0) * 100.0 / travelX);
+        int y = (int) Math.round((mouseY - previewHeight() / 2.0) * 100.0 / travelY);
+        EngineConfig.setPositionPercent(x, y);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int left = previewLeft();
+        int top = previewTop();
+        if (button == 0 && mouseX >= left && mouseX <= left + previewWidth()
+                && mouseY >= top && mouseY <= top + previewHeight()) {
+            draggingPreview = true;
+            updatePreviewPosition(mouseX, mouseY);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (draggingPreview && button == 0) {
+            updatePreviewPosition(mouseX, mouseY);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (draggingPreview && button == 0) {
+            draggingPreview = false;
+            updatePreviewPosition(mouseX, mouseY);
+            EngineConfig.save();
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         renderBackground(graphics, mouseX, mouseY, delta);
+
         int center = this.width / 2;
-        int y = Math.max(22, this.height / 2 - 104);
-        graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, y - 18, 0xFFFF4444);
+        int panelLeft = previewLeft();
+        int panelTop = previewTop();
+        int panelWidth = previewWidth();
+        int panelHeight = previewHeight();
+        int opacity = EngineConfig.getOpacityPercent();
+        int alpha = 0xD9 * opacity / 100;
+        int accentAlpha = 0xFF * opacity / 100;
+        graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight,
+                (alpha << 24) | 0x00101010);
+        graphics.fill(panelLeft, panelTop, panelLeft + 2, panelTop + panelHeight,
+                (accentAlpha << 24) | 0x00FF3333);
+        graphics.drawString(this.font, "RS PERFORMANCE", panelLeft + 8, panelTop + 5, 0xFFFFFFFF, true);
+        graphics.drawString(this.font, "REAL  " + FrameTelemetry.getRealFps() + " FPS",
+                panelLeft + 8, panelTop + 18, 0xFFFFFFFF, true);
+        graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
+                panelLeft + 8, panelTop + 30, 0xFFFF6666, true);
+
+        graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 12, 0xFFFF4444);
+        graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
+                center, 58, 0xFFFFFFFF);
+        int y = Math.max(108, this.height / 2 - 84);
         graphics.drawCenteredString(this.font,
-                "Размер: " + EngineConfig.getScalePercent() + "%  •  Прозрачность: " + EngineConfig.getOpacityPercent() + "%",
+                "Размер: " + EngineConfig.getScalePercent() + "%  •  Прозрачность: " + opacity + "%",
                 center, y + 72, 0xFFFFFFFF);
         graphics.drawCenteredString(this.font,
                 "Позиция X: " + EngineConfig.getPositionX() + "%  Y: " + EngineConfig.getPositionY() + "%",
