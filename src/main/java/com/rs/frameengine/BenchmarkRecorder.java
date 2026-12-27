@@ -63,6 +63,8 @@ public final class BenchmarkRecorder {
     private static boolean frameGenerationEnabledAtBenchmarkStart;
     private static long frameGenerationGeneratedAtBenchmarkStart;
     private static long frameGenerationRealAtBenchmarkStart;
+    private static long frameGenerationFailedAtBenchmarkStart;
+    private static long frameGenerationSkippedAtBenchmarkStart;
 
     private static Stage stage = Stage.COMPLETE;
     private static boolean active;
@@ -132,6 +134,8 @@ public final class BenchmarkRecorder {
         frameGenerationEnabledAtBenchmarkStart = FrameGenerationController.isEnabled();
         frameGenerationGeneratedAtBenchmarkStart = FrameGenerationController.getGeneratedFrames();
         frameGenerationRealAtBenchmarkStart = FrameGenerationController.getRealFrames();
+        frameGenerationFailedAtBenchmarkStart = FrameGenerationController.getFailedPasses();
+        frameGenerationSkippedAtBenchmarkStart = FrameGenerationController.getSkippedSlots();
         finishPending = false;
         active = true;
         stage = Stage.INTRO;
@@ -614,6 +618,8 @@ public final class BenchmarkRecorder {
                     .append("frame_generation_output_factor,").append(FrameGenerationController.getOutputFactor()).append('\n')
                     .append("frame_generation_gpu_draws_during_benchmark,").append(Math.max(0L, FrameGenerationController.getGeneratedFrames() - frameGenerationGeneratedAtBenchmarkStart)).append('\n')
                     .append("frame_generation_real_frames_during_benchmark,").append(Math.max(0L, FrameGenerationController.getRealFrames() - frameGenerationRealAtBenchmarkStart)).append('\n')
+                    .append("frame_generation_failed_passes_during_benchmark,").append(Math.max(0L, FrameGenerationController.getFailedPasses() - frameGenerationFailedAtBenchmarkStart)).append('\n')
+                    .append("frame_generation_skipped_slots_during_benchmark,").append(Math.max(0L, FrameGenerationController.getSkippedSlots() - frameGenerationSkippedAtBenchmarkStart)).append('\n')
                     .append("frame_generation_status_at_report,").append(csvValue(FrameGenerationController.getStatus())).append('\n')
                     .append("frame_generation_measurement_note,").append(csvValue("GPU interpolation draws counted; physical display presentation is not independently confirmed")).append('\n')
                     .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
