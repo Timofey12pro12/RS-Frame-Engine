@@ -5,7 +5,7 @@ import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 
 /**
- * Measures frames reaching Minecraft's HUD render callback; this is not a display-present counter.
+ * Measures completed GameRenderer render passes after world and GUI composition; this is not a display-present counter.
  * Generated and presented-output counters remain unavailable until a real
  * frame-generation backend is connected.
  */
@@ -23,7 +23,7 @@ public final class FrameTelemetry {
     private static int framesInWindow;
     private static int sampleIndex;
     private static int sampleCount;
-    private static int hudCallbackFps;
+    private static int completedRenderFps;
     private static int onePercentLowFps;
     private static int hitchCount;
     private static double averageFrameTimeMs;
@@ -31,7 +31,7 @@ public final class FrameTelemetry {
 
     private FrameTelemetry() {}
 
-    public static void onHudFrame() {
+    public static void onCompletedRenderFrame() {
         long now = System.nanoTime();
         boolean inWorld = isInWorld();
         if (!worldStateInitialized || inWorld != lastInWorld) {
@@ -124,8 +124,8 @@ public final class FrameTelemetry {
                 : 0;
     }
 
-    /** Approximate callback rate at Minecraft's HUD render hook, not display-present FPS. */
-    public static int getHudCallbackFps() {
+    /** Approximate completed GameRenderer render-pass rate, not display-present FPS. */
+    public static int getCompletedRenderFps() {
         return hudCallbackFps;
     }
 
