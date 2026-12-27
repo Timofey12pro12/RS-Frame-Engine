@@ -4,7 +4,7 @@
 use core::slice;
 
 #[no_mangle]
-pub extern "C" fn rsfe_core_abi_version() -> u32 { 3 }
+pub extern "C" fn rsfe_core_abi_version() -> u32 { 4 }
 
 /// Blend two RGBA8 images. pixel_count is pixels, not bytes.
 /// Returns 0 on success, -1 for null pointers, -2 on size overflow.
@@ -59,6 +59,61 @@ pub unsafe extern "C" fn rsfe_rgba8_to_luma_u8(
             let green = input[offset + 1] as u32;
             let blue = input[offset + 2] as u32;
             output[y * luma_stride + x] = ((54 * red + 183 * green + 19 * blue) >> 8) as u8;
+        }
+    }
+    0
+}
+
+/// Downsample a grayscale plane with a box average. Edge blocks use only
+/// source pixels that exist, so odd dimensions are supported.
+/// Output dimensions are ceil(width/factor) by ceil(height/factor).
+/// factor is restricted to 2..=4; output row padding is preserved.
+/// Input and output allocations must not overlap.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_downsample_luma_box_u8(
+    input: *const u8,
+    width: usize,
+    height: usize,
+    input_stride: usize,
+    factor: usize,
+    output: *mut u8,
+    output_stride: usize,
+) -> i32 {
+    if input.is_null() || output.is_null() { return -1; }
+    if width == 0 || height == 0 || width > isize::MAX as usize
+        || height > isize::MAX as usize || !(2..=4).contains(&factor)
+        || input_stride < width || input_stride > isize::MAX as usize {
+        return -2;
+    }
+    let output_width = width.div_ceil(factor);
+    let output_height = height.div_ceil(factor);
+    if output_stride < output_width || output_stride > isize::MAX as usize {
+        return -2;
+    }
+    let Some(input_len) = input_stride.checked_mul(height) else { return -2; };
+    let Some(output_len) = output_stride.checked_mul(output_height) else { return -2; };
+    if input_len > isize::MAX as usize || output_len > isize::MAX as usize {
+        return -2;
+    }
+
+    let source = slice::from_raw_parts(input, input_len);
+    let destination = slice::from_raw_parts_mut(output, output_len);
+    for out_y in 0..output_height {
+        let start_y = out_y * factor;
+        let end_y = (start_y + factor).min(height);
+        for out_x in 0..output_width {
+            let start_x = out_x * factor;
+            let end_x = (start_x + factor).min(width);
+            let mut sum = 0u32;
+            let mut count = 0u32;
+            for y in start_y..end_y {
+                for x in start_x..end_x {
+                    sum += source[y * input_stride + x] as u32;
+                    count += 1;
+                }
+            }
+            destination[out_y * output_stride + out_x] =
+                ((sum + count / 2) / count) as u8;
         }
     }
     0
@@ -563,6 +618,35 @@ mod tests {
     }
 
     #[test]
+    fn box_downsample_handles_odd_dimensions_and_padding() {
+        let input = [
+            10u8, 20, 30, 40, 91,
+            50, 60, 70, 80, 92,
+            90, 100, 110, 120, 93,
+        ];
+        let mut output = [0xEEu8; 6];
+        let status = unsafe {
+            rsfe_downsample_luma_box_u8(
+                input.as_ptr(), 4, 3, 5, 2, output.as_mut_ptr(), 3
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(output, [35, 55, 0xEE, 95, 115, 0xEE]);
+    }
+
+    #[test]
+    fn box_downsample_rejects_invalid_factor() {
+        let input = [1u8; 4];
+        let mut output = [0u8; 1];
+        let status = unsafe {
+            rsfe_downsample_luma_box_u8(
+                input.as_ptr(), 2, 2, 2, 1, output.as_mut_ptr(), 1
+            )
+        };
+        assert_eq!(status, -2);
+    }
+
+    #[test]
     fn scene_change_reports_mean_and_changed_pixel_ratio() {
         let previous = [10u8,10,10,10,200,200];
         let current = [10u8,20,40,10,200,0];
@@ -594,7 +678,7 @@ mod tests {
 
     #[test]
     fn reports_current_abi_version() {
-        assert_eq!(rsfe_core_abi_version(), 3);
+        assert_eq!(rsfe_core_abi_version(), 4);
     }
 
     #[test]
