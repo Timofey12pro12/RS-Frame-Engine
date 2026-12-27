@@ -215,11 +215,12 @@ public final class BenchmarkRecorder {
                 verificationSamples.clear();
                 verificationSamples.addAll(samples);
                 String activityMismatch = movementComparisonProblem();
-                if (baselineFps <= 0.0 || optimizedFps <= 0.0 || samples.size() < 10
+                if (baselineFps <= 0.0 || optimizedFps <= 0.0
+                        || baselineSamples.size() < 10 || verificationSamples.size() < 10
                         || !activityMismatch.isEmpty()) {
                     String rollback = OptimizationManager.rollback(client);
                     String reason = activityMismatch.isEmpty()
-                            ? "недостаточно данных для достоверного сравнения"
+                            ? "недостаточно данных в исходном или контрольном проходе"
                             : "проходы отличаются: " + activityMismatch;
                     optimizationReport += "; " + rollback + " (" + reason + ")";
                 } else {
