@@ -30,7 +30,7 @@ public final class EngineSettingsScreen extends Screen {
         int buttonWidth = Math.min(220, this.width - 24);
         int left = center - buttonWidth / 2;
         int half = (buttonWidth - 6) / 2;
-        int y = Math.max(132, this.height / 2 - 70);
+        int y = Math.max(132, this.height / 2 - 42);
 
         addRenderableWidget(Button.builder(overlayLabel(), button -> {
             EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
@@ -208,13 +208,10 @@ public final class EngineSettingsScreen extends Screen {
                 center, 108, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, BenchmarkRecorder.getLastResult(),
                 center, 122, 0xFFCCCCCC);
-        int y = Math.max(132, this.height / 2 - 70);
         graphics.drawCenteredString(this.font,
-                "Размер: " + EngineConfig.getScalePercent() + "%  •  Прозрачность: " + opacity + "%",
-                center, y + 72, 0xFFFFFFFF);
-        graphics.drawCenteredString(this.font,
-                "Позиция X: " + EngineConfig.getPositionX() + "%  Y: " + EngineConfig.getPositionY() + "%",
-                center, y + 124, 0xFFCCCCCC);
+                "Размер " + EngineConfig.getScalePercent() + "% • Прозрачность " + opacity
+                        + "% • Позиция " + EngineConfig.getPositionX() + "/" + EngineConfig.getPositionY(),
+                center, 120, 0xFFCCCCCC);
         super.render(graphics, mouseX, mouseY, delta);
     }
 
