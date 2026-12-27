@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 /** HUD settings with a draggable live preview. */
 public final class EngineSettingsScreen extends Screen {
     private static final int PREVIEW_BASE_WIDTH = 190;
-    private static final int PREVIEW_BASE_HEIGHT = 94;
+    private static final int PREVIEW_BASE_HEIGHT = 106;
 
     private final Screen parent;
     private boolean draggingPreview;
@@ -192,26 +192,35 @@ public final class EngineSettingsScreen extends Screen {
             graphics.drawString(this.font, "JITTER  " + String.format(java.util.Locale.ROOT, "%.1f", FrameTelemetry.getFrameTimeJitterMs())
                             + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
                     panelLeft + 8, panelTop + 54, 0xFFCCCCCC, true);
+            String gpuMain = GpuTimerQueryRing.hasSamples()
+                    ? Math.round(GpuTimerQueryRing.getLastMainPassMs() * 10.0) / 10.0 + " ms"
+                    : "--";
+            graphics.drawString(this.font, "GPU MAIN  " + gpuMain,
+                    panelLeft + 8, panelTop + 66, 0xFFCCCCCC, true);
             graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
-                    panelLeft + 8, panelTop + 66, 0xFFFF6666, true);
+                    panelLeft + 8, panelTop + 78, 0xFFFF6666, true);
         }
 
-        graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 12, 0xFFFF4444);
+        graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 10, 0xFFFF4444);
         graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
-                center, 58, 0xFFFFFFFF);
+                center, 48, 0xFFFFFFFF);
         graphics.drawCenteredString(this.font, "Рендерер: " + RendererProbe.getDisplayName(),
-                center, 80, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "GPU timer query: " + RendererProbe.getGpuTimerQueryStatus()
-                        + " (GPU% ещё не измеряется)",
-                center, 94, RendererProbe.isGpuTimerQueryAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
+                center, 68, 0xFFCCCCCC);
+        String gpuMainStatus = GpuTimerQueryRing.hasSamples()
+                ? Math.round(GpuTimerQueryRing.getLastMainPassMs() * 10.0) / 10.0 + " ms"
+                : "ожидание";
+        graphics.drawCenteredString(this.font, "GPU MAIN: " + gpuMainStatus
+                        + " • timer query: " + RendererProbe.getGpuTimerQueryStatus()
+                        + " • GPU% недоступен",
+                center, 82, RendererProbe.isGpuTimerQueryAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
-                center, 108, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, BenchmarkRecorder.getLastResult(),
-                center, 122, 0xFFCCCCCC);
+                center, 96, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font,
                 "Размер " + EngineConfig.getScalePercent() + "% • Прозрачность " + opacity
                         + "% • Позиция " + EngineConfig.getPositionX() + "/" + EngineConfig.getPositionY(),
-                center, 120, 0xFFCCCCCC);
+                center, 110, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, BenchmarkRecorder.getLastResult(),
+                center, 124, 0xFFCCCCCC);
         super.render(graphics, mouseX, mouseY, delta);
     }
 
