@@ -1,6 +1,12 @@
 package com.rs.frameengine;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 
 /**
  * Optional JNI facade for the standalone rs-frame-core ABI.
@@ -22,14 +28,51 @@ public final class NativeFrameCore {
     public static synchronized boolean load() {
         if (loadState != 0) return loadState == 1;
         try {
-            System.loadLibrary("rs_frame_jni");
+            try {
+                System.loadLibrary("rs_frame_jni");
+            } catch (LinkageError | SecurityException systemPathFailure) {
+                loadBundledAndroidLibraries();
+            }
             detectedAbiVersion = nativeAbiVersion();
             loadState = detectedAbiVersion == ABI_VERSION ? 1 : -1;
-        } catch (LinkageError | SecurityException exception) {
+        } catch (IOException | LinkageError | SecurityException exception) {
             detectedAbiVersion = -1;
             loadState = -1;
         }
         return loadState == 1;
+    }
+
+    /**
+     * Best-effort fallback for launchers that do not add mod resources to
+     * java.library.path. Both libraries are extracted to the process temp
+     * directory and loaded by absolute path; failure remains non-fatal.
+     */
+    private static void loadBundledAndroidLibraries() throws IOException {
+        String architecture = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        String abi;
+        if (architecture.equals("aarch64") || architecture.equals("arm64")) {
+            abi = "arm64-v8a";
+        } else {
+            throw new IOException("Unsupported bundled native ABI: " + architecture);
+        }
+
+        String resourceRoot = "/META-INF/native/" + abi + "/";
+        Path directory = Files.createTempDirectory("rs-frame-engine-native-");
+        Path core = extractNativeResource(resourceRoot + "librs_frame_core.so", directory);
+        Path bridge = extractNativeResource(resourceRoot + "librs_frame_jni.so", directory);
+
+        // Load the Rust dependency first so the JNI bridge can resolve its SONAME.
+        System.load(core.toAbsolutePath().toString());
+        System.load(bridge.toAbsolutePath().toString());
+    }
+
+    private static Path extractNativeResource(String resource, Path directory) throws IOException {
+        Path output = directory.resolve(resource.substring(resource.lastIndexOf('/') + 1));
+        try (InputStream input = NativeFrameCore.class.getResourceAsStream(resource)) {
+            if (input == null) throw new IOException("Missing bundled native resource: " + resource);
+            Files.copy(input, output, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return output;
     }
 
     public static boolean isAvailable() {
