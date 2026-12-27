@@ -54,7 +54,7 @@ public final class BenchmarkRecorder {
     private static long captureMapCopySamplesAtBenchmarkStart;
     private static long captureMapCopyTotalNanosAtBenchmarkStart;
     private static long captureReservedBytesAtBenchmarkStart;
-    private static int captureRateLimitAtBenchmarkStart;
+    private static double captureRateLimitAtBenchmarkStart;
 
     private static Stage stage = Stage.COMPLETE;
     private static boolean active;
