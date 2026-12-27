@@ -103,16 +103,18 @@ public final class GpuTimerQueryRing {
         try {
             for (int i = 0; i < RING_SIZE; i++) {
                 Slot slot = new Slot();
+                // Register the slot before generating either name so an
+                // exception between the two calls is also cleaned up.
+                allocated[i] = slot;
                 slot.startQuery = GL15.glGenQueries();
                 slot.endQuery = GL15.glGenQueries();
                 if (slot.startQuery == 0 || slot.endQuery == 0) {
-                    deleteAllocatedQueries(allocated, slot);
+                    deleteAllocatedQueries(allocated, null);
                     failedForContext = true;
                     RSFrameEngineClient.LOGGER.warn(
                             "RS Frame Engine could not allocate the complete GPU timer query ring");
                     return false;
                 }
-                allocated[i] = slot;
             }
         } catch (RuntimeException exception) {
             deleteAllocatedQueries(allocated, null);
