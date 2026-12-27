@@ -2,4 +2,6 @@
   "key.category.rs_frame_engine.main": "RS Frame Engine",
   "key.rs_frame_engine.open_settings": "Open RS Frame Engine settings",
   "key.rs_frame_engine.toggle_benchmark": "Start or stop Benchmark (F7)"
+,
+  "key.rs_frame_engine.toggle_capture": "Toggle GPU Readback"
 }
