@@ -49,11 +49,6 @@ public final class FrameOverlay {
                 left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
         graphics.drawString(client.font, "GENERATED  --   OUTPUT  --",
                 left + 8 * unit / 100, top + 66 * unit / 100, 0xFFFF6666, true);
-        if (BenchmarkRecorder.isRecording()) {
-            graphics.drawString(client.font, "BENCH  " + BenchmarkRecorder.getPromptLabel()
-                            + "  " + (20 - BenchmarkRecorder.getElapsedSeconds()) + "s",
-                    left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF7777, true);
-        }
     }
 
     private static void renderAssistant(GuiGraphics graphics, Minecraft client) {
