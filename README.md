@@ -79,7 +79,6 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 8. **Worker-thread analysis pipeline** — lease captured frame pairs safely, bound the work queue, and connect luma/scene-change/motion analysis without blocking the render thread.
 9. **Frame presentation** — identify a supported MobileGlues presentation hook and only then integrate a generated-frame output path.
 10. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
-10. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
 
 No APK/JAR build has been run for these changes.
 
