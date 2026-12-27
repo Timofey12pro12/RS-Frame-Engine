@@ -4,6 +4,8 @@ First native-code milestone for RS Frame Engine.
 
 ## Scope
 
+The current C ABI version is `2` (`RSFE_CORE_ABI_VERSION` in the header and `rsfe_core_abi_version()` at runtime).
+
 A Rust cdylib/staticlib with a C ABI and portable CPU reference primitives: RGBA8 cross-dissolve, grayscale block-motion estimation, and experimental motion-compensated midpoint reconstruction using a supplied motion field.
 
 This is NOT a working Minecraft frame-generation backend. It does not capture Minecraft/MobileGlues frames and does not submit frames to EGL/Vulkan or the display. Block matching is exhaustive CPU reference code; midpoint reconstruction uses bilinearly interpolated block vectors, falls back to cross-dissolve for high-SAD/out-of-bounds pixels, and is not occlusion-aware. It can still ghost, tear at motion boundaries, and is not suitable for synchronous full-resolution mobile rendering.
