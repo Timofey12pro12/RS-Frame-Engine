@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class FrameOverlay {
     private static final int BASE_WIDTH = 154;
-    private static final int BASE_HEIGHT = 43;
+    private static final int BASE_HEIGHT = 68;
 
     private FrameOverlay() {}
 
