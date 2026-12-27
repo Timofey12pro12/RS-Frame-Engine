@@ -16,11 +16,15 @@ public final class RendererProbe {
     private static String displayName = "Определяется...";
     private static boolean gpuTimerQueryAvailable;
     private static boolean capabilitiesCaptured;
+    private static long lastAttemptNanos;
 
     private RendererProbe() {}
 
     public static void captureIfNeeded() {
         if (captured) return;
+        long now = System.nanoTime();
+        if (now - lastAttemptNanos < 1_000_000_000L) return;
+        lastAttemptNanos = now;
         try {
             String renderer = GL11.glGetString(GL11.GL_RENDERER);
             if (renderer == null || renderer.isBlank()) return;
@@ -43,10 +47,9 @@ public final class RendererProbe {
         } catch (RuntimeException exception) {
             // A missing/currently unavailable GL context must not break HUD rendering.
             displayName = "Unknown";
-            gpuTimerQueryAvailable = false;
-            capabilitiesCaptured = true;
-            captured = true;
-            RSFrameEngineClient.LOGGER.debug("Renderer identity probe unavailable", exception);
+            // Keep retrying at a low rate: some launchers create the GL context after
+            // the first HUD callback or temporarily replace it during renderer startup.
+            RSFrameEngineClient.LOGGER.debug("Renderer identity probe temporarily unavailable", exception);
         }
     }
 
