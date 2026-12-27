@@ -3,6 +3,7 @@ package com.rs.frameengine;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GLCapabilities;
 
 import java.util.HashSet;
 import java.util.Set;
