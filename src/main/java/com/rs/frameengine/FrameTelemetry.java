@@ -5,7 +5,7 @@ import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 
 /**
- * Measures frames reaching Minecraft's HUD render callback.
+ * Measures frames reaching Minecraft's HUD render callback; this is not a display-present counter.
  * Generated and presented-output counters remain unavailable until a real
  * frame-generation backend is connected.
  */
@@ -15,11 +15,11 @@ public final class FrameTelemetry {
     private static final long[] FRAME_TIMES_NANOS = new long[SAMPLE_CAPACITY];
 
     private static long lastFrameNanos;
-    private static long windowStartNanos = System.nanoTime();
+    private static long windowStartNanos;
     private static int framesInWindow;
     private static int sampleIndex;
     private static int sampleCount;
-    private static int realFps;
+    private static int hudCallbackFps;
     private static int onePercentLowFps;
     private static int hitchCount;
     private static double averageFrameTimeMs;
@@ -29,6 +29,12 @@ public final class FrameTelemetry {
 
     public static void onHudFrame() {
         long now = System.nanoTime();
+        if (windowStartNanos == 0L) {
+            windowStartNanos = now;
+            framesInWindow = 1;
+            lastFrameNanos = now;
+            return;
+        }
         if (lastFrameNanos != 0L) {
             long frameTime = now - lastFrameNanos;
             if (frameTime > 0L) {
@@ -43,7 +49,7 @@ public final class FrameTelemetry {
 
         long elapsed = now - windowStartNanos;
         if (elapsed >= 1_000_000_000L) {
-            realFps = Math.round(framesInWindow * 1_000_000_000.0f / elapsed);
+            hudCallbackFps = Math.round(framesInWindow * 1_000_000_000.0f / elapsed);
             updateFrameTimeStatistics();
             framesInWindow = 0;
             windowStartNanos = now;
@@ -85,8 +91,9 @@ public final class FrameTelemetry {
                 : 0;
     }
 
-    public static int getRealFps() {
-        return realFps;
+    /** Approximate callback rate at Minecraft's HUD render hook, not display-present FPS. */
+    public static int getHudCallbackFps() {
+        return hudCallbackFps;
     }
 
     public static double getAverageFrameTimeMs() {
