@@ -92,7 +92,7 @@ public final class EngineSettingsScreen extends Screen {
     }
 
     private static Component benchmarkLabel() {
-        return Component.literal("Запустить Benchmark");
+        return Component.literal("Benchmark");
     }
 
     private int previewWidth() {
