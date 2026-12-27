@@ -120,3 +120,6 @@ The native core adds a forward/backward consistency validator. It checks that a 
 ## Native packaging boundary
 
 The Rust crate and its C header are currently maintained as a standalone native component. The Fabric Gradle build does not invoke Cargo, Android NDK, JNI generation, or native-library packaging. The Java capture ring therefore remains independent of the native algorithms. A future integration stage must add reproducible arm64 Android builds, load-time ABI/version checks, JNI ownership rules, and a worker-thread execution boundary before any native analysis is called from the mod.
+
+
+The validity mask can now be applied in place to the forward SAD array: rejected blocks receive the existing `u32::MAX` sentinel, which the midpoint reconstruction already interprets as an unreliable region and sends through its cross-dissolve fallback. This creates a source-level sequence of forward/backward validation → mask application → confidence-aware reconstruction without changing the existing reconstruction ABI. It is still not wired into a live frame pipeline.
