@@ -37,6 +37,9 @@ public final class FrameCaptureReadback {
     private static long completedFrames;
     private static long droppedFrames;
     private static long failedFrames;
+    private static long mapCopyTotalNanos;
+    private static long mapCopyMaxNanos;
+    private static long mapCopySamples;
     private static String failureStatus = "";
 
     private static ByteBuffer[] cpuFrames;
@@ -224,6 +227,7 @@ public final class FrameCaptureReadback {
             return;
         }
 
+        long mapCopyStartedNanos = System.nanoTime();
         try (GpuBuffer.MappedView mapped = RenderSystem.getDevice()
                 .createCommandEncoder().mapBuffer(slot.buffer, true, false)) {
             ByteBuffer source = mapped.data().duplicate();
@@ -234,6 +238,10 @@ public final class FrameCaptureReadback {
             destination.clear();
             destination.put(source);
             destination.flip();
+            long mapCopyElapsedNanos = Math.max(0L, System.nanoTime() - mapCopyStartedNanos);
+            mapCopyTotalNanos += mapCopyElapsedNanos;
+            mapCopyMaxNanos = Math.max(mapCopyMaxNanos, mapCopyElapsedNanos);
+            mapCopySamples++;
 
             previousFrameIndex = latestFrameIndex;
             latestFrameIndex = nextCpuFrameIndex;
@@ -416,6 +424,11 @@ public final class FrameCaptureReadback {
     public static long getCompletedFrames() { return completedFrames; }
     public static long getDroppedFrames() { return droppedFrames; }
     public static long getFailedFrames() { return failedFrames; }
+    public static long getMapCopySamples() { return mapCopySamples; }
+    public static double getAverageMapCopyMs() {
+        return mapCopySamples == 0L ? 0.0 : mapCopyTotalNanos / (double) mapCopySamples / 1_000_000.0;
+    }
+    public static double getMaxMapCopyMs() { return mapCopyMaxNanos / 1_000_000.0; }
 
     public static String getStatus() {
         if (!EngineConfig.isFrameCaptureEnabled()) {
