@@ -44,6 +44,21 @@ All image rows use the same byte stride, which must be at least `width * 4`. Onl
 
 This method is not occlusion-aware. Disocclusions, motion boundaries, inaccurate block vectors, camera motion, transparency, and scene cuts can produce ghosting or tearing. It is an experimental CPU reference and must not be run synchronously at full resolution on the mobile render thread.
 
+## Android JNI adapter
+
+The source adapter is in `android/jni_bridge.c`, with the Java facade in
+`com.rs.frameengine.NativeFrameCore`. It exposes the ABI through direct
+`ByteBuffer` arguments and checks capacities, dimensions, strides, alignment,
+and output/input overlap before forwarding calls. The Java facade loads
+`rs_frame_jni` only when its explicit `load()` method is called and accepts
+only ABI version 4. The CMake target expects a separately built
+`android/prebuilt/<ANDROID_ABI>/librs_frame_core.so`; both shared libraries
+must be packaged by the host Android application.
+
+This is source scaffolding only. No native build, JNI invocation, Android
+packaging, or launcher class-loader validation has been performed. The Java
+facade is not connected to the GPU readback or render loop.
+
 ## Memory and threading contract
 
 - Every non-null pointer must reference a readable or writable allocation of the required length for the full duration of the call.
