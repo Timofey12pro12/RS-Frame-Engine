@@ -29,8 +29,12 @@ public final class RSFrameEngineClient implements ClientModInitializer {
             while (EngineKeybindings.OPEN_SETTINGS.consumeClick()) {
                 client.setScreen(new EngineSettingsScreen(client.screen));
             }
+            while (EngineKeybindings.TOGGLE_BENCHMARK.consumeClick()) {
+                BenchmarkRecorder.toggle();
+            }
+            BenchmarkRecorder.tick();
         });
 
-        LOGGER.info("RS Frame Engine initialized: FPS HUD and F9 settings are ready; frame generation backend is not connected.");
+        LOGGER.info("RS Frame Engine initialized: F9 settings, F8 AutoBenchmark; frame generation backend is not connected.");
     }
 }
