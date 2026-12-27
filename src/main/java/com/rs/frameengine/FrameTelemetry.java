@@ -12,6 +12,8 @@ import net.minecraft.client.Minecraft;
 public final class FrameTelemetry {
     private static final int SAMPLE_CAPACITY = 120;
     private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
+    // Longer gaps usually mean app suspension, world pause, or a debugger stop—not a rendered frame.
+    private static final long MAX_TRACKED_FRAME_INTERVAL_NANOS = 1_000_000_000L;
     private static final long[] FRAME_TIMES_NANOS = new long[SAMPLE_CAPACITY];
 
     private static long lastFrameNanos;
@@ -49,6 +51,11 @@ public final class FrameTelemetry {
         }
         if (lastFrameNanos != 0L) {
             long frameTime = now - lastFrameNanos;
+            if (frameTime > MAX_TRACKED_FRAME_INTERVAL_NANOS) {
+                // Do not let background suspension or a debugger pause poison FPS and benchmark samples.
+                resetWindow(now);
+                return;
+            }
             if (frameTime > 0L) {
                 FRAME_TIMES_NANOS[sampleIndex] = frameTime;
                 BenchmarkRecorder.recordFrame(frameTime);
