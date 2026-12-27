@@ -86,6 +86,17 @@ public final class EngineSettingsScreen extends Screen {
             }
         }).bounds(left, y + 186, buttonWidth, 20).build());
 
+        addRenderableWidget(Button.builder(analysisLabel(), button -> {
+            if (FrameAnalysisWorker.isEnabled()) {
+                FrameAnalysisWorker.setEnabled(false);
+            } else if (NativeFrameCore.load()) {
+                FrameAnalysisWorker.setEnabled(true);
+            } else {
+                FrameAnalysisWorker.setEnabled(true);
+            }
+            button.setMessage(analysisLabel());
+        }).bounds(left, y + 212, buttonWidth, 20).build());
+
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
                 .bounds(left, y + 132, buttonWidth, 20).build());
     }
