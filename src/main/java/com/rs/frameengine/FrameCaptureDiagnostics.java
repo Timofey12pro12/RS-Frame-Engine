@@ -1,37 +1,54 @@
 package com.rs.frameengine;
 
-import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.minecraft.client.Minecraft;
 
 /**
- * Read-only diagnostics for the Minecraft composition target.
+ * Read-only diagnostics for Minecraft's main composition target.
  *
- * This class deliberately does not bind framebuffers, read pixels, allocate
- * PBOs, create fences, or claim that a presentation-ready frame is available.
+ * This deliberately does not bind framebuffers, read pixels, allocate PBOs,
+ * create fences, or claim that a presentation-ready frame is available.
  */
 public final class FrameCaptureDiagnostics {
+    private static RenderTarget observedTarget;
     private static int targetWidth;
     private static int targetHeight;
     private static long observedFrames;
+    private static long targetGeneration;
     private static boolean targetObserved;
 
     private FrameCaptureDiagnostics() {}
 
-    /** Called after GameRenderer has completed world and GUI composition. */
+    /** Called at GameRenderer.render return, after world + GUI composition. */
     public static void observeCompletedRender(Minecraft client) {
-        if (client == null || client.noRender) return;
-        RenderTarget target = client.getMainRenderTarget();
-        if (target == null || target.width <= 0 || target.height <= 0) {
-            targetObserved = false;
-            targetWidth = 0;
-            targetHeight = 0;
+        if (client == null || client.noRender) {
+            resetActiveTarget();
             return;
         }
 
+        RenderTarget target = client.getMainRenderTarget();
+        if (target == null || target.width <= 0 || target.height <= 0) {
+            resetActiveTarget();
+            return;
+        }
+
+        if (!targetObserved || observedTarget != target
+                || targetWidth != target.width || targetHeight != target.height) {
+            targetGeneration++;
+        }
+
+        observedTarget = target;
         targetWidth = target.width;
         targetHeight = target.height;
         targetObserved = true;
         observedFrames++;
+    }
+
+    private static void resetActiveTarget() {
+        observedTarget = null;
+        targetWidth = 0;
+        targetHeight = 0;
+        targetObserved = false;
     }
 
     public static boolean hasObservedTarget() {
@@ -50,21 +67,28 @@ public final class FrameCaptureDiagnostics {
         return observedFrames;
     }
 
+    /** Increments when the target object or its dimensions change. */
+    public static long getTargetGeneration() {
+        return targetGeneration;
+    }
+
     /**
-     * Describes prerequisites only. Even a valid target + PBO + fence does not
-     * prove that the backend readback path is asynchronous or presentation-safe.
+     * Basic capability visibility only. This is intentionally not a green-light
+     * for readback: active FBO identity, attachment format, and backend behavior
+     * still need to be verified before any PBO submission is safe.
      */
-    public static boolean hasObservedPrerequisites() {
+    public static boolean hasBasicReadbackCapabilities() {
         return targetObserved && RendererProbe.isPixelPackBufferAvailable()
                 && RendererProbe.isSyncObjectsAvailable();
     }
 
     public static String getStatus() {
-        if (!targetObserved) return "цель кадра не определена";
+        if (!targetObserved) return "основная цель Minecraft не наблюдается";
+        if (!RendererProbe.isCaptured()) return "GL-контекст не проверен";
         if (!RendererProbe.isPixelPackBufferAvailable()
                 || !RendererProbe.isSyncObjectsAvailable()) {
             return "нет полного набора PBO/fence";
         }
-        return "цель и PBO/fence обнаружены; захват не подключён";
+        return "PBO/fence видны; FBO и формат не подтверждены";
     }
 }
