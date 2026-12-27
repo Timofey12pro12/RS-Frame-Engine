@@ -18,7 +18,10 @@ public final class RSFrameEngineClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(MOD_ID, "performance_overlay"),
-                (graphics, deltaTracker) -> FrameOverlay.render(graphics)
+                (graphics, deltaTracker) -> {
+                    FrameTelemetry.onHudFrame();
+                    FrameOverlay.render(graphics);
+                }
         );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
