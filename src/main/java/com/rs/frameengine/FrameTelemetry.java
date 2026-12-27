@@ -59,10 +59,13 @@ public final class FrameTelemetry {
         Arrays.sort(sorted);
 
         averageFrameTimeMs = total / (double) sampleCount / 1_000_000.0;
-        int p99Index = Math.min(sampleCount - 1, (int) Math.ceil(sampleCount * 0.99) - 1);
-        long p99FrameTime = sorted[Math.max(0, p99Index)];
-        onePercentLowFps = p99FrameTime > 0L
-                ? (int) Math.round(1_000_000_000.0 / p99FrameTime)
+        int slowCount = Math.max(1, (int) Math.ceil(sampleCount * 0.01));
+        long slowFrameTimeTotal = 0L;
+        for (int i = sampleCount - slowCount; i < sampleCount; i++) {
+            slowFrameTimeTotal += sorted[i];
+        }
+        onePercentLowFps = slowFrameTimeTotal > 0L
+                ? (int) Math.round(slowCount * 1_000_000_000.0 / slowFrameTimeTotal)
                 : 0;
     }
 
