@@ -594,7 +594,7 @@ mod tests {
 
     #[test]
     fn reports_current_abi_version() {
-        assert_eq!(rsfe_core_abi_version(), 2);
+        assert_eq!(rsfe_core_abi_version(), 3);
     }
 
     #[test]
