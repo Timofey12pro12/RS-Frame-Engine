@@ -4,7 +4,7 @@
 use core::slice;
 
 #[no_mangle]
-pub extern "C" fn rsfe_core_abi_version() -> u32 { 1 }
+pub extern "C" fn rsfe_core_abi_version() -> u32 { 2 }
 
 /// Blend two RGBA8 images. pixel_count is pixels, not bytes.
 /// Returns 0 on success, -1 for null pointers, -2 on size overflow.
@@ -297,6 +297,11 @@ fn sample_rgba_bilinear(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reports_current_abi_version() {
+        assert_eq!(rsfe_core_abi_version(), 2);
+    }
+
     #[test]
     fn midpoint_blend() {
         let a = [0u8, 20, 40, 255];
