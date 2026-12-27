@@ -1,6 +1,6 @@
 # RS Frame Engine — architecture
 
-The Rust reference core now includes a midpoint reconstruction routine that consumes the block-motion vectors, interpolates them across block centres, warps both RGBA frames toward the midpoint, and falls back to cross-dissolve when motion error is high or a warped sample leaves the image. This remains a CPU correctness reference: it is not occlusion-aware, can ghost at motion boundaries, is not connected to a renderer, and must not run synchronously at full resolution on the mobile render thread.
+The Rust reference core now includes a midpoint reconstruction routine that consumes the block-motion vectors, interpolates them across block centres, warps both RGBA frames toward the midpoint, and falls back to cross-dissolve when motion error is high or a warped sample leaves the image. This remains a CPU correctness reference: it is not occlusion-aware, can ghost at motion boundaries, is not connected to a renderer, and must not run synchronously at full resolution on the mobile render thread. The native test suite has additional source-level cases for uniform one-pixel translation, static imagery, invalid motion fallback, padded row strides, non-finite blend weights, and invalid dimensions; these tests have not been executed.
 
 ## Target platform
 
@@ -28,7 +28,7 @@ The Rust reference core now includes a midpoint reconstruction routine that cons
 | Before/after analyzer | Baseline and verification average callback-FPS comparison | Initial implementation, uncompiled |
 | Restore manager | Durable transaction journal, rollback, and next-launch recovery | Implemented in source, uncompiled |
 | Frame scheduler | Presentation timing and pacing | Planned |
-| Reconstruction backend | Motion estimation and intermediate frames | Research required |
+| Reconstruction backend | Motion estimation and intermediate frames | CPU reference only; unbuilt, not renderer-connected |
 
 ## One-button Benchmark flow
 
