@@ -51,6 +51,8 @@ public final class BenchmarkRecorder {
     private static long captureCompletedAtBenchmarkStart;
     private static long captureDroppedAtBenchmarkStart;
     private static long captureFailedAtBenchmarkStart;
+    private static long captureMapCopySamplesAtBenchmarkStart;
+    private static long captureMapCopyTotalNanosAtBenchmarkStart;
 
     private static Stage stage = Stage.COMPLETE;
     private static boolean active;
@@ -108,6 +110,8 @@ public final class BenchmarkRecorder {
         captureCompletedAtBenchmarkStart = FrameCaptureReadback.getCompletedFrames();
         captureDroppedAtBenchmarkStart = FrameCaptureReadback.getDroppedFrames();
         captureFailedAtBenchmarkStart = FrameCaptureReadback.getFailedFrames();
+        captureMapCopySamplesAtBenchmarkStart = FrameCaptureReadback.getMapCopySamples();
+        captureMapCopyTotalNanosAtBenchmarkStart = FrameCaptureReadback.getMapCopyTotalNanos();
         finishPending = false;
         active = true;
         stage = Stage.INTRO;
@@ -564,6 +568,10 @@ public final class BenchmarkRecorder {
                     .append("capture_completed_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getCompletedFrames() - captureCompletedAtBenchmarkStart)).append('\n')
                     .append("capture_dropped_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getDroppedFrames() - captureDroppedAtBenchmarkStart)).append('\n')
                     .append("capture_failed_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getFailedFrames() - captureFailedAtBenchmarkStart)).append('\n')
+                    .append("capture_map_copy_samples_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getMapCopySamples() - captureMapCopySamplesAtBenchmarkStart)).append('\n')
+                    .append("capture_map_copy_total_ms_during_benchmark,").append(String.format(Locale.ROOT, "%.3f", Math.max(0L, FrameCaptureReadback.getMapCopyTotalNanos() - captureMapCopyTotalNanosAtBenchmarkStart) / 1_000_000.0)).append('\n')
+                    .append("capture_map_copy_average_ms_during_benchmark,").append(String.format(Locale.ROOT, "%.3f", FrameCaptureReadback.getAverageMapCopyMs())).append('\n')
+                    .append("capture_map_copy_max_ms_at_report,").append(String.format(Locale.ROOT, "%.3f", FrameCaptureReadback.getMaxMapCopyMs())).append('\n')
                     .append("capture_frame_pair_ready_at_report,").append(FrameCaptureReadback.hasFramePair()).append('\n')
                     .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
                     .append("verification_gpu_main_average_ms,").append(formatAverage(verificationGpuMainMs)).append('\n')
