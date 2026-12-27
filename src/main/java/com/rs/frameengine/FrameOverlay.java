@@ -4,8 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * Configurable performance HUD. Generated/output counters remain unavailable
- * until a real frame-generation and presentation backend is implemented.
+ * Configurable performance HUD. Generated count tracks successful GPU interpolation draws,
+ * not confirmed physical display presentations.
  */
 public final class FrameOverlay {
     private static final int BASE_WIDTH = 190;
@@ -54,7 +54,8 @@ public final class FrameOverlay {
                     : "--";
             graphics.drawString(client.font, "GPU MAIN  " + gpuMain,
                     left + 8 * unit / 100, top + 66 * unit / 100, 0xFFCCCCCC, true);
-            graphics.drawString(client.font, "GENERATED  --   OUTPUT  --",
+            graphics.drawString(client.font, "GPU GENERATED  " + FrameGenerationController.getGeneratedFrames()
+                            + "  •  MODE x" + FrameGenerationController.getOutputFactor(),
                     left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF6666, true);
         }
     }
