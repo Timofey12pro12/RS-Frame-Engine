@@ -23,7 +23,7 @@ import java.nio.ByteBuffer;
 public final class FrameCaptureReadback {
     private static final int SLOT_COUNT = 3;
     private static final long MAX_FRAME_BYTES = 12L * 1024L * 1024L;
-    private static final long MIN_CAPTURE_INTERVAL_NANOS = 50_000_000L;
+    private static final long MIN_CAPTURE_INTERVAL_NANOS = 66_666_667L; // 15 FPS ceiling
 
     private static final Slot[] SLOTS = { new Slot(), new Slot(), new Slot() };
 
