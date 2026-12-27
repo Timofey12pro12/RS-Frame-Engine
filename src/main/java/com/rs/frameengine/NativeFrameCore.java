@@ -1,0 +1,106 @@
+package com.rs.frameengine;
+
+import java.nio.ByteBuffer;
+
+/**
+ * Optional JNI facade for the standalone rs-frame-core ABI.
+ *
+ * Loading is explicit: the Fabric mod must not assume that an Android launcher
+ * extracts or exposes native libraries through the mod class loader. No native
+ * method is called until load() succeeds and the ABI version matches.
+ */
+public final class NativeFrameCore {
+    public static final int ABI_VERSION = 4;
+    public static final int STATUS_OK = 0;
+    public static final int STATUS_UNAVAILABLE = -3;
+
+    private static volatile int loadState; // 0 = not attempted, 1 = compatible, -1 = unavailable/incompatible
+    private static volatile int detectedAbiVersion = -1;
+
+    private NativeFrameCore() {}
+
+    public static synchronized boolean load() {
+        if (loadState != 0) return loadState == 1;
+        try {
+            System.loadLibrary("rs_frame_jni");
+            detectedAbiVersion = nativeAbiVersion();
+            loadState = detectedAbiVersion == ABI_VERSION ? 1 : -1;
+        } catch (LinkageError | SecurityException exception) {
+            detectedAbiVersion = -1;
+            loadState = -1;
+        }
+        return loadState == 1;
+    }
+
+    public static boolean isAvailable() {
+        return loadState == 1;
+    }
+
+    public static int getDetectedAbiVersion() {
+        return detectedAbiVersion;
+    }
+
+    public static int rgbaToLuma(ByteBuffer rgba, int width, int height, int rgbaStride,
+                                 ByteBuffer luma, int lumaStride) {
+        if (!isAvailable()) return STATUS_UNAVAILABLE;
+        if (!isDirect(rgba) || !isDirect(luma) || width <= 0 || height <= 0
+                || rgbaStride < (long) width * 4L || lumaStride < width) return -2;
+        return nativeRgbaToLuma(rgba, width, height, rgbaStride, luma, lumaStride);
+    }
+
+    public static int downsampleLuma(ByteBuffer input, int width, int height, int inputStride,
+                                     int factor, ByteBuffer output, int outputStride) {
+        if (!isAvailable()) return STATUS_UNAVAILABLE;
+        if (!isDirect(input) || !isDirect(output) || width <= 0 || height <= 0
+                || inputStride < width || factor < 2 || factor > 4
+                || outputStride < (width + factor - 1) / factor) return -2;
+        return nativeDownsampleLuma(input, width, height, inputStride, factor, output, outputStride);
+    }
+
+    /** metrics[0] = mean absolute luma difference; metrics[1] = changed-pixel permille. */
+    public static int measureSceneChange(ByteBuffer previous, ByteBuffer current,
+                                         int width, int height, int stride, int pixelThreshold,
+                                         int[] metrics) {
+        if (!isAvailable()) return STATUS_UNAVAILABLE;
+        if (!isDirect(previous) || !isDirect(current) || metrics == null || metrics.length < 2
+                || width <= 0 || height <= 0 || stride < width
+                || pixelThreshold < 1 || pixelThreshold > 255) return -2;
+        return nativeMeasureSceneChange(previous, current, width, height, stride,
+                pixelThreshold, metrics);
+    }
+
+    /**
+     * Writes block vectors into direct byte buffers: dx/dy use native-endian int16,
+     * SAD uses native-endian uint32. Required element count is ceil(width/blockSize)
+     * * ceil(height/blockSize). Output buffers must be distinct and non-aliasing.
+     */
+    public static int estimateMotionFast(ByteBuffer previous, ByteBuffer current,
+                                         int width, int height, int stride,
+                                         int blockSize, int searchRadius,
+                                         ByteBuffer dx, ByteBuffer dy, ByteBuffer sad) {
+        if (!isAvailable()) return STATUS_UNAVAILABLE;
+        if (!isDirect(previous) || !isDirect(current) || !isDirect(dx) || !isDirect(dy)
+                || !isDirect(sad) || width <= 0 || height <= 0 || stride < width
+                || blockSize < 4 || blockSize > 32 || searchRadius < 0 || searchRadius > 32) return -2;
+        return nativeEstimateMotionFast(previous, current, width, height, stride,
+                blockSize, searchRadius, dx, dy, sad);
+    }
+
+    private static boolean isDirect(ByteBuffer buffer) {
+        return buffer != null && buffer.isDirect();
+    }
+
+    private static native int nativeAbiVersion();
+    private static native int nativeRgbaToLuma(ByteBuffer rgba, int width, int height, int rgbaStride,
+                                                ByteBuffer luma, int lumaStride);
+    private static native int nativeDownsampleLuma(ByteBuffer input, int width, int height,
+                                                    int inputStride, int factor,
+                                                    ByteBuffer output, int outputStride);
+    private static native int nativeMeasureSceneChange(ByteBuffer previous, ByteBuffer current,
+                                                        int width, int height, int stride,
+                                                        int pixelThreshold, int[] metrics);
+    private static native int nativeEstimateMotionFast(ByteBuffer previous, ByteBuffer current,
+                                                         int width, int height, int stride,
+                                                         int blockSize, int searchRadius,
+                                                         ByteBuffer dx, ByteBuffer dy, ByteBuffer sad);
+}
