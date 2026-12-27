@@ -48,10 +48,11 @@ The first pass is deliberately conservative:
 - Vanilla render distance is reduced to at most 6 chunks.
 - Simulation distance is reduced to at most 4 chunks.
 - Entity render-distance scaling is reduced to at most 75%.
+- RS Frame Engine switches to compact HUD mode, drawing fewer performance rows.
 - Existing Sodium JSON options are changed only when their exact recognized keys are present and currently disabled: entity culling, visible-texture animation, block-face culling, fog occlusion and hidden-fluid culling.
 - Unknown JSON formats, missing keys and arbitrary third-party mod configurations are not modified.
 
-Before applying settings, the optimizer copies the current `options.txt` and Sodium configuration into `config/rs-frame-engine/backups/`. Benchmark CSV reports are written to `config/rs-frame-engine/benchmarks/`.
+Before applying settings, the optimizer copies the current `options.txt`, RS Frame Engine properties and Sodium configuration (when present) into `config/rs-frame-engine/backups/`. Benchmark CSV reports are written to `config/rs-frame-engine/benchmarks/`.
 
 This first pass does not yet compare a second benchmark against the baseline, automatically roll back a regression, or expose a one-click restore control. Additional mod adapters must be version-aware and must preserve backups. No arbitrary config file should be edited by guessing its schema.
 
