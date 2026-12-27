@@ -131,4 +131,31 @@ mod tests {
         let status = unsafe { rsfe_blend_rgba8(core::ptr::null(), core::ptr::null(), core::ptr::null_mut(), 1, 0.5) };
         assert_eq!(status, -1);
     }
+
+    #[test]
+    fn finds_one_pixel_horizontal_translation() {
+        let width = 8usize;
+        let height = 4usize;
+        let mut previous = [0u8; 32];
+        let mut current = [0u8; 32];
+        for y in 0..height {
+            for x in 0..width {
+                previous[y * width + x] = (x * 17 + y * 3) as u8;
+                current[y * width + x] = if x == 0 { 0 } else { previous[y * width + x - 1] };
+            }
+        }
+        let mut dx = [0i16; 2];
+        let mut dy = [0i16; 2];
+        let mut sad = [0u32; 2];
+        let status = unsafe {
+            rsfe_estimate_motion_u8(
+                previous.as_ptr(), current.as_ptr(), width, height, width, 4, 1,
+                dx.as_mut_ptr(), dy.as_mut_ptr(), sad.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(dx[0], 1);
+        assert_eq!(dy[0], 0);
+        assert_eq!(sad[0], 0);
+    }
 }
