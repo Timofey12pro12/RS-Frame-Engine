@@ -45,6 +45,11 @@ public final class BenchmarkRecorder {
 
     public static void start() {
         if (active) return;
+        if (OptimizationManager.hasPendingRollback()) {
+            lastResult = "Обнаружено незавершённое восстановление. Перезапусти мир или игру и проверь журнал.";
+            RSFrameEngineClient.LOGGER.warn("Benchmark start blocked by a pending optimization recovery journal.");
+            return;
+        }
         if (!FrameTelemetry.isInWorld()) {
             lastResult = "Сначала войди в мир Minecraft";
             RSFrameEngineClient.LOGGER.info("Benchmark requires an active Minecraft world.");
@@ -82,6 +87,18 @@ public final class BenchmarkRecorder {
     /** Called from END_CLIENT_TICK; optimization and file I/O stay off the render callback. */
     public static void tick(Minecraft client) {
         if (!active) return;
+        if (!FrameTelemetry.isInWorld()) {
+            if (OptimizationManager.hasPendingRollback()) {
+                optimizationReport += "; закрытие мира: " + OptimizationManager.rollback(client);
+            }
+            active = false;
+            stage = Stage.COMPLETE;
+            finishPending = false;
+            stoppedEarly = true;
+            assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
+            lastResult = "Benchmark прерван: мир был закрыт";
+            return;
+        }
         if (finishPending) {
             finishPending = false;
             if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS
@@ -112,10 +129,16 @@ public final class BenchmarkRecorder {
             advance(Stage.VERIFY_WALK);
         } else if (stage == Stage.VERIFY_WALK && elapsed >= STAGE_NANOS) {
             optimizedFps = calculateAverageFps(samples);
-            if (baselineFps > 0.0 && optimizedFps > 0.0 && optimizedFps < baselineFps * 0.95) {
+            if (baselineFps <= 0.0 || optimizedFps <= 0.0 || samples.size() < 10) {
+                String rollback = OptimizationManager.rollback(client);
+                optimizationReport += "; " + rollback
+                        + " (недостаточно данных для достоверного сравнения)";
+            } else if (optimizedFps < baselineFps * 0.95) {
                 String rollback = OptimizationManager.rollback(client);
                 optimizationReport += "; " + rollback
                         + " (снижение контрольного FPS более чем на 5%)";
+            } else {
+                optimizationReport += "; " + OptimizationManager.commit();
             }
             completeFlow(client, false);
         }
@@ -260,12 +283,18 @@ public final class BenchmarkRecorder {
     public static String getLastFile() { return lastFile; }
     public static String getOptimizationReport() { return optimizationReport; }
     public static String getCompletionStatus() {
+        if (optimizationReport.contains("Откат не завершён")) {
+            return "Откат не завершён. Журнал восстановления сохранён; проверь конфиг перед следующим Benchmark.";
+        }
         if (stoppedEarly && optimizationReport.contains("Откат выполнен")) {
             return "Тест остановлен; исходные настройки восстановлены.";
         }
         if (stoppedEarly) return "Тест остановлен до применения оптимизации.";
-        if (optimizationReport.contains("Откат выполнен")) {
+        if (optimizationReport.contains("снижение контрольного FPS")) {
             return "Настройки возвращены: контрольный FPS снизился более чем на 5%.";
+        }
+        if (optimizationReport.contains("Ошибка оптимизации")) {
+            return "Оптимизация завершилась ошибкой; выполнена попытка восстановления.";
         }
         return "Контрольный замер завершён.";
     }
