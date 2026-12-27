@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class FrameOverlay {
     private static final int BASE_WIDTH = 190;
-    private static final int BASE_HEIGHT = 94;
+    private static final int BASE_HEIGHT = 106;
 
     private FrameOverlay() {}
 
@@ -48,8 +48,13 @@ public final class FrameOverlay {
             graphics.drawString(client.font, "JITTER  " + formatMs(FrameTelemetry.getFrameTimeJitterMs())
                             + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
                     left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
+            String gpuMain = GpuTimerQueryRing.hasSamples()
+                    ? formatMs(GpuTimerQueryRing.getLastMainPassMs()) + " ms"
+                    : "--";
+            graphics.drawString(client.font, "GPU MAIN  " + gpuMain,
+                    left + 8 * unit / 100, top + 66 * unit / 100, 0xFFCCCCCC, true);
             graphics.drawString(client.font, "GENERATED  --   OUTPUT  --",
-                    left + 8 * unit / 100, top + 66 * unit / 100, 0xFFFF6666, true);
+                    left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF6666, true);
         }
     }
 
