@@ -24,7 +24,7 @@ The Rust reference core now includes a midpoint reconstruction routine that cons
 | Completed-target diagnostics | Observe main render-target dimensions after `GameRenderer.render` returns and report target lifecycle | Read-only observer; OpenGL capability flags are diagnostic only |
 | GPU timer ring | Four-slot asynchronous timestamp queries around START_MAIN / END_MAIN; reports GPU main-pass milliseconds only | Implemented in source; uncompiled, unverified on target renderer |
 | GPU readback ring | Three Minecraft GPU buffers, backend-managed completion callbacks, two reusable CPU frames, context-generation invalidation | Opt-in source prototype; 15 Hz base ceiling with 7.5/5 Hz backoff based on the latest eight CPU map/copy samples, 12 MiB/frame and 48 MiB total capacity limits; uncompiled, unverified |
-| Native analysis worker | Single-flight worker for RGBA-to-luma, scene-change metrics, 2× downsampling, forward/backward motion search and confidence-mask application | Wired in source to explicit UI opt-in and readback sequence; attempts ABI-checked JNI load, 24 MiB workspace cap, drops while busy, releases buffers on disable; JNI packaging and device validation remain |
+| Native analysis worker | Single-flight worker for RGBA-to-luma, scene-change metrics, 2× downsampling, forward/backward motion search, confidence masking, and full-resolution midpoint reconstruction | Wired in source to explicit UI opt-in and readback sequence; ABI-checked JNI load, 32 MiB workspace cap, drops while busy, releases buffers on disable; reconstructed frame is not presented; JNI packaging and device validation remain |
 | Benchmark flow | One button; intro, three movement prompts, sample collection, optimization and completion | Initial implementation, uncompiled |
 | Vanilla optimizer | Conservative render distance, simulation distance and entity-distance adjustment | Initial implementation, uncompiled |
 | Sodium adapter | Recognized JSON boolean settings, config backup and guarded writes | Initial implementation, uncompiled |
@@ -32,7 +32,7 @@ The Rust reference core now includes a midpoint reconstruction routine that cons
 | Before/after analyzer | Baseline and verification average completed-render-FPS comparison | Initial implementation, uncompiled |
 | Restore manager | Durable transaction journal, rollback, and next-launch recovery | Implemented in source, uncompiled |
 | Frame scheduler | Presentation timing and pacing | Planned |
-| Reconstruction backend | Motion estimation and intermediate frames | CPU reference only; unbuilt, not renderer-connected |
+| Reconstruction backend | Motion estimation and intermediate frames | CPU midpoint reconstruction now runs in the opt-in worker and is retained for diagnostics; no presentation hook, generated-FPS counter, native packaging, or device validation |
 
 ## One-button Benchmark flow
 
