@@ -49,7 +49,11 @@ public final class GpuTimerQueryRing {
             if (activeSlot >= 0) return;
 
             int selected = findFreeSlot();
-            if (selected < 0) return; // Never wait for the GPU; drop this sample.
+            if (selected < 0) {
+                // All slots still belong to unfinished GPU work. Never wait; count the dropped interval.
+                droppedSamples++;
+                return;
+            }
 
             Slot slot = SLOTS[selected];
             slot.phase = BenchmarkRecorder.getGpuMeasurementPhase();
@@ -223,6 +227,11 @@ public final class GpuTimerQueryRing {
 
     public static double getAverageMainPassMs() {
         return averageMainPassMs;
+    }
+
+    /** Number of timing intervals deliberately dropped rather than stalling the render thread. */
+    public static long getDroppedSampleCount() {
+        return droppedSamples;
     }
 
     public static int getSampleCount() {
