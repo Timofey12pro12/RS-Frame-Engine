@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 /** HUD settings with a draggable live preview. */
 public final class EngineSettingsScreen extends Screen {
     private static final int PREVIEW_BASE_WIDTH = 154;
-    private static final int PREVIEW_BASE_HEIGHT = 43;
+    private static final int PREVIEW_BASE_HEIGHT = 68;
 
     private final Screen parent;
     private boolean draggingPreview;
@@ -173,8 +173,12 @@ public final class EngineSettingsScreen extends Screen {
         graphics.drawString(this.font, "RS PERFORMANCE", panelLeft + 8, panelTop + 5, 0xFFFFFFFF, true);
         graphics.drawString(this.font, "REAL  " + FrameTelemetry.getRealFps() + " FPS",
                 panelLeft + 8, panelTop + 18, 0xFFFFFFFF, true);
+        graphics.drawString(this.font, "FRAME  " + Math.round(FrameTelemetry.getAverageFrameTimeMs() * 10.0) / 10.0 + " ms",
+                panelLeft + 8, panelTop + 30, 0xFFCCCCCC, true);
+        graphics.drawString(this.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
+                panelLeft + 8, panelTop + 42, 0xFFCCCCCC, true);
         graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
-                panelLeft + 8, panelTop + 30, 0xFFFF6666, true);
+                panelLeft + 8, panelTop + 54, 0xFFFF6666, true);
 
         graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 12, 0xFFFF4444);
         graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
