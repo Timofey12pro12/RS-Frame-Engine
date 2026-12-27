@@ -46,6 +46,11 @@ public final class BenchmarkRecorder {
                                    double verticalRangeBlocks, int frameIntervals, int retries) {}
     private static double baselineOnePercentLow;
     private static double verificationOnePercentLow;
+    private static boolean captureEnabledAtBenchmarkStart;
+    private static long captureSubmittedAtBenchmarkStart;
+    private static long captureCompletedAtBenchmarkStart;
+    private static long captureDroppedAtBenchmarkStart;
+    private static long captureFailedAtBenchmarkStart;
 
     private static Stage stage = Stage.COMPLETE;
     private static boolean active;
@@ -98,6 +103,11 @@ public final class BenchmarkRecorder {
         activitySamples.clear();
         baselineOnePercentLow = 0.0;
         verificationOnePercentLow = 0.0;
+        captureEnabledAtBenchmarkStart = EngineConfig.isFrameCaptureEnabled();
+        captureSubmittedAtBenchmarkStart = FrameCaptureReadback.getSubmittedFrames();
+        captureCompletedAtBenchmarkStart = FrameCaptureReadback.getCompletedFrames();
+        captureDroppedAtBenchmarkStart = FrameCaptureReadback.getDroppedFrames();
+        captureFailedAtBenchmarkStart = FrameCaptureReadback.getFailedFrames();
         finishPending = false;
         active = true;
         stage = Stage.INTRO;
@@ -548,6 +558,13 @@ public final class BenchmarkRecorder {
                     .append("verification_gpu_main_samples,").append(verificationGpuMainMs.size()).append('\n')
                     .append("other_gpu_main_samples,").append(otherGpuMainMs.size()).append('\n')
                     .append("gpu_main_dropped_samples,").append(GpuTimerQueryRing.getDroppedSampleCount()).append('\n')
+                    .append("capture_enabled_at_benchmark_start,").append(captureEnabledAtBenchmarkStart).append('\n')
+                    .append("capture_enabled_at_report,").append(EngineConfig.isFrameCaptureEnabled()).append('\n')
+                    .append("capture_submitted_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getSubmittedFrames() - captureSubmittedAtBenchmarkStart)).append('\n')
+                    .append("capture_completed_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getCompletedFrames() - captureCompletedAtBenchmarkStart)).append('\n')
+                    .append("capture_dropped_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getDroppedFrames() - captureDroppedAtBenchmarkStart)).append('\n')
+                    .append("capture_failed_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getFailedFrames() - captureFailedAtBenchmarkStart)).append('\n')
+                    .append("capture_frame_pair_ready_at_report,").append(FrameCaptureReadback.hasFramePair()).append('\n')
                     .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
                     .append("verification_gpu_main_average_ms,").append(formatAverage(verificationGpuMainMs)).append('\n')
                     .append("optimization_committed,").append(optimizationReport.contains("Транзакция оптимизации подтверждена")).append('\n')
