@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 public final class RSFrameEngineClient implements ClientModInitializer {
     public static final String MOD_ID = "rs_frame_engine";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private static boolean recoveryChecked;
 
     @Override
     public void onInitializeClient() {
@@ -26,6 +27,14 @@ public final class RSFrameEngineClient implements ClientModInitializer {
         );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!recoveryChecked) {
+                recoveryChecked = true;
+                String recovery = OptimizationManager.recoverPendingRollback(client);
+                if (!recovery.isEmpty()) LOGGER.warn("RS Frame Engine recovery: {}", recovery);
+                if (OptimizationManager.hasPendingRollback()) {
+                    LOGGER.error("RS Frame Engine recovery is still pending. New Benchmark runs are blocked.");
+                }
+            }
             while (EngineKeybindings.OPEN_SETTINGS.consumeClick()) {
                 client.setScreen(new EngineSettingsScreen(client.screen));
             }
