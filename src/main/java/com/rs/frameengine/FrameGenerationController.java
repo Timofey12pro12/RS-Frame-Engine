@@ -90,8 +90,7 @@ public final class FrameGenerationController {
         float alpha = (generatedIndex + 1.0f) / OUTPUT_FACTOR;
         if (!presentGenerated(client, alpha)) {
             failedPasses++;
-            skippedSlots += generatedRemaining;
-            generatedRemaining = 0;
+            resetHistory();
             return false;
         }
 
@@ -116,9 +115,8 @@ public final class FrameGenerationController {
             GpuTexture source = target == null ? null : target.getColorTexture();
             if (source == null || source.isClosed() || source.getFormat() != TextureFormat.RGBA8
                     || (source.usage() & GpuTexture.USAGE_COPY_SRC) == 0) {
+                resetHistory();
                 status = "основная цель не поддерживает RGBA8/COPY_SRC";
-                skippedSlots += generatedRemaining;
-                generatedRemaining = 0;
                 return;
             }
 
@@ -126,9 +124,8 @@ public final class FrameGenerationController {
             int h = source.getHeight(0);
             long bytes = Math.multiplyExact(Math.multiplyExact((long) w, (long) h), 4L);
             if (w <= 0 || h <= 0 || bytes > MAX_FRAME_BYTES) {
+                resetHistory();
                 status = "размер кадра превышает безопасный лимит 16 MiB";
-                skippedSlots += generatedRemaining;
-                generatedRemaining = 0;
                 return;
             }
 
@@ -157,8 +154,7 @@ public final class FrameGenerationController {
         } catch (RuntimeException exception) {
             broken = true;
             failedPasses++;
-            skippedSlots += generatedRemaining;
-            generatedRemaining = 0;
+            resetHistory();
             status = "GPU frame generation error; disabled until F6 retry";
             RSFrameEngineClient.LOGGER.error("RS Frame Engine GPU frame capture failed", exception);
         }
