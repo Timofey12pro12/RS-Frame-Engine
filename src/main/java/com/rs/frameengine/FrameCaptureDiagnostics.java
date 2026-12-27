@@ -54,6 +54,11 @@ public final class FrameCaptureDiagnostics {
      * Describes prerequisites only. Even a valid target + PBO + fence does not
      * prove that the backend readback path is asynchronous or presentation-safe.
      */
+    public static boolean hasObservedPrerequisites() {
+        return targetObserved && RendererProbe.isPixelPackBufferAvailable()
+                && RendererProbe.isSyncObjectsAvailable();
+    }
+
     public static String getStatus() {
         if (!targetObserved) return "цель кадра не определена";
         if (!RendererProbe.isPixelPackBufferAvailable()
