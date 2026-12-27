@@ -93,8 +93,7 @@ pub unsafe extern "C" fn rsfe_estimate_motion_u8(
                     // keeps the edge arithmetic defined even near address limits.
                     let Some(sx) = x0.checked_add_signed(dx) else { continue; };
                     let Some(sy) = y0.checked_add_signed(dy) else { continue; };
-                    if sx.checked_add(bw).is_none_or(|end| end > width)
-                        || sy.checked_add(bh).is_none_or(|end| end > height) {
+                    if sx > width - bw || sy > height - bh {
                         continue;
                     }
                     let mut sad = 0u64;
