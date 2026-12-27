@@ -18,13 +18,14 @@ Advanced Android Minecraft performance and frame-generation engine.
 - Fabric client entrypoint and HUD overlay registered through Fabric's current HudElementRegistry API.
 - Informational OpenGL renderer probe; MobileGlues extension detection when exposed. It does not change renderer state.
 - F9 opens RS Frame Engine settings.
+- The optimizer enables RS Frame Engine's compact HUD profile after the movement test; this reduces the number of HUD rows drawn.
 - One **Benchmark** button starts a single guided flow; no separate scenario picker.
 - An on-screen assistant guides the player through: introduction, running+jumping, quick camera turns, and normal walking.
 - The assistant remains visible during the flow and briefly shows completion.
 - F7 starts the same flow or safely stops it early.
 - After all movement stages, the optimizer applies conservative vanilla settings: render distance up to 6 chunks, simulation distance up to 4 chunks, and entity distance scaling up to 75%, only reducing values that are currently higher.
 - Sodium adapter detects `config/sodium-options.json` and changes only recognized, existing boolean options in the `performance` and `quality` groups. Unknown formats and unknown mod configs are left untouched.
-- Before edits, original `options.txt` and Sodium configuration are copied into `config/rs-frame-engine/backups/` when present.
+- Before edits, original `options.txt`, Sodium configuration and RS Frame Engine settings are copied into `config/rs-frame-engine/backups/` when present.
 - Benchmark CSV reports are saved under `config/rs-frame-engine/benchmarks/`, with frame intervals, average FPS, approximate 1% low, jitter, p95/p99 and hitch count, plus the optimization report.
 - Real FPS is estimated from Minecraft's HUD render callback, even when the performance overlay is hidden.
 - Rolling average frametime, approximate 1% low, jitter and long-frame count.
