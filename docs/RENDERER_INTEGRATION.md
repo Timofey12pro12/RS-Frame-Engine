@@ -135,3 +135,8 @@ The source references inspected for this path are:
 - `RenderSystem.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/com/mojang/blaze3d/systems/RenderSystem.java
 - `GlFence.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/com/mojang/blaze3d/opengl/GlFence.java
 - `Minecraft.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/net/minecraft/client/Minecraft.java
+
+
+## Benchmark capture accounting
+
+Benchmark CSV output records whether GPU readback was enabled at the start and report time, plus submitted, completed, dropped and failed readback-frame counter deltas during that Benchmark flow. This does not remove capture overhead from FPS measurements; it makes the extra workload visible when comparing results. The capture counters are cumulative runtime counters, and the report stores their difference from the values snapshotted at Benchmark start.
