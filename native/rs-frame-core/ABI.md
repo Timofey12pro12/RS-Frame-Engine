@@ -1,6 +1,6 @@
 # RS Frame Core C ABI contract
 
-ABI version: `3` (`RSFE_CORE_ABI_VERSION`, `rsfe_core_abi_version()`).
+ABI version: `4` (`RSFE_CORE_ABI_VERSION`, `rsfe_core_abi_version()`).
 
 This document describes the native reference library only. It is not a promise that the functions are connected to Minecraft or that they are fast enough for real-time use.
 
@@ -17,6 +17,10 @@ This document describes the native reference library only. It is not a promise t
 ### `rsfe_rgba8_to_luma_u8`
 
 Converts RGBA8 pixels into an 8-bit luma plane using integer weights `(54R + 183G + 19B) >> 8`. Input and output use independent byte strides; only visible output pixels are written and row padding is preserved. Alpha is ignored. This prepares a compact grayscale input for motion estimation, but the conversion is not yet connected to the Minecraft capture path.
+
+### rsfe_downsample_luma_box_u8
+
+Box-averages a grayscale plane by an integer factor from 2 through 4. Output dimensions are ceil(width / factor) by ceil(height / factor). Partial edge blocks on odd image dimensions average only the source pixels that exist. Input and output have independent byte strides; only visible output pixels are written and output row padding is preserved. This reduces the spatial workload for later motion analysis, but also removes detail and requires motion vectors to be scaled back to source-frame coordinates by the caller.
 
 ### `rsfe_measure_scene_change_u8`
 
