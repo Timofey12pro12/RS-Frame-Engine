@@ -239,8 +239,12 @@ public final class EngineSettingsScreen extends Screen {
                                 + Math.round(FrameCaptureReadback.getFramePairIntervalMs()) + " ms"
                         : "ожидание двух кадров"),
                 center, 180, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "F8 — переключить GPU Readback",
+        graphics.drawCenteredString(this.font, "CPU COPY: avg "
+                        + Math.round(FrameCaptureReadback.getAverageMapCopyMs() * 100.0) / 100.0
+                        + " ms • max " + Math.round(FrameCaptureReadback.getMaxMapCopyMs() * 100.0) / 100.0 + " ms",
                 center, 194, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "F8 — переключить GPU Readback",
+                center, 208, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
                 center, 110, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font,
