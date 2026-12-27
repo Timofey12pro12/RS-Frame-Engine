@@ -42,6 +42,10 @@ public final class FrameCaptureReadback {
     private static long mapCopyTotalNanos;
     private static long mapCopyMaxNanos;
     private static long mapCopySamples;
+    private static final long[] recentMapCopyNanos = new long[8];
+    private static int recentMapCopyIndex;
+    private static int recentMapCopyCount;
+    private static long recentMapCopyTotalNanos;
     private static String failureStatus = "";
 
     private static ByteBuffer[] cpuFrames;
@@ -241,6 +245,14 @@ public final class FrameCaptureReadback {
             mapCopyTotalNanos += mapCopyElapsedNanos;
             mapCopyMaxNanos = Math.max(mapCopyMaxNanos, mapCopyElapsedNanos);
             mapCopySamples++;
+            if (recentMapCopyCount == recentMapCopyNanos.length) {
+                recentMapCopyTotalNanos -= recentMapCopyNanos[recentMapCopyIndex];
+            } else {
+                recentMapCopyCount++;
+            }
+            recentMapCopyNanos[recentMapCopyIndex] = mapCopyElapsedNanos;
+            recentMapCopyTotalNanos += mapCopyElapsedNanos;
+            recentMapCopyIndex = (recentMapCopyIndex + 1) % recentMapCopyNanos.length;
 
             previousFrameIndex = latestFrameIndex;
             latestFrameIndex = nextCpuFrameIndex;
@@ -422,8 +434,13 @@ public final class FrameCaptureReadback {
         return interval > 0L ? interval / 1_000_000.0 : 0.0;
     }
 
+    private static double getRecentAverageMapCopyMs() {
+        return recentMapCopyCount == 0 ? 0.0
+                : recentMapCopyTotalNanos / (double) recentMapCopyCount / 1_000_000.0;
+    }
+
     private static long getAdaptiveCaptureIntervalNanos() {
-        double averageCopyMs = getAverageMapCopyMs();
+        double averageCopyMs = getRecentAverageMapCopyMs();
         if (averageCopyMs >= 8.0) return 200_000_000L; // 5 FPS under heavy CPU readback cost
         if (averageCopyMs >= 4.0) return 133_333_334L; // 7.5 FPS under moderate cost
         return BASE_CAPTURE_INTERVAL_NANOS;
