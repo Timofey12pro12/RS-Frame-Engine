@@ -21,7 +21,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 
 - Fabric client entrypoint and HUD overlay registered through Fabric's current HudElementRegistry API.
 - A client Mixin observes `GameRenderer.render` returning after world + GUI composition; render-pass FPS and Benchmark intervals use this boundary, not the earlier HUD callback or physical display-present timing.
-- Read-only diagnostics track the observed Minecraft main RenderTarget object, dimensions and target-generation changes at that boundary. PBO/fence visibility is reported separately; active READ_FRAMEBUFFER identity and attachment format are not confirmed, so the UI keeps readback explicitly OFF. No framebuffer read, PBO allocation, fence, or frame capture is performed.
+- Read-only diagnostics track the observed Minecraft main RenderTarget object, dimensions and target-generation changes at that boundary. An opt-in readback prototype now uses Minecraft's CommandEncoder.copyTextureToBuffer API with three GPU buffer slots and Minecraft-managed fence polling; capture is OFF by default, capped at 12 MiB per frame, and not yet device-validated.
 - Informational OpenGL renderer probe; MobileGlues extension detection when exposed. It also reports pixel-pack-buffer and sync-object prerequisites for a possible asynchronous readback path, but does not allocate buffers or capture frames.
 - F9 opens RS Frame Engine settings.
 - The optimizer enables RS Frame Engine's compact HUD profile after the movement test; this reduces the number of HUD rows drawn.
@@ -39,7 +39,8 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 - Render-pass FPS is sampled by a client Mixin at the return of Minecraft 1.21.11 `GameRenderer.render`, after world and GUI composition. It is not physical display-present FPS and does not include MobileGlues' later FSR/presentation work. Intervals over 1 second are treated as suspension/debugger gaps: telemetry resets its rolling window and Benchmark excludes those intervals instead of reporting them as rendered frames.
 - Rolling average frametime, approximate 1% low, jitter and long-frame count.
 - Asynchronous OpenGL timestamp-query ring for GPU main-world-pass duration; unfinished results are never synchronously waited on. This is a scoped pass-time measurement, not GPU utilization. Benchmark CSV now stores baseline and verification GPU-main-pass samples separately, using the phase captured when each query starts; these values are diagnostic only and do not drive automatic settings changes.
-- Standalone Rust CPU reference core: grayscale block-motion estimation and experimental RGBA8 midpoint reconstruction with bilinear motion-field interpolation and high-error fallback. It is not connected to Minecraft/MobileGlues and is not a real-time frame-generation backend.
+- Opt-in asynchronous Minecraft RGBA8 texture readback prototype with three GPU slots and two reusable CPU frame buffers. It can retain a pair of source frames but does not generate or present an intermediate frame; driver behavior and performance are not device-validated.
+- Standalone Rust CPU reference core: grayscale block-motion estimation and experimental RGBA8 midpoint reconstruction with bilinear motion-field interpolation and high-error fallback. It is not yet connected to the captured frame pair or a real-time presentation backend.
 - Black/red RS performance panel; size, opacity and position can be configured and persisted.
 
 ## Planned features
