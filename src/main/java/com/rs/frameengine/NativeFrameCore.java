@@ -53,7 +53,7 @@ public final class NativeFrameCore {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
         if (!isDirect(input) || !isDirect(output) || width <= 0 || height <= 0
                 || inputStride < width || factor < 2 || factor > 4
-                || outputStride < (width + factor - 1) / factor) return -2;
+                || outputStride < (int) (((long) width + factor - 1L) / factor)) return -2;
         return nativeDownsampleLuma(input, width, height, inputStride, factor, output, outputStride);
     }
 
@@ -86,6 +86,41 @@ public final class NativeFrameCore {
                 blockSize, searchRadius, dx, dy, sad);
     }
 
+    public static int validateBidirectionalMotion(ByteBuffer forwardDx, ByteBuffer forwardDy,
+                                                         ByteBuffer forwardSad, ByteBuffer backwardDx,
+                                                         ByteBuffer backwardDy, ByteBuffer backwardSad,
+                                                         int blockCount, int maxSad,
+                                                         int maxRoundtripError, ByteBuffer validMask) {
+        if (!isAvailable()) return STATUS_UNAVAILABLE;
+        if (!isDirect(forwardDx) || !isDirect(forwardDy) || !isDirect(forwardSad)
+                || !isDirect(backwardDx) || !isDirect(backwardDy) || !isDirect(backwardSad)
+                || !isDirect(validMask) || blockCount <= 0 || maxSad < 0
+                || maxRoundtripError < 0 || maxRoundtripError > 65535) return -2;
+        return nativeValidateBidirectionalMotion(forwardDx, forwardDy, forwardSad,
+                backwardDx, backwardDy, backwardSad, blockCount, maxSad,
+                maxRoundtripError, validMask);
+    }
+
+    /** Applies the validity mask in-place to the forward SAD array. */
+    public static int applyMotionValidityMask(ByteBuffer forwardSad, ByteBuffer validMask, int blockCount) {
+        if (!isAvailable()) return STATUS_UNAVAILABLE;
+        if (!isDirect(forwardSad) || !isDirect(validMask) || blockCount <= 0) return -2;
+        return nativeApplyMotionValidityMask(forwardSad, validMask, blockCount);
+    }
+
+    public static int interpolateMidpoint(ByteBuffer frameA, ByteBuffer frameB,
+                                          int width, int height, int rgbaStride, int blockSize,
+                                          ByteBuffer dx, ByteBuffer dy, ByteBuffer sad,
+                                          int motionCount, int maxSad, ByteBuffer output) {
+        if (!isAvailable()) return STATUS_UNAVAILABLE;
+        if (!isDirect(frameA) || !isDirect(frameB) || !isDirect(dx) || !isDirect(dy)
+                || !isDirect(sad) || !isDirect(output) || width <= 0 || height <= 0
+                || rgbaStride < (long) width * 4L || blockSize < 4 || blockSize > 32
+                || motionCount <= 0 || maxSad < 0) return -2;
+        return nativeInterpolateMidpoint(frameA, frameB, width, height, rgbaStride,
+                blockSize, dx, dy, sad, motionCount, maxSad, output);
+    }
+
     private static boolean isDirect(ByteBuffer buffer) {
         return buffer != null && buffer.isDirect();
     }
@@ -103,4 +138,11 @@ public final class NativeFrameCore {
                                                          int width, int height, int stride,
                                                          int blockSize, int searchRadius,
                                                          ByteBuffer dx, ByteBuffer dy, ByteBuffer sad);
+    private static native int nativeValidateBidirectionalMotion(ByteBuffer forwardDx, ByteBuffer forwardDy,
+            ByteBuffer forwardSad, ByteBuffer backwardDx, ByteBuffer backwardDy, ByteBuffer backwardSad,
+            int blockCount, int maxSad, int maxRoundtripError, ByteBuffer validMask);
+    private static native int nativeApplyMotionValidityMask(ByteBuffer motionSad, ByteBuffer validMask, int blockCount);
+    private static native int nativeInterpolateMidpoint(ByteBuffer frameA, ByteBuffer frameB,
+            int width, int height, int rgbaStride, int blockSize, ByteBuffer dx, ByteBuffer dy,
+            ByteBuffer sad, int motionCount, int maxSad, ByteBuffer output);
 }
