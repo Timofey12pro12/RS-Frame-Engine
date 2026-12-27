@@ -1,0 +1,286 @@
+package com.rs.frameengine;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+/**
+ * Bounded, opt-in CPU analysis worker for completed GPU readback frame pairs.
+ *
+ * The render thread performs one bounded copy into worker-owned buffers and
+ * never waits for analysis. There is deliberately no pending queue: if the
+ * worker is busy, the new pair is dropped rather than increasing latency.
+ *
+ * This class does not load JNI, change Minecraft settings, or present frames.
+ */
+public final class FrameAnalysisWorker {
+    private static final int DOWNSAMPLE_FACTOR = 2;
+    private static final int MOTION_BLOCK_SIZE = 8;
+    private static final int MOTION_SEARCH_RADIUS = 8;
+    private static final int MAX_ANALYSIS_BYTES = 24 * 1024 * 1024;
+
+    private static final Object LOCK = new Object();
+    private static Thread workerThread;
+    private static boolean enabled;
+    private static boolean busy;
+    private static boolean hasPendingFrame;
+    private static ByteBuffer previousRgba;
+    private static ByteBuffer latestRgba;
+    private static ByteBuffer previousLuma;
+    private static ByteBuffer latestLuma;
+    private static ByteBuffer previousSmall;
+    private static ByteBuffer latestSmall;
+    private static ByteBuffer motionDx;
+    private static ByteBuffer motionDy;
+    private static ByteBuffer motionSad;
+    private static int width;
+    private static int height;
+    private static int rgbaStride;
+    private static int lumaStride;
+    private static int smallWidth;
+    private static int smallHeight;
+    private static int smallStride;
+    private static int motionCount;
+    private static long submitted;
+    private static long completed;
+    private static long dropped;
+    private static long failed;
+    private static long lastSequence;
+    private static long lastDurationNanos;
+    private static int lastSceneMean;
+    private static int lastSceneChangedPermille;
+    private static String status = "OFF";
+
+    private FrameAnalysisWorker() {}
+
+    /** Enables analysis without attempting to load a native library. */
+    public static void setEnabled(boolean value) {
+        synchronized (LOCK) {
+            enabled = value;
+            if (!value) {
+                hasPendingFrame = false;
+                status = "OFF";
+            } else if (!NativeFrameCore.isAvailable()) {
+                status = "JNI недоступен; кадры не обрабатываются";
+            } else {
+                status = "ожидание пары кадров";
+                ensureWorkerLocked();
+            }
+            LOCK.notifyAll();
+        }
+    }
+
+    /**
+     * Called on the render thread after readback completion.
+     * Copies only when the worker is idle; never blocks waiting for the worker.
+     */
+    public static boolean submitLatestPair(long sequence) {
+        synchronized (LOCK) {
+            if (!enabled || !NativeFrameCore.isAvailable()) return false;
+            if (busy || hasPendingFrame) {
+                dropped++;
+                status = "worker занят; пара пропущена";
+                return false;
+            }
+
+            int sourceWidth = FrameCaptureReadback.getWidth();
+            int sourceHeight = FrameCaptureReadback.getHeight();
+            if (sourceWidth <= 0 || sourceHeight <= 0 || !FrameCaptureReadback.hasFramePair()) {
+                return false;
+            }
+            if (!ensureBuffersLocked(sourceWidth, sourceHeight)) {
+                failed++;
+                status = "параметры кадра превышают лимит анализа 24 MiB";
+                return false;
+            }
+            if (!FrameCaptureReadback.copyLatestPair(previousRgba, latestRgba)) {
+                dropped++;
+                status = "не удалось получить стабильную пару кадров";
+                return false;
+            }
+
+            lastSequence = sequence;
+            submitted++;
+            hasPendingFrame = true;
+            status = "пара передана worker";
+            ensureWorkerLocked();
+            LOCK.notifyAll();
+            return true;
+        }
+    }
+
+    private static boolean ensureBuffersLocked(int newWidth, int newHeight) {
+        if (width == newWidth && height == newHeight && previousRgba != null) return true;
+        long rgbaStrideLong = (long) newWidth * 4L;
+        long rgbaBytes = rgbaStrideLong * newHeight;
+        long lumaBytes = (long) newWidth * newHeight;
+        int newSmallWidth = (newWidth + DOWNSAMPLE_FACTOR - 1) / DOWNSAMPLE_FACTOR;
+        int newSmallHeight = (newHeight + DOWNSAMPLE_FACTOR - 1) / DOWNSAMPLE_FACTOR;
+        long smallBytes = (long) newSmallWidth * newSmallHeight;
+        int blocksX = (newSmallWidth + MOTION_BLOCK_SIZE - 1) / MOTION_BLOCK_SIZE;
+        int blocksY = (newSmallHeight + MOTION_BLOCK_SIZE - 1) / MOTION_BLOCK_SIZE;
+        long newMotionCount = (long) blocksX * blocksY;
+        long workspaceBytes = newMotionCount * 8L;
+        long totalBytes = rgbaBytes * 2L + lumaBytes * 2L + smallBytes * 2L + workspaceBytes;
+        if (newWidth <= 0 || newHeight <= 0 || rgbaStrideLong > Integer.MAX_VALUE
+                || newMotionCount <= 0 || newMotionCount > Integer.MAX_VALUE
+                || totalBytes > MAX_ANALYSIS_BYTES || rgbaBytes > Integer.MAX_VALUE
+                || lumaBytes > Integer.MAX_VALUE || smallBytes > Integer.MAX_VALUE) {
+            return false;
+        }
+
+        try {
+            int newRgbaStride = (int) rgbaStrideLong;
+            int newLumaStride = newWidth;
+            int newSmallStride = newSmallWidth;
+            int count = (int) newMotionCount;
+            previousRgba = direct((int) rgbaBytes);
+            latestRgba = direct((int) rgbaBytes);
+            previousLuma = direct((int) lumaBytes);
+            latestLuma = direct((int) lumaBytes);
+            previousSmall = direct((int) smallBytes);
+            latestSmall = direct((int) smallBytes);
+            motionDx = direct(count * 2).order(ByteOrder.nativeOrder());
+            motionDy = direct(count * 2).order(ByteOrder.nativeOrder());
+            motionSad = direct(count * 4).order(ByteOrder.nativeOrder());
+            width = newWidth;
+            height = newHeight;
+            rgbaStride = newRgbaStride;
+            lumaStride = newLumaStride;
+            smallWidth = newSmallWidth;
+            smallHeight = newSmallHeight;
+            smallStride = newSmallStride;
+            motionCount = count;
+            return true;
+        } catch (OutOfMemoryError error) {
+            clearBuffersLocked();
+            status = "недостаточно памяти для worker";
+            return false;
+        }
+    }
+
+    private static ByteBuffer direct(int capacity) {
+        return ByteBuffer.allocateDirect(capacity);
+    }
+
+    private static void ensureWorkerLocked() {
+        if (workerThread != null && workerThread.isAlive()) return;
+        workerThread = new Thread(FrameAnalysisWorker::workerLoop, "RS-Frame-Analysis");
+        workerThread.setDaemon(true);
+        workerThread.start();
+    }
+
+    private static void workerLoop() {
+        while (true) {
+            synchronized (LOCK) {
+                while (!hasPendingFrame && enabled) {
+                    try {
+                        LOCK.wait();
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        status = "worker остановлен";
+                        return;
+                    }
+                }
+                if (!enabled) return;
+                hasPendingFrame = false;
+                busy = true;
+            }
+
+            long started = System.nanoTime();
+            int result = analyzePair();
+            long elapsed = Math.max(0L, System.nanoTime() - started);
+
+            synchronized (LOCK) {
+                busy = false;
+                lastDurationNanos = elapsed;
+                if (result == NativeFrameCore.STATUS_OK) {
+                    completed++;
+                    status = "анализ завершён; кадр не выводится";
+                } else {
+                    failed++;
+                    status = result == NativeFrameCore.STATUS_UNAVAILABLE
+                            ? "JNI стал недоступен"
+                            : "ошибка нативного анализа: " + result;
+                }
+                LOCK.notifyAll();
+            }
+        }
+    }
+
+    private static int analyzePair() {
+        if (!NativeFrameCore.isAvailable()) return NativeFrameCore.STATUS_UNAVAILABLE;
+        int result = NativeFrameCore.rgbaToLuma(previousRgba, width, height, rgbaStride,
+                previousLuma, lumaStride);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+        result = NativeFrameCore.rgbaToLuma(latestRgba, width, height, rgbaStride,
+                latestLuma, lumaStride);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+
+        int[] metrics = new int[2];
+        result = NativeFrameCore.measureSceneChange(previousLuma, latestLuma,
+                width, height, lumaStride, 12, metrics);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+
+        result = NativeFrameCore.downsampleLuma(previousLuma, width, height, lumaStride,
+                DOWNSAMPLE_FACTOR, previousSmall, smallStride);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+        result = NativeFrameCore.downsampleLuma(latestLuma, width, height, lumaStride,
+                DOWNSAMPLE_FACTOR, latestSmall, smallStride);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+
+        result = NativeFrameCore.estimateMotionFast(previousSmall, latestSmall,
+                smallWidth, smallHeight, smallStride, MOTION_BLOCK_SIZE,
+                MOTION_SEARCH_RADIUS, motionDx, motionDy, motionSad);
+        if (result != NativeFrameCore.STATUS_OK) return result;
+
+        synchronized (LOCK) {
+            lastSceneMean = metrics[0];
+            lastSceneChangedPermille = metrics[1];
+        }
+        return NativeFrameCore.STATUS_OK;
+    }
+
+    public static void stop() {
+        synchronized (LOCK) {
+            enabled = false;
+            hasPendingFrame = false;
+            status = "OFF";
+            LOCK.notifyAll();
+        }
+    }
+
+    private static void clearBuffersLocked() {
+        previousRgba = null;
+        latestRgba = null;
+        previousLuma = null;
+        latestLuma = null;
+        previousSmall = null;
+        latestSmall = null;
+        motionDx = null;
+        motionDy = null;
+        motionSad = null;
+        width = height = rgbaStride = lumaStride = 0;
+        smallWidth = smallHeight = smallStride = motionCount = 0;
+    }
+
+    public static boolean isBusy() { synchronized (LOCK) { return busy || hasPendingFrame; } }
+    public static long getSubmitted() { synchronized (LOCK) { return submitted; } }
+    public static long getCompleted() { synchronized (LOCK) { return completed; } }
+    public static long getDropped() { synchronized (LOCK) { return dropped; } }
+    public static long getFailed() { synchronized (LOCK) { return failed; } }
+    public static long getLastSequence() { synchronized (LOCK) { return lastSequence; } }
+    public static double getLastDurationMs() { synchronized (LOCK) { return lastDurationNanos / 1_000_000.0; } }
+    public static int getLastSceneMean() { synchronized (LOCK) { return lastSceneMean; } }
+    public static int getLastSceneChangedPermille() { synchronized (LOCK) { return lastSceneChangedPermille; } }
+    public static String getStatus() { synchronized (LOCK) { return status; } }
+
+    public static long getWorkspaceBytes() {
+        synchronized (LOCK) {
+            if (previousRgba == null) return 0L;
+            return (long) previousRgba.capacity() + latestRgba.capacity()
+                    + previousLuma.capacity() + latestLuma.capacity()
+                    + previousSmall.capacity() + latestSmall.capacity()
+                    + motionDx.capacity() + motionDy.capacity() + motionSad.capacity();
+        }
+    }
+}
