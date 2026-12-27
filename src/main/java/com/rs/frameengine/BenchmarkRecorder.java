@@ -109,6 +109,12 @@ public final class BenchmarkRecorder {
             if (value >= HITCH_THRESHOLD_NANOS) hitches++;
         }
         double mean = total / (double) samples.size();
+        double squaredDeviationTotal = 0.0;
+        for (long value : samples) {
+            double difference = value - mean;
+            squaredDeviationTotal += difference * difference;
+        }
+        double jitterMs = Math.sqrt(squaredDeviationTotal / samples.size()) / 1_000_000.0;
         double fps = 1_000_000_000.0 / mean;
         double p95 = percentile(sorted, 0.95) / 1_000_000.0;
         double p99 = percentile(sorted, 0.99) / 1_000_000.0;
@@ -119,9 +125,9 @@ public final class BenchmarkRecorder {
         for (int i = sorted.size() - onePercentCount; i < sorted.size(); i++) slowTotal += sorted.get(i);
         double onePercentLow = onePercentCount * 1_000_000_000.0 / slowTotal;
 
-        lastResult = String.format(Locale.ROOT, "%.1f FPS avg | 1%% low %.1f | p95 %.1f ms | hitches %d",
-                fps, onePercentLow, p95, hitches);
-        saveCsv(fps, onePercentLow, p95, p99, min, max, hitches);
+        lastResult = String.format(Locale.ROOT, "%.1f FPS avg | 1%% low %.1f | jitter %.1f ms | p95 %.1f ms | hitches %d",
+                fps, onePercentLow, jitterMs, p95, hitches);
+        saveCsv(fps, onePercentLow, jitterMs, p95, p99, min, max, hitches);
         RSFrameEngineClient.LOGGER.info("AutoBenchmark complete: scenario={}, samples={}, {}, p99={} ms, max={} ms, file={}",
                 scenario.label(), samples.size(), lastResult, p99, max, lastFile);
     }
@@ -131,7 +137,7 @@ public final class BenchmarkRecorder {
         return sorted.get(Math.max(0, Math.min(sorted.size() - 1, index)));
     }
 
-    private static void saveCsv(double fps, double onePercentLow,
+    private static void saveCsv(double fps, double onePercentLow, double jitterMs,
                                 double p95, double p99, double min, double max, int hitches) {
         try {
             Path directory = FabricLoader.getInstance().getConfigDir()
@@ -150,6 +156,7 @@ public final class BenchmarkRecorder {
             csv.append("\nmetric,value\n")
                     .append("average_fps,").append(String.format(Locale.ROOT, "%.3f", fps)).append('\n')
                     .append("one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", onePercentLow)).append('\n')
+                    .append("frametime_jitter_ms,").append(String.format(Locale.ROOT, "%.4f", jitterMs)).append('\n')
                     .append("p95_ms,").append(String.format(Locale.ROOT, "%.4f", p95)).append('\n')
                     .append("p99_ms,").append(String.format(Locale.ROOT, "%.4f", p99)).append('\n')
                     .append("min_ms,").append(String.format(Locale.ROOT, "%.4f", min)).append('\n')
