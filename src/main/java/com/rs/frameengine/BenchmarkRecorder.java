@@ -33,6 +33,10 @@ public final class BenchmarkRecorder {
     private static final List<Long> stageSamples = new ArrayList<>();
     private static final List<Long> baselineSamples = new ArrayList<>();
     private static final List<Long> verificationSamples = new ArrayList<>();
+    private static final List<ActivitySample> activitySamples = new ArrayList<>();
+    private record ActivitySample(String phase, String stage, double travelBlocks, double netDistanceBlocks,
+                                   double yawDegrees, double pitchDegrees, int jumps,
+                                   double verticalRangeBlocks, int retries) {}
     private static double baselineOnePercentLow;
     private static double verificationOnePercentLow;
 
@@ -80,6 +84,7 @@ public final class BenchmarkRecorder {
         stageSamples.clear();
         baselineSamples.clear();
         verificationSamples.clear();
+        activitySamples.clear();
         baselineOnePercentLow = 0.0;
         verificationOnePercentLow = 0.0;
         finishPending = false;
@@ -282,6 +287,10 @@ public final class BenchmarkRecorder {
             default -> true;
         };
         if (valid) {
+            String phase = stage.name().startsWith("VERIFY_") ? "verification" : "baseline";
+            activitySamples.add(new ActivitySample(phase, stage.name(), stageTravelBlocks, netDistance,
+                    stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
+                    stageMaxY - stageMinY, stageRetries));
             samples.addAll(stageSamples);
             stageSamples.clear();
             stageRetryHint = "";
@@ -404,8 +413,22 @@ public final class BenchmarkRecorder {
             Files.createDirectories(directory);
             Path file = directory.resolve("benchmark-" + LocalDateTime.now().format(FILE_TIME) + ".csv");
             StringBuilder csv = new StringBuilder();
+            Runtime runtime = Runtime.getRuntime();
+            long heapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L);
+            long heapCommittedMb = runtime.totalMemory() / (1024L * 1024L);
+            long heapMaxMb = runtime.maxMemory() / (1024L * 1024L);
             csv.append("metric,value\n")
                     .append("flow_completed,").append(!stoppedEarly).append('\n')
+                    .append("os_name,").append(csvValue(System.getProperty("os.name", "unknown"))).append('\n')
+                    .append("os_arch,").append(csvValue(System.getProperty("os.arch", "unknown"))).append('\n')
+                    .append("java_version,").append(csvValue(System.getProperty("java.version", "unknown"))).append('\n')
+                    .append("available_processors,").append(runtime.availableProcessors()).append('\n')
+                    .append("java_heap_used_mb,").append(heapUsedMb).append('\n')
+                    .append("java_heap_committed_mb,").append(heapCommittedMb).append('\n')
+                    .append("java_heap_max_mb,").append(heapMaxMb).append('\n')
+                    .append("renderer,").append(csvValue(RendererProbe.getDisplayName())).append('\n')
+                    .append("baseline_frame_intervals,").append(baselineSamples.size()).append('\n')
+                    .append("verification_frame_intervals,").append(verificationSamples.size()).append('\n')
                     .append("baseline_average_fps,").append(String.format(Locale.ROOT, "%.3f", baselineFps)).append('\n')
                     .append("baseline_one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", baselineOnePercentLow)).append('\n')
                     .append("verification_average_fps,").append(String.format(Locale.ROOT, "%.3f", optimizedFps)).append('\n')
@@ -427,12 +450,28 @@ public final class BenchmarkRecorder {
             if (stoppedEarly && verificationSamples.isEmpty() && baselineSamples.isEmpty()) {
                 appendSamples(csv, "interrupted", samples);
             }
+            csv.append("\naction_phase,stage,travel_blocks,net_distance_blocks,yaw_degrees,pitch_degrees,jump_events,vertical_range_blocks,retries\n");
+            for (ActivitySample activity : activitySamples) {
+                csv.append(activity.phase()).append(',')
+                        .append(activity.stage()).append(',')
+                        .append(String.format(Locale.ROOT, "%.3f", activity.travelBlocks())).append(',')
+                        .append(String.format(Locale.ROOT, "%.3f", activity.netDistanceBlocks())).append(',')
+                        .append(String.format(Locale.ROOT, "%.1f", activity.yawDegrees())).append(',')
+                        .append(String.format(Locale.ROOT, "%.1f", activity.pitchDegrees())).append(',')
+                        .append(activity.jumps()).append(',')
+                        .append(String.format(Locale.ROOT, "%.3f", activity.verticalRangeBlocks())).append(',')
+                        .append(activity.retries()).append('\n');
+            }
             Files.writeString(file, csv, StandardCharsets.UTF_8);
             lastFile = file.toString();
         } catch (IOException exception) {
             lastFile = "Не удалось сохранить CSV";
             RSFrameEngineClient.LOGGER.warn("Could not save RS Benchmark CSV", exception);
         }
+    }
+
+    private static String csvValue(String value) {
+        return "\"" + value.replace("\"", "\"\"") + "\"";
     }
 
     private static void appendSamples(StringBuilder csv, String phase, List<Long> values) {
