@@ -16,6 +16,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererMixin {
     @Inject(
             method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void rsFrameEngine$presentGeneratedFrame(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
+        if (FrameGenerationController.onRenderHead(Minecraft.getInstance())) callbackInfo.cancel();
+    }
+
+    @Inject(
+            method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
             at = @At("RETURN")
     )
     private void rsFrameEngine$afterCompleteRender(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
@@ -26,5 +35,6 @@ public abstract class GameRendererMixin {
         if (!client.noRender) {
             FrameTelemetry.onCompletedRenderFrame();
         }
+        FrameGenerationController.onRealFrameCompleted(client);
     }
 }
