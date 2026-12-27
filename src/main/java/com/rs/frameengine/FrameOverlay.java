@@ -89,6 +89,10 @@ public final class FrameOverlay {
                 first = "Анализирую результаты и меняю настройки...";
                 second = "Не закрывай Minecraft.";
             }
+            case VERIFY -> {
+                first = "Настройки применены!";
+                second = "Повтори движение для контрольного замера: " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
+            }
             case COMPLETE -> {
                 first = BenchmarkRecorder.wasStoppedEarly()
                         ? "Тест остановлен досрочно." : "Готово! Настройки оптимизированы.";
@@ -106,10 +110,10 @@ public final class FrameOverlay {
         int progress = BenchmarkRecorder.getProgressStep();
         graphics.fill(left + 11, top + 65, left + width - 11, top + 69, 0xFF343434);
         if (progress > 0) {
-            int progressWidth = (width - 22) * Math.min(progress, 5) / 5;
+            int progressWidth = (width - 22) * Math.min(progress, 6) / 6;
             graphics.fill(left + 11, top + 65, left + 11 + progressWidth, top + 69, 0xFFFF4444);
         }
-        graphics.drawString(client.font, "ШАГ " + Math.min(progress + 1, 5) + "/5",
+        graphics.drawString(client.font, "ШАГ " + Math.min(progress + 1, 6) + "/6",
                 left + width - 54, top + 53, 0xFFAAAAAA, true);
     }
 
