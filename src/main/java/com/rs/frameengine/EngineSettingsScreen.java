@@ -73,6 +73,16 @@ public final class EngineSettingsScreen extends Screen {
             refreshScreen();
         }).bounds(left + half + 6, y + 104, half, 20).build());
 
+        addRenderableWidget(Button.builder(Component.literal("Сценарий: " + BenchmarkRecorder.getScenarioLabel()), button -> {
+            BenchmarkRecorder.nextScenario();
+            refreshScreen();
+        }).bounds(left, y + 160, buttonWidth, 20).build());
+
+        addRenderableWidget(Button.builder(benchmarkLabel(), button -> {
+            BenchmarkRecorder.toggle();
+            button.setMessage(benchmarkLabel());
+        }).bounds(left, y + 185, buttonWidth, 20).build());
+
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
                 .bounds(left, y + 132, buttonWidth, 20).build());
     }
@@ -83,6 +93,12 @@ public final class EngineSettingsScreen extends Screen {
 
     private static Component overlayLabel() {
         return Component.literal("FPS Overlay: " + (EngineConfig.isOverlayEnabled() ? "ВКЛ" : "ВЫКЛ"));
+    }
+
+    private static Component benchmarkLabel() {
+        return Component.literal(BenchmarkRecorder.isRecording()
+                ? "Остановить тест (" + BenchmarkRecorder.getElapsedSeconds() + "/20 c)"
+                : "Начать AutoBenchmark (20 c)");
     }
 
     private int previewWidth() {
@@ -188,6 +204,10 @@ public final class EngineSettingsScreen extends Screen {
                 center, 58, 0xFFFFFFFF);
         graphics.drawCenteredString(this.font, "Рендерер: " + RendererProbe.getDisplayName(),
                 center, 80, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "F8 — начать/остановить тест • " + BenchmarkRecorder.getStatusLabel(),
+                center, 94, BenchmarkRecorder.isRecording() ? 0xFFFF6666 : 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, BenchmarkRecorder.getLastResult(),
+                center, 106, 0xFFCCCCCC);
         int y = Math.max(108, this.height / 2 - 84);
         graphics.drawCenteredString(this.font,
                 "Размер: " + EngineConfig.getScalePercent() + "%  •  Прозрачность: " + opacity + "%",
