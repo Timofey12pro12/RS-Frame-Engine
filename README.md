@@ -23,7 +23,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 - An on-screen assistant guides the player through: introduction, running+jumping, quick camera turns, and normal walking.
 - The assistant remains visible during the flow and briefly shows completion.
 - F7 starts the same flow or safely stops it early.
-- After all movement stages, the optimizer applies conservative vanilla settings: render distance up to 6 chunks, simulation distance up to 4 chunks, and entity distance scaling up to 75%, only reducing values that are currently higher.
+- After all movement stages, the optimizer applies conservative vanilla settings: render distance up to 5 chunks, simulation distance up to 5 chunks, and entity distance scaling up to 75%, only reducing values that are currently higher.
 - Sodium adapter first attempts the loaded Sodium runtime options API (without a compile-time Sodium dependency), saves recognized settings and requests a renderer refresh; if that API is unavailable, it uses a guarded JSON fallback and reports that a restart may be required. Unknown formats and unknown mod configs are left untouched.
 - Before edits, original `options.txt`, Sodium configuration and RS Frame Engine settings are copied into `config/rs-frame-engine/backups/` when present.
 - Benchmark CSV reports are saved under `config/rs-frame-engine/benchmarks/`, with frame intervals, average FPS, approximate 1% low, jitter, p95/p99 and hitch count, plus the optimization report.
