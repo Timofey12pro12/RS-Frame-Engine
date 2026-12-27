@@ -72,7 +72,7 @@ public final class OptimizationManager {
             }
             client.options.save();
 
-            String sodium = applySodiumConfig(backupDir, stamp);
+            String sodium = applySodiumConfig(client, backupDir, stamp);
             if (!sodium.isEmpty()) changes.add(sodium);
         } catch (Exception exception) {
             RSFrameEngineClient.LOGGER.warn("Automatic optimization pass was partially applied", exception);
@@ -85,16 +85,23 @@ public final class OptimizationManager {
         return String.join("; ", changes);
     }
 
-    private static String applySodiumConfig(Path backupDir, String stamp) throws IOException {
+    private static String applySodiumConfig(Minecraft client, Path backupDir, String stamp) throws IOException {
         Path file = FabricLoader.getInstance().getConfigDir().resolve("sodium-options.json");
         if (!Files.isRegularFile(file)) return "";
+
+        Files.copy(file, backupDir.resolve("sodium-options-" + stamp + ".json"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        String runtimeResult = tryApplyLoadedSodiumOptions(client);
+        if (runtimeResult != null) return runtimeResult;
+
         String source = Files.readString(file);
         JsonObject root;
         try {
             root = JsonParser.parseString(source).getAsJsonObject();
         } catch (RuntimeException exception) {
             RSFrameEngineClient.LOGGER.warn("Sodium config is not a supported JSON object; leaving it unchanged.");
-            return "Sodium: конфиг неизвестного формата, пропущен";
+            return "Sodium: формат конфига не распознан";
         }
 
         JsonObject performance = childObject(root, "performance");
@@ -107,12 +114,69 @@ public final class OptimizationManager {
         modified |= setTrueIfPresent(performance, "use_block_face_culling", changed, "отсечение невидимых граней");
         modified |= setTrueIfPresent(performance, "use_fog_occlusion", changed, "отсечение тумана");
         modified |= setTrueIfPresent(quality, "hidden_fluid_culling", changed, "отсечение скрытой жидкости");
+        modified |= setTrueIfPresent(quality, "use_closest_point_entity_sort", changed, "сортировка сущностей");
 
-        if (!modified) return "Sodium: подходящие известные параметры не найдены";
-        Files.copy(file, backupDir.resolve("sodium-options-" + stamp + ".json"),
-                StandardCopyOption.REPLACE_EXISTING);
+        if (!modified) return "Sodium: подходящие известные параметры уже включены или отсутствуют";
         Files.writeString(file, GSON.toJson(root));
-        return "Sodium: включено " + String.join(", ", changed);
+        return "Sodium: конфиг сохранён (" + String.join(", ", changed)
+                + "); если игра не подхватит изменения, потребуется перезапуск";
+    }
+
+    /**
+     * Uses Sodium's public runtime options object without a compile-time Sodium dependency.
+     * Returns null when this Sodium version does not expose the expected API.
+     */
+    private static String tryApplyLoadedSodiumOptions(Minecraft client) {
+        try {
+            Class<?> sodiumClientClass = Class.forName("net.caffeinemc.mods.sodium.client.SodiumClientMod");
+            Object options = sodiumClientClass.getMethod("options").invoke(null);
+            Object performance = options.getClass().getField("performance").get(options);
+            Object quality = options.getClass().getField("quality").get(options);
+            List<String> changed = new ArrayList<>();
+            boolean[] recognized = { false };
+
+            setRuntimeBoolean(performance, "useEntityCulling", changed, recognized, "отсечение сущностей");
+            setRuntimeBoolean(performance, "animateOnlyVisibleTextures", changed, recognized, "анимация видимых текстур");
+            setRuntimeBoolean(performance, "useBlockFaceCulling", changed, recognized, "отсечение невидимых граней");
+            setRuntimeBoolean(performance, "useFogOcclusion", changed, recognized, "отсечение тумана");
+            setRuntimeBoolean(quality, "hiddenFluidCulling", changed, recognized, "отсечение скрытой жидкости");
+            setRuntimeBoolean(quality, "useClosestPointEntitySort", changed, recognized, "сортировка сущностей");
+
+            if (!recognized[0]) return null;
+            if (changed.isEmpty()) return "Sodium: известные параметры уже включены";
+
+            Class<?> optionsClass = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions");
+            optionsClass.getMethod("writeToDisk", optionsClass).invoke(null, options);
+            boolean rendererReloaded = false;
+            if (client.levelRenderer != null) {
+                try {
+                    client.levelRenderer.getClass().getMethod("allChanged").invoke(client.levelRenderer);
+                    rendererReloaded = true;
+                } catch (ReflectiveOperationException ignored) {
+                    // Some Sodium settings take effect only after a restart on this version.
+                }
+            }
+            return "Sodium: применено в памяти и сохранено (" + String.join(", ") + ")"
+                    + (rendererReloaded ? "; рендерер обновлён" : "; отдельным параметрам может понадобиться перезапуск");
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            RSFrameEngineClient.LOGGER.info("Loaded Sodium runtime API unavailable; trying guarded config-file adapter.");
+            return null;
+        }
+    }
+
+    private static void setRuntimeBoolean(Object target, String fieldName, List<String> changed,
+                                          boolean[] recognized, String label) throws ReflectiveOperationException {
+        try {
+            java.lang.reflect.Field field = target.getClass().getField(fieldName);
+            if (field.getType() != boolean.class) return;
+            recognized[0] = true;
+            if (!field.getBoolean(target)) {
+                field.setBoolean(target, true);
+                changed.add(label);
+            }
+        } catch (NoSuchFieldException ignored) {
+            // Field not present in this Sodium release; leave it untouched.
+        }
     }
 
     private static JsonObject childObject(JsonObject root, String name) {
