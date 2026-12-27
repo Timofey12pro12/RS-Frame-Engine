@@ -26,8 +26,35 @@ public final class OptimizationManager {
 
     private OptimizationManager() {}
 
+    private static int originalRenderDistance;
+    private static int originalSimulationDistance;
+    private static double originalEntityDistance;
+    private static boolean originalCompactHud;
+    private static boolean snapshotAvailable;
+    private static final List<RuntimeBooleanSnapshot> RUNTIME_SODIUM_SNAPSHOT = new ArrayList<>();
+    private static Object sodiumOptionsObject;
+    private static byte[] sodiumConfigBytes;
+    private static Path sodiumConfigPath;
+
+    private record RuntimeBooleanSnapshot(Object target, java.lang.reflect.Field field, boolean value) {}
+
     public static String apply(Minecraft client) {
         List<String> changes = new ArrayList<>();
+        originalRenderDistance = client.options.renderDistance().get();
+        originalSimulationDistance = client.options.simulationDistance().get();
+        originalEntityDistance = client.options.entityDistanceScaling().get();
+        originalCompactHud = EngineConfig.isCompactHud();
+        snapshotAvailable = true;
+        RUNTIME_SODIUM_SNAPSHOT.clear();
+        sodiumOptionsObject = null;
+        sodiumConfigBytes = null;
+        sodiumConfigPath = FabricLoader.getInstance().getConfigDir().resolve("sodium-options.json");
+        if (Files.isRegularFile(sodiumConfigPath)) {
+            try { sodiumConfigBytes = Files.readAllBytes(sodiumConfigPath); }
+            catch (IOException exception) {
+                RSFrameEngineClient.LOGGER.warn("Could not snapshot Sodium config for rollback", exception);
+            }
+        }
         Path backupDir = FabricLoader.getInstance().getConfigDir()
                 .resolve("rs-frame-engine").resolve("backups");
         String stamp = LocalDateTime.now().format(STAMP);
@@ -85,6 +112,57 @@ public final class OptimizationManager {
         return String.join("; ", changes);
     }
 
+    /**
+     * Restores only values this optimizer changed. Unknown mod settings are never touched.
+     * Called automatically when the matched verification pass regresses materially.
+     */
+    public static String rollback(Minecraft client) {
+        if (!snapshotAvailable) return "Откат недоступен: снимок исходных настроек отсутствует";
+        List<String> restored = new ArrayList<>();
+        try {
+            if (client.options.renderDistance().get() != originalRenderDistance) {
+                client.options.renderDistance().set(originalRenderDistance);
+                restored.add("дальность прорисовки");
+            }
+            if (client.options.simulationDistance().get() != originalSimulationDistance) {
+                client.options.simulationDistance().set(originalSimulationDistance);
+                restored.add("дальность симуляции");
+            }
+            if (Double.compare(client.options.entityDistanceScaling().get(), originalEntityDistance) != 0) {
+                client.options.entityDistanceScaling().set(originalEntityDistance);
+                restored.add("дистанция сущностей");
+            }
+            if (EngineConfig.isCompactHud() != originalCompactHud) {
+                EngineConfig.setCompactHud(originalCompactHud);
+                restored.add("HUD");
+            }
+            client.options.save();
+
+            if (sodiumConfigBytes != null && sodiumConfigPath != null) {
+                Files.write(sodiumConfigPath, sodiumConfigBytes);
+                restored.add("конфиг Sodium");
+            }
+            if (sodiumOptionsObject != null && !RUNTIME_SODIUM_SNAPSHOT.isEmpty()) {
+                for (RuntimeBooleanSnapshot item : RUNTIME_SODIUM_SNAPSHOT) {
+                    item.field().setBoolean(item.target(), item.value());
+                }
+                Class<?> optionsClass = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions");
+                optionsClass.getMethod("writeToDisk", optionsClass).invoke(null, sodiumOptionsObject);
+                if (client.levelRenderer != null) {
+                    try { client.levelRenderer.getClass().getMethod("allChanged").invoke(client.levelRenderer); }
+                    catch (ReflectiveOperationException ignored) { }
+                }
+                restored.add("активные параметры Sodium");
+            }
+            snapshotAvailable = false;
+            return restored.isEmpty() ? "Откат: изменённых значений не найдено"
+                    : "Откат выполнен: " + String.join(", ", restored);
+        } catch (Exception exception) {
+            RSFrameEngineClient.LOGGER.warn("Automatic optimization rollback was incomplete", exception);
+            return "Откат выполнен частично; ошибка: " + exception.getClass().getSimpleName();
+        }
+    }
+
     private static String applySodiumConfig(Minecraft client, Path backupDir, String stamp) throws IOException {
         Path file = FabricLoader.getInstance().getConfigDir().resolve("sodium-options.json");
         if (!Files.isRegularFile(file)) return "";
@@ -130,6 +208,7 @@ public final class OptimizationManager {
         try {
             Class<?> sodiumClientClass = Class.forName("net.caffeinemc.mods.sodium.client.SodiumClientMod");
             Object options = sodiumClientClass.getMethod("options").invoke(null);
+            sodiumOptionsObject = options;
             Object performance = options.getClass().getField("performance").get(options);
             Object quality = options.getClass().getField("quality").get(options);
             List<String> changed = new ArrayList<>();
@@ -170,7 +249,9 @@ public final class OptimizationManager {
             java.lang.reflect.Field field = target.getClass().getField(fieldName);
             if (field.getType() != boolean.class) return;
             recognized[0] = true;
-            if (!field.getBoolean(target)) {
+            boolean previous = field.getBoolean(target);
+            if (!previous) {
+                RUNTIME_SODIUM_SNAPSHOT.add(new RuntimeBooleanSnapshot(target, field, previous));
                 field.setBoolean(target, true);
                 changed.add(label);
             }
