@@ -166,6 +166,7 @@ public final class EngineSettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        RendererProbe.captureIfNeeded();
         renderBackground(graphics, mouseX, mouseY, delta);
 
         int center = this.width / 2;
