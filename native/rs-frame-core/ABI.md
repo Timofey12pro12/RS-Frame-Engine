@@ -1,6 +1,6 @@
 # RS Frame Core C ABI contract
 
-ABI version: `2` (`RSFE_CORE_ABI_VERSION`, `rsfe_core_abi_version()`).
+ABI version: `3` (`RSFE_CORE_ABI_VERSION`, `rsfe_core_abi_version()`).
 
 This document describes the native reference library only. It is not a promise that the functions are connected to Minecraft or that they are fast enough for real-time use.
 
@@ -13,6 +13,14 @@ This document describes the native reference library only. It is not a promise t
 | -2 | `RSFE_STATUS_INVALID_ARGUMENT` | Invalid dimensions, stride, block size, count, or checked-size overflow |
 
 ## Functions
+
+### `rsfe_rgba8_to_luma_u8`
+
+Converts RGBA8 pixels into an 8-bit luma plane using integer weights `(54R + 183G + 19B) >> 8`. Input and output use independent byte strides; only visible output pixels are written and row padding is preserved. Alpha is ignored. This prepares a compact grayscale input for motion estimation, but the conversion is not yet connected to the Minecraft capture path.
+
+### `rsfe_measure_scene_change_u8`
+
+Computes global mean absolute difference and the fraction of pixels whose luma difference meets a caller-supplied threshold. The changed-pixel ratio is returned in permille (0–1000). This is a low-cost signal for detecting abrupt visual changes; it is not semantic scene recognition and should be combined with temporal stability checks before rejecting a motion field.
 
 ### `rsfe_blend_rgba8`
 
@@ -44,4 +52,4 @@ This method is not occlusion-aware. Disocclusions, motion boundaries, inaccurate
 
 ## Validation status
 
-Source tests cover blend behavior, null/overflow checks, static midpoint reconstruction, one-pixel horizontal translation, invalid-motion fallback, padded row strides, wrong motion-field size, and zero-dimension rejection. Tests have **not** been run. No Rust build, Android cross-build, JNI integration, or on-device performance measurement has been performed.
+Source tests cover blend behavior, RGBA-to-luma conversion and padding, scene-change metrics, null/overflow checks, static midpoint reconstruction, one-pixel horizontal translation, invalid-motion fallback, padded row strides, wrong motion-field size, and zero-dimension rejection. Tests have **not** been run. No Rust build, Android cross-build, JNI integration, or on-device performance measurement has been performed.
