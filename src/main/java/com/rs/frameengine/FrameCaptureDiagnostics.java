@@ -80,9 +80,9 @@ public final class FrameCaptureDiagnostics {
     }
 
     /**
-     * Basic capability visibility only. This is intentionally not a green-light
-     * for readback: active FBO identity, attachment format, and backend behavior
-     * still need to be verified before any PBO submission is safe.
+     * Basic capability visibility only. Device-level transfer correctness and
+     * performance still need to be validated before treating captured frames as
+     * reliable input for a frame-generation pipeline.
      */
     public static boolean hasBasicReadbackCapabilities() {
         return targetObserved && RendererProbe.isPixelPackBufferAvailable()
@@ -96,6 +96,6 @@ public final class FrameCaptureDiagnostics {
                 || !RendererProbe.isSyncObjectsAvailable()) {
             return "нет полного набора PBO/fence";
         }
-        return "PBO/fence видны; FBO и формат не подтверждены";
+        return "GPU target наблюдается; readback prototype требует проверки";
     }
 }
