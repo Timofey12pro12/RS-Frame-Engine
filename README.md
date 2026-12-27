@@ -35,7 +35,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 - Version-specific adapters for more mods (Iris, FerriteCore and particle optimizers).
 - RS engine performance profile controls and adaptive sampling.
-- Automatic before/after FPS comparison is now part of the guided flow; automatic rollback and thermal-state correlation remain planned.
+- The guided flow compares matching before/after movement scenarios. It attempts automatic rollback on a material FPS regression, an invalid comparison, manual stop during verification, or world exit during verification.
 - More detailed device-aware profiles for Mali, Adreno and other GPUs.
 - Real / generated / presented-output FPS counters and actual frame-generation backend.
 - Frametime graph, adaptive pacing analysis and motion-stability controller.
@@ -44,7 +44,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 Generated FPS must be measured from frames actually submitted for presentation. The overlay must never invent a generated-FPS value. Frame generation cannot replace missing game simulation updates, so extremely low real FPS still has input-latency and prediction limits.
 
-The Benchmark samples intervals between Minecraft HUD render callbacks, not physical display presentation timestamps; it is a diagnostic aid, not a calibrated hardware benchmark. The current optimizer is intentionally conservative and does not blindly edit arbitrary mod configs. It performs a second pass repeating all three movement scenarios and reports the average callback-FPS change. If the verification average is more than 5% below baseline, or the user stops during the verification pass, it attempts to restore the captured vanilla values, the compact-HUD flag, and recognized Sodium values/config. This rollback path is source-only and still requires compilation and device validation; it is not a guarantee against thermal drift or unrelated background load. No performance claims are made until compiled and tested on the target device.
+The Benchmark samples intervals between Minecraft HUD render callbacks, not physical display presentation timestamps; it is a diagnostic aid, not a calibrated hardware benchmark. The current optimizer is intentionally conservative and does not blindly edit arbitrary mod configs. Before changing any setting, it writes a durable transaction journal to `config/rs-frame-engine/pending-rollback.properties` and preserves backups. The journal includes the previous vanilla values, compact-HUD state, Sodium config backup reference, and recognized live Sodium boolean values. The guided flow repeats the same three movement scenarios; if the verification average is more than 5% below baseline, comparison data is insufficient, the user stops during verification, or the world is closed during verification, it attempts to restore the captured values. A successful verification commits the transaction and deletes the journal. If Minecraft crashes or is force-stopped before commit, the next client launch attempts recovery before another Benchmark can start. This is a source-level recovery path and still requires compilation and device validation. The 5% threshold is a heuristic, not a guarantee against thermal drift or unrelated background load. No performance claims are made until compiled and tested on the target device.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/RENDERER_INTEGRATION.md](docs/RENDERER_INTEGRATION.md).
 
@@ -61,7 +61,7 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 2. **Guided Benchmark** — one-button assistant flow and movement telemetry implemented in source.
 3. **First optimizer pass** — conservative Minecraft vanilla and Sodium settings with backups; not compiled or device-tested.
 4. **More mod adapters** — version detection and safe config handling.
-5. **Before/after analysis and rollback** — planned.
+5. **Before/after analysis, rollback and crash recovery journal** — implemented in source; not compiled or device-validated.
 6. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
 7. **Frame reconstruction prototype** — motion estimation, frame synthesis and pacing.
 8. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
