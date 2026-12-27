@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 /** HUD settings with a draggable live preview. */
 public final class EngineSettingsScreen extends Screen {
     private static final int PREVIEW_BASE_WIDTH = 154;
-    private static final int PREVIEW_BASE_HEIGHT = 68;
+    private static final int PREVIEW_BASE_HEIGHT = 80;
 
     private final Screen parent;
     private boolean draggingPreview;
