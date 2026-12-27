@@ -49,7 +49,8 @@ public final class FrameOverlay {
                             + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
                     left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
             String gpuMain = GpuTimerQueryRing.hasSamples()
-                    ? formatMs(GpuTimerQueryRing.getLastMainPassMs()) + " ms"
+                    ? formatMs(GpuTimerQueryRing.getLastMainPassMs()) + " ms AVG "
+                            + formatMs(GpuTimerQueryRing.getAverageMainPassMs())
                     : "--";
             graphics.drawString(client.font, "GPU MAIN  " + gpuMain,
                     left + 8 * unit / 100, top + 66 * unit / 100, 0xFFCCCCCC, true);
