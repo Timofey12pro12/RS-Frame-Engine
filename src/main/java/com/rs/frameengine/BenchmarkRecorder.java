@@ -20,7 +20,7 @@ import net.minecraft.client.Minecraft;
  */
 public final class BenchmarkRecorder {
     public enum Stage {
-        INTRO, RUN_JUMP, CAMERA_TURNS, WALK, OPTIMIZING, VERIFY, COMPLETE
+        INTRO, RUN_JUMP, CAMERA_TURNS, WALK, OPTIMIZING, VERIFY_RUN_JUMP, VERIFY_CAMERA_TURNS, VERIFY_WALK, COMPLETE
     }
 
     private static final long INTRO_NANOS = 4_000_000_000L;
@@ -101,8 +101,12 @@ public final class BenchmarkRecorder {
             stageStartedAtNanos = System.nanoTime();
             optimizationReport = OptimizationManager.apply(client);
             samples.clear();
-            advance(Stage.VERIFY);
-        } else if (stage == Stage.VERIFY && elapsed >= STAGE_NANOS) {
+            advance(Stage.VERIFY_RUN_JUMP);
+        } else if (stage == Stage.VERIFY_RUN_JUMP && elapsed >= STAGE_NANOS) {
+            advance(Stage.VERIFY_CAMERA_TURNS);
+        } else if (stage == Stage.VERIFY_CAMERA_TURNS && elapsed >= STAGE_NANOS) {
+            advance(Stage.VERIFY_WALK);
+        } else if (stage == Stage.VERIFY_WALK && elapsed >= STAGE_NANOS) {
             optimizedFps = calculateAverageFps(samples);
             completeFlow(client, false);
         }
@@ -222,8 +226,10 @@ public final class BenchmarkRecorder {
             case CAMERA_TURNS -> 2;
             case WALK -> 3;
             case OPTIMIZING -> 4;
-            case VERIFY -> 5;
-            case COMPLETE -> 6;
+            case VERIFY_RUN_JUMP -> 5;
+            case VERIFY_CAMERA_TURNS -> 6;
+            case VERIFY_WALK -> 7;
+            case COMPLETE -> 8;
         };
     }
     public static String getAssistantTitle() { return "RS • ПОМОЩНИК ПО ОПТИМИЗАЦИИ"; }
@@ -234,7 +240,9 @@ public final class BenchmarkRecorder {
             case CAMERA_TURNS -> "Теперь резко поворачивай камерой в разные стороны.";
             case WALK -> "А теперь спокойно походи по миру. Осталось совсем немного!";
             case OPTIMIZING -> "Анализирую результаты и автоматически применяю безопасные настройки...";
-            case VERIFY -> "Настройки применены! Повтори прогулку по миру для контрольного замера.";
+            case VERIFY_RUN_JUMP -> "Настройки применены! Повтори бег и прыжки для контрольного замера.";
+            case VERIFY_CAMERA_TURNS -> "Теперь повтори резкие повороты камеры.";
+            case VERIFY_WALK -> "Повтори обычную прогулку для завершения контрольного замера.";
             case COMPLETE -> stoppedEarly ? "Тест остановлен досрочно. Оптимизация не запускалась." : "Проверка завершена. Настройки оптимизации применены.";
         };
     }
