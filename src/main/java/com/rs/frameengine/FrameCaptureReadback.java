@@ -186,7 +186,7 @@ public final class FrameCaptureReadback {
             nextCpuFrameIndex = 0;
             failureStatus = "";
             return true;
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | OutOfMemoryError exception) {
             for (GpuBuffer buffer : created) {
                 if (buffer != null) {
                     try { buffer.close(); }
@@ -195,7 +195,9 @@ public final class FrameCaptureReadback {
             }
             clearResourceReferences();
             failedFrames++;
-            failureStatus = "не удалось выделить readback buffers";
+            failureStatus = exception instanceof OutOfMemoryError
+                    ? "недостаточно памяти для readback"
+                    : "не удалось выделить readback buffers";
             RSFrameEngineClient.LOGGER.warn("Could not allocate RS Frame Engine readback buffers", exception);
             EngineConfig.setFrameCaptureEnabled(false);
             return false;
