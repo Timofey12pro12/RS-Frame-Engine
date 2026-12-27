@@ -3,6 +3,8 @@ package com.rs.frameengine;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.network.chat.Component;
 
 /** HUD settings with a draggable live preview. */
@@ -14,6 +16,8 @@ public final class EngineSettingsScreen extends Screen {
     private boolean draggingPreview;
     private double dragOffsetX;
     private double dragOffsetY;
+    private double pointerX;
+    private double pointerY;
 
     public EngineSettingsScreen(Screen parent) {
         super(Component.literal("RS Frame Engine"));
@@ -108,37 +112,46 @@ public final class EngineSettingsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+        double mouseX = click.x();
+        double mouseY = click.y();
         int left = previewLeft();
         int top = previewTop();
-        if (button == 0 && mouseX >= left && mouseX <= left + previewWidth()
-                && mouseY >= top && mouseY <= top + previewHeight()) {
+        if (click.button() == GLFW.GLFW_MOUSE_BUTTON_1 && mouseX >= left
+                && mouseX <= left + previewWidth() && mouseY >= top
+                && mouseY <= top + previewHeight()) {
             draggingPreview = true;
             dragOffsetX = mouseX - left;
             dragOffsetY = mouseY - top;
+            pointerX = mouseX;
+            pointerY = mouseY;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (draggingPreview && button == 0) {
-            updatePreviewPosition(mouseX, mouseY);
+    public boolean mouseDragged(MouseButtonEvent click, double dragX, double dragY) {
+        if (draggingPreview && click.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
+            pointerX += dragX;
+            pointerY += dragY;
+            updatePreviewPosition(pointerX, pointerY);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(click, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (draggingPreview && button == 0) {
+    public boolean mouseReleased(MouseButtonEvent click) {
+        if (draggingPreview && click.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
             draggingPreview = false;
-            updatePreviewPosition(mouseX, mouseY);
+            pointerX = click.x();
+            pointerY = click.y();
+            updatePreviewPosition(pointerX, pointerY);
             EngineConfig.save();
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(click);
     }
 
     @Override
