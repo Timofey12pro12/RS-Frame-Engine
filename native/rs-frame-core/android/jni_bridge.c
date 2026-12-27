@@ -18,9 +18,14 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
+static size_t ceil_div_size(size_t value, size_t divisor) {
+    return value / divisor + (value % divisor != 0u);
+}
+
 static int checked_image_bytes(jint width, jint height, jint stride, size_t bytes_per_pixel,
                                size_t *out_length) {
     if (width <= 0 || height <= 0 || stride <= 0) return 0;
+    if ((size_t)width > SIZE_MAX / bytes_per_pixel) return 0;
     if ((size_t)stride < (size_t)width * bytes_per_pixel) return 0;
     if ((size_t)stride > SIZE_MAX / (size_t)height) return 0;
     *out_length = (size_t)stride * (size_t)height;
@@ -77,8 +82,8 @@ Java_com_rs_frameengine_NativeFrameCore_nativeDownsampleLuma(
     uint8_t *input, *output;
     if (width <= 0 || height <= 0 || input_stride < width || factor < 2 || factor > 4)
         return RSFE_STATUS_INVALID_ARGUMENT;
-    output_width = ((size_t)width + (size_t)factor - 1u) / (size_t)factor;
-    output_height = ((size_t)height + (size_t)factor - 1u) / (size_t)factor;
+    output_width = ceil_div_size((size_t)width, (size_t)factor);
+    output_height = ceil_div_size((size_t)height, (size_t)factor);
     if ((size_t)input_stride > SIZE_MAX / (size_t)height
             || output_stride <= 0 || (size_t)output_stride < output_width
             || (size_t)output_stride > SIZE_MAX / output_height) return RSFE_STATUS_INVALID_ARGUMENT;
@@ -129,8 +134,8 @@ Java_com_rs_frameengine_NativeFrameCore_nativeEstimateMotionFast(
     if (!checked_image_bytes(width, height, stride, 1, &image_length)
             || block_size < 4 || block_size > 32 || search_radius < 0 || search_radius > 32)
         return RSFE_STATUS_INVALID_ARGUMENT;
-    blocks_x = ((size_t)width + (size_t)block_size - 1u) / (size_t)block_size;
-    blocks_y = ((size_t)height + (size_t)block_size - 1u) / (size_t)block_size;
+    blocks_x = ceil_div_size((size_t)width, (size_t)block_size);
+    blocks_y = ceil_div_size((size_t)height, (size_t)block_size);
     if (blocks_x > SIZE_MAX / blocks_y) return RSFE_STATUS_INVALID_ARGUMENT;
     block_count = blocks_x * blocks_y;
     if (block_count > SIZE_MAX / sizeof(int16_t) || block_count > SIZE_MAX / sizeof(uint32_t))
@@ -232,8 +237,8 @@ Java_com_rs_frameengine_NativeFrameCore_nativeInterpolateMidpoint(
     if (!checked_image_bytes(width, height, rgba_stride, 4, &image_bytes)
             || block_size < 4 || block_size > 32 || motion_count <= 0 || max_sad < 0)
         return RSFE_STATUS_INVALID_ARGUMENT;
-    size_t blocks_x = ((size_t)width + (size_t)block_size - 1u) / (size_t)block_size;
-    size_t blocks_y = ((size_t)height + (size_t)block_size - 1u) / (size_t)block_size;
+    size_t blocks_x = ceil_div_size((size_t)width, (size_t)block_size);
+    size_t blocks_y = ceil_div_size((size_t)height, (size_t)block_size);
     if (blocks_x > SIZE_MAX / blocks_y || blocks_x * blocks_y != (size_t)motion_count)
         return RSFE_STATUS_INVALID_ARGUMENT;
     size_t count = (size_t)motion_count;
