@@ -21,7 +21,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 
 - Fabric client entrypoint and HUD overlay registered through Fabric's current HudElementRegistry API.
 - A client Mixin observes `GameRenderer.render` returning after world + GUI composition; render-pass FPS and Benchmark intervals use this boundary, not the earlier HUD callback or physical display-present timing.
-- Read-only capture diagnostics sample the main render-target dimensions at that boundary and combine them with PBO/fence capability flags. This is only a readiness report: no framebuffer read, PBO allocation, fence, or frame capture is performed.
+- Read-only diagnostics track the observed Minecraft main RenderTarget object, dimensions and target-generation changes at that boundary. PBO/fence visibility is reported separately; active READ_FRAMEBUFFER identity and attachment format are not confirmed, so the UI keeps readback explicitly OFF. No framebuffer read, PBO allocation, fence, or frame capture is performed.
 - Informational OpenGL renderer probe; MobileGlues extension detection when exposed. It also reports pixel-pack-buffer and sync-object prerequisites for a possible asynchronous readback path, but does not allocate buffers or capture frames.
 - F9 opens RS Frame Engine settings.
 - The optimizer enables RS Frame Engine's compact HUD profile after the movement test; this reduces the number of HUD rows drawn.
