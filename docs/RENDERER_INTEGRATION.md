@@ -140,3 +140,8 @@ The source references inspected for this path are:
 ## Benchmark capture accounting
 
 Benchmark CSV output records whether GPU readback was enabled at the start and report time, plus submitted, completed, dropped and failed readback-frame counter deltas during that Benchmark flow. This does not remove capture overhead from FPS measurements; it makes the extra workload visible when comparing results. The capture counters are cumulative runtime counters, and the report stores their difference from the values snapshotted at Benchmark start.
+
+
+## Frame-pair handoff contract
+
+The readback ring tags every submitted slot with a monotonic sequence and submission timestamp. Completion callbacks older than the latest published sequence are discarded, and a callback checks that the current GPU device still matches the device that owns its buffers before mapping. The two retained CPU frames expose their sequence numbers and source interval. Consumers that need stable ownership should call `copyLatestPair` on the render thread into two preallocated, non-aliasing destination buffers; the method performs no allocation. The read-only frame views remain ring-backed and may be overwritten by later completions, so they must not be retained as immutable snapshots.
