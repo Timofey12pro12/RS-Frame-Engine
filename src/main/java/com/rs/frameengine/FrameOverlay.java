@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class FrameOverlay {
     private static final int BASE_WIDTH = 190;
-    private static final int BASE_HEIGHT = 80;
+    private static final int BASE_HEIGHT = 94;
 
     private FrameOverlay() {}
 
@@ -47,6 +47,11 @@ public final class FrameOverlay {
                 left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
         graphics.drawString(client.font, "GENERATED  --   OUTPUT  --",
                 left + 8 * unit / 100, top + 66 * unit / 100, 0xFFFF6666, true);
+        if (BenchmarkRecorder.isRecording()) {
+            graphics.drawString(client.font, "BENCH  " + BenchmarkRecorder.getPromptLabel()
+                            + "  " + (20 - BenchmarkRecorder.getElapsedSeconds()) + "s",
+                    left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF7777, true);
+        }
     }
 
     private static String formatMs(double value) {
