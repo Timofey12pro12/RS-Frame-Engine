@@ -23,9 +23,14 @@ the same Android ABI split so Android's linker can resolve the dependency.
 2. Copy the resulting `librs_frame_core.so` into
    `prebuilt/arm64-v8a/`.
 3. Configure this directory with the Android NDK CMake toolchain for
-   `arm64-v8a` and Android API 24 or newer.
-4. Build the CMake target and package both resulting shared libraries under
-   `lib/arm64-v8a/` in the host Android application.
+   `arm64-v8a` and Android API 24 or newer, using
+   `-B native/rs-frame-core/android/build/arm64-v8a` as the CMake build directory.
+4. Build the CMake target. The JNI output must be
+   `android/build/arm64-v8a/librs_frame_jni.so`.
+5. The Fabric Gradle `stageAndroidNativeLibraries` task copies both existing
+   libraries into `META-INF/native/arm64-v8a/` in the mod resources. It only
+   stages files; it does not compile Rust/C or invoke the NDK. If either file
+   is missing, staging is skipped and the mod remains Java-only.
 
 These are documented commands, not commands run for this repository. No
 Gradle externalNativeBuild, APK packaging, or launcher-specific extraction
