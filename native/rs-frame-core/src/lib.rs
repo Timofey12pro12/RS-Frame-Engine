@@ -360,6 +360,29 @@ pub unsafe extern "C" fn rsfe_validate_bidirectional_motion_u8(
     0
 }
 
+
+/// Apply a bidirectional validity mask to a motion SAD array in place.
+///
+/// Invalid blocks receive u32::MAX, which the midpoint reconstruction already
+/// treats as an unreliable block and replaces with cross-dissolve fallback.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_apply_motion_validity_mask_u8(
+    motion_sad: *mut u32,
+    motion_valid: *const u8,
+    block_count: usize,
+) -> i32 {
+    if motion_sad.is_null() || motion_valid.is_null() { return -1; }
+    if block_count == 0 || block_count > isize::MAX as usize { return -2; }
+    let Some(required_bytes) = block_count.checked_mul(core::mem::size_of::<u32>()) else { return -2; };
+    if required_bytes > isize::MAX as usize { return -2; }
+    let sad = slice::from_raw_parts_mut(motion_sad, block_count);
+    let valid = slice::from_raw_parts(motion_valid, block_count);
+    for i in 0..block_count {
+        if valid[i] == 0 { sad[i] = u32::MAX; }
+    }
+    0
+}
+
 /// Reconstruct an RGBA8 midpoint using a block motion field.
 ///
 /// Motion vectors use the same convention as rsfe_estimate_motion_u8:
@@ -697,6 +720,23 @@ mod tests {
         assert_eq!(dy[0], 0);
         assert_eq!(sad[0], 0);
     }
+    #[test]
+    fn validity_mask_marks_rejected_blocks_for_reconstruction_fallback() {
+        let mut sad = [3u32, 4, 5];
+        let valid = [1u8, 0, 1];
+        let status = unsafe { rsfe_apply_motion_validity_mask_u8(sad.as_mut_ptr(), valid.as_ptr(), 3) };
+        assert_eq!(status, 0);
+        assert_eq!(sad, [3, u32::MAX, 5]);
+    }
+
+    #[test]
+    fn validity_mask_rejects_zero_block_count() {
+        let mut sad = [0u32];
+        let valid = [1u8];
+        let status = unsafe { rsfe_apply_motion_validity_mask_u8(sad.as_mut_ptr(), valid.as_ptr(), 0) };
+        assert_eq!(status, -2);
+    }
+
     #[test]
     fn bidirectional_validation_accepts_consistent_and_rejects_inconsistent_blocks() {
         let forward_dx = [3i16, 4, 1];
