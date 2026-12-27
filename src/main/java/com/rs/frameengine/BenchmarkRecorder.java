@@ -166,6 +166,9 @@ public final class BenchmarkRecorder {
     public static boolean isRecording() { return recording; }
     public static String getScenarioLabel() { return scenario.label(); }
     public static String getStatusLabel() { return recording ? "RECORDING" : "IDLE"; }
+    public static int getElapsedSeconds() {
+        return recording ? (int) Math.min(20L, (System.nanoTime() - startedAtNanos) / 1_000_000_000L) : 0;
+    }
     public static String getLastResult() { return lastResult; }
     public static String getLastFile() { return lastFile; }
 }
