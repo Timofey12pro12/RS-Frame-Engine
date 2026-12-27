@@ -84,6 +84,10 @@ public final class BenchmarkRecorder {
         if (!active) return;
         if (finishPending) {
             finishPending = false;
+            if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS
+                    || stage == Stage.VERIFY_WALK) {
+                optimizationReport += "; ручная остановка: " + OptimizationManager.rollback(client);
+            }
             completeFlow(client, true);
             return;
         }
@@ -256,7 +260,10 @@ public final class BenchmarkRecorder {
     public static String getLastFile() { return lastFile; }
     public static String getOptimizationReport() { return optimizationReport; }
     public static String getCompletionStatus() {
-        if (stoppedEarly) return "Тест остановлен; автоматическая настройка не запускалась.";
+        if (stoppedEarly && optimizationReport.contains("Откат выполнен")) {
+            return "Тест остановлен; исходные настройки восстановлены.";
+        }
+        if (stoppedEarly) return "Тест остановлен до применения оптимизации.";
         if (optimizationReport.contains("Откат выполнен")) {
             return "Настройки возвращены: контрольный FPS снизился более чем на 5%.";
         }
