@@ -130,6 +130,7 @@ public final class FrameGenerationController {
                 newerTarget = destination;
                 generatedRemaining = GENERATED_PER_PAIR;
                 generatedIndex = 0;
+                status = "GPU-пара готова • два синтетических слота";
             } else {
                 generatedRemaining = 0;
                 status = "первый GPU-кадр сохранён";
