@@ -15,6 +15,8 @@ public final class RendererProbe {
     private static boolean captured;
     private static String displayName = "Определяется...";
     private static boolean gpuTimerQueryAvailable;
+    private static boolean pixelPackBufferAvailable;
+    private static boolean syncObjectsAvailable;
     private static boolean capabilitiesCaptured;
     private static long lastAttemptNanos;
 
@@ -31,8 +33,16 @@ public final class RendererProbe {
 
             Set<String> extensions = readExtensions();
             boolean mobileGlues = extensions.contains("GL_MG_mobileglues");
-            gpuTimerQueryAvailable = GL.getCapabilities().OpenGL33
-                    || GL.getCapabilities().GL_ARB_timer_query;
+            var capabilities = GL.getCapabilities();
+            gpuTimerQueryAvailable = capabilities.OpenGL33 || capabilities.GL_ARB_timer_query;
+            // These are prerequisites for a future asynchronous readback ring,
+            // not proof that a complete Minecraft frame can be captured.
+            pixelPackBufferAvailable = capabilities.OpenGL21
+                    || capabilities.GL_ARB_pixel_buffer_object
+                    || extensions.contains("GL_EXT_pixel_buffer_object");
+            syncObjectsAvailable = capabilities.OpenGL32
+                    || capabilities.GL_ARB_sync
+                    || extensions.contains("GL_APPLE_sync");
             capabilitiesCaptured = true;
             displayName = mobileGlues ? "MobileGlues" : shorten(renderer, 30);
             captured = true;
@@ -40,8 +50,9 @@ public final class RendererProbe {
             String vendor = GL11.glGetString(GL11.GL_VENDOR);
             String version = GL11.glGetString(GL11.GL_VERSION);
             RSFrameEngineClient.LOGGER.info(
-                    "RS Frame Engine renderer probe: renderer={}, vendor={}, version={}, MobileGlues extension={}, GPU timer queries={}",
-                    renderer, vendor, version, mobileGlues, gpuTimerQueryAvailable
+                    "RS Frame Engine renderer probe: renderer={}, vendor={}, version={}, MobileGlues extension={}, GPU timer queries={}, pixel-pack buffers={}, sync objects={}",
+                    renderer, vendor, version, mobileGlues, gpuTimerQueryAvailable,
+                    pixelPackBufferAvailable, syncObjectsAvailable
             );
         } catch (RuntimeException exception) {
             // A missing/currently unavailable GL context must not break HUD rendering.
@@ -94,5 +105,23 @@ public final class RendererProbe {
     public static String getGpuTimerQueryStatus() {
         if (!capabilitiesCaptured) return "определяется";
         return gpuTimerQueryAvailable ? "доступны" : "не обнаружены";
+    }
+
+    /** Pixel-pack-buffer capability only; no frame is captured by this probe. */
+    public static boolean isPixelPackBufferAvailable() {
+        return capabilitiesCaptured && pixelPackBufferAvailable;
+    }
+
+    /** GL sync-object capability only; no fence is submitted by this probe. */
+    public static boolean isSyncObjectsAvailable() {
+        return capabilitiesCaptured && syncObjectsAvailable;
+    }
+
+    public static String getAsyncReadbackCapabilityStatus() {
+        if (!capabilitiesCaptured) return "определяется";
+        if (pixelPackBufferAvailable && syncObjectsAvailable) return "PBO + fence доступны";
+        if (pixelPackBufferAvailable) return "PBO есть, fence не обнаружен";
+        if (syncObjectsAvailable) return "fence есть, PBO не обнаружен";
+        return "PBO/fence не обнаружены";
     }
 }
