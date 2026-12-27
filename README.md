@@ -2,7 +2,7 @@
 
 Advanced Android Minecraft frame-generation and performance engine.
 
-> **Status: early development (0.1.0-dev).** The first configurable HUD milestone is implemented. Frame generation, generated-frame counters, AutoBenchmark and renderer integration are not implemented yet.
+> **Status: early development (0.1.0-dev).** The configurable HUD milestone is implemented. Frame generation, generated-frame counters, AutoBenchmark and renderer integration are not implemented yet.
 
 ## Initial target
 
@@ -20,13 +20,17 @@ Advanced Android Minecraft frame-generation and performance engine.
 - Real FPS estimate measured from the client HUD render loop.
 - Black/red RS performance panel.
 - F9 keybinding opens the RS settings screen.
-- Overlay can be enabled/disabled, resized in coarse steps (75–150%), and moved between seven preset screen positions.
+- Overlay can be enabled/disabled.
+- Panel size can be changed in 25% steps (75–150%).
+- Background opacity can be changed in 10% steps (30–100%).
+- Position can be nudged horizontally/vertically in 5% steps, centered, or moved to one of seven presets.
 - HUD settings persist in `config/rs-frame-engine.properties`.
 - Generated/output FPS are deliberately shown as unavailable until a real backend submits generated frames.
 
 ## Planned features
 
-- Free drag positioning and finer scaling controls.
+- Drag-and-drop positioning and finer scaling controls.
+- True font scaling and additional HUD themes.
 - Real / generated / presented-output FPS counters.
 - Frametime graph, frame pacing and motion-stability controller.
 - Guided AutoBenchmark: running+jumping, fast camera turns, and slow walking.
@@ -52,8 +56,8 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 ## Development stages
 
 1. **Foundation** — project structure, metadata, telemetry and configuration model.
-2. **HUD controls (in progress)** — F9 screen, enable/disable, preset positioning, coarse scaling and persistence.
-3. **HUD refinement** — free dragging, precise scale, style, transparency and display metrics.
+2. **HUD controls** — F9 screen, enable/disable, 2D position controls, preset positions, scaling, opacity and persistence.
+3. **HUD refinement** — drag positioning, precise scale, style and display metrics.
 4. **Benchmark** — guided movement scenarios and frame-time analysis.
 5. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
 6. **Reconstruction prototype** — motion estimation, frame synthesis and pacing.
