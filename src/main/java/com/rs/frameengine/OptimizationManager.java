@@ -240,7 +240,7 @@ public final class OptimizationManager {
                     restoreSodiumJsonBackup(sodiumBackup);
                     restored.add("изменённые параметры конфига Sodium восстановлены");
                 }
-            } else if (!configExisted && configModified) {
+            } else if (!configExisted && configModified && !reloadWasScheduled) {
                 Files.deleteIfExists(SODIUM_FILE);
                 restored.add("новый конфиг Sodium удалён");
             }
