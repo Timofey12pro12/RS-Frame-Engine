@@ -61,7 +61,7 @@ public final class FrameCaptureReadback {
             return;
         }
         long now = System.nanoTime();
-        if (now - lastSubmissionNanos < MIN_CAPTURE_INTERVAL_NANOS) return;
+        if (now - lastSubmissionNanos < getAdaptiveCaptureIntervalNanos()) return;
 
         try {
             RenderTarget target = client.getMainRenderTarget();
@@ -420,6 +420,20 @@ public final class FrameCaptureReadback {
         long interval = cpuFrameTimestampsNanos[latestFrameIndex]
                 - cpuFrameTimestampsNanos[previousFrameIndex];
         return interval > 0L ? interval / 1_000_000.0 : 0.0;
+    }
+
+    private static long getAdaptiveCaptureIntervalNanos() {
+        double averageCopyMs = getAverageMapCopyMs();
+        if (averageCopyMs >= 8.0) return 200_000_000L; // 5 FPS under heavy CPU readback cost
+        if (averageCopyMs >= 4.0) return 133_333_334L; // 7.5 FPS under moderate cost
+        return BASE_CAPTURE_INTERVAL_NANOS;
+    }
+
+    public static int getAdaptiveCaptureRateLimitFps() {
+        double averageCopyMs = getAverageMapCopyMs();
+        if (averageCopyMs >= 8.0) return 5;
+        if (averageCopyMs >= 4.0) return 7;
+        return 15;
     }
 
     public static long getFrameBytes() { return frameBytes; }
