@@ -52,7 +52,7 @@ This method is not occlusion-aware. Disocclusions, motion boundaries, inaccurate
 
 ## Validation status
 
-Source tests cover blend behavior, RGBA-to-luma conversion and padding, scene-change metrics, null/overflow checks, static midpoint reconstruction, one-pixel horizontal translation, invalid-motion fallback, padded row strides, wrong motion-field size, and zero-dimension rejection. Tests have **not** been run. No Rust build, Android cross-build, JNI integration, or on-device performance measurement has been performed.
+Source tests cover blend behavior, RGBA-to-luma conversion and padding, scene-change metrics, bidirectional motion validation, fast-estimator translation and zero-radius cases, null/overflow checks, static midpoint reconstruction, exhaustive one-pixel horizontal translation, invalid-motion fallback, padded row strides, wrong motion-field size, and zero-dimension rejection. Tests have **not** been run. No Rust build, Android cross-build, JNI integration, or on-device performance measurement has been performed.
 
 
 ### `rsfe_estimate_motion_fast_u8`
