@@ -23,7 +23,7 @@ The Rust reference core now includes a midpoint reconstruction routine that cons
 | Renderer probe | Read active GL renderer, timer-query support, pixel-pack-buffer and sync-object prerequisites | Initial implementation; capability flags only, not capture support |
 | Completed-target diagnostics | Observe main render-target dimensions after `GameRenderer.render` returns and report target lifecycle | Read-only observer; OpenGL capability flags are diagnostic only |
 | GPU timer ring | Four-slot asynchronous timestamp queries around START_MAIN / END_MAIN; reports GPU main-pass milliseconds only | Implemented in source; uncompiled, unverified on target renderer |
-| GPU readback ring | Three Minecraft GPU buffers, backend-managed completion callbacks, two reusable CPU frames, context-generation invalidation | Opt-in source prototype; 15 Hz ceiling, 12 MiB/frame and 48 MiB total capacity limits; uncompiled, unverified |
+| GPU readback ring | Three Minecraft GPU buffers, backend-managed completion callbacks, two reusable CPU frames, context-generation invalidation | Opt-in source prototype; 15 Hz base ceiling with 7.5/5 Hz CPU-cost backoff, 12 MiB/frame and 48 MiB total capacity limits; uncompiled, unverified |
 | Benchmark flow | One button; intro, three movement prompts, sample collection, optimization and completion | Initial implementation, uncompiled |
 | Vanilla optimizer | Conservative render distance, simulation distance and entity-distance adjustment | Initial implementation, uncompiled |
 | Sodium adapter | Recognized JSON boolean settings, config backup and guarded writes | Initial implementation, uncompiled |
