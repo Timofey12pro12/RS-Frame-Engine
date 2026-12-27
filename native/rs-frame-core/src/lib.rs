@@ -120,6 +120,167 @@ pub unsafe extern "C" fn rsfe_estimate_motion_u8(
     0
 }
 
+
+
+/// Reconstruct an RGBA8 midpoint using a block motion field.
+///
+/// Motion vectors use the same convention as rsfe_estimate_motion_u8:
+/// positive dx/dy means content moved right/down from frame_a to frame_b.
+/// The motion field is bilinearly interpolated between block centres.
+/// Blocks whose interpolated mean SAD exceeds max_sad fall back to a
+/// same-pixel cross-dissolve. If either warped sample leaves the image,
+/// that pixel also falls back to cross-dissolve.
+///
+/// All image buffers use the same byte stride (stride >= width * 4).
+/// motion_count must equal ceil(width/block_size) * ceil(height/block_size).
+/// Input/output and motion/output buffers must be valid and non-overlapping.
+/// This is an experimental CPU reference; it is not occlusion-aware and is
+/// not suitable for synchronous full-resolution mobile rendering.
+///
+/// Returns 0 on success, -1 for null pointers, -2 for invalid dimensions/limits.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_interpolate_midpoint_rgba8(
+    frame_a: *const u8,
+    frame_b: *const u8,
+    width: usize,
+    height: usize,
+    stride: usize,
+    block_size: usize,
+    motion_dx: *const i16,
+    motion_dy: *const i16,
+    motion_sad: *const u32,
+    motion_count: usize,
+    max_sad: u32,
+    output: *mut u8,
+) -> i32 {
+    if frame_a.is_null() || frame_b.is_null() || motion_dx.is_null()
+        || motion_dy.is_null() || motion_sad.is_null() || output.is_null() {
+        return -1;
+    }
+    if width == 0 || height == 0 || width > isize::MAX as usize
+        || height > isize::MAX as usize || !(4..=32).contains(&block_size) {
+        return -2;
+    }
+    let Some(row_bytes) = width.checked_mul(4) else { return -2; };
+    if stride < row_bytes || stride > isize::MAX as usize { return -2; }
+    let Some(image_len) = stride.checked_mul(height) else { return -2; };
+    if image_len > isize::MAX as usize { return -2; }
+
+    let blocks_x = width.div_ceil(block_size);
+    let blocks_y = height.div_ceil(block_size);
+    let Some(expected_motion_count) = blocks_x.checked_mul(blocks_y) else { return -2; };
+    let Some(dx_bytes) = expected_motion_count.checked_mul(core::mem::size_of::<i16>()) else { return -2; };
+    let Some(sad_bytes) = expected_motion_count.checked_mul(core::mem::size_of::<u32>()) else { return -2; };
+    if motion_count != expected_motion_count || dx_bytes > isize::MAX as usize
+        || sad_bytes > isize::MAX as usize {
+        return -2;
+    }
+
+    let a = slice::from_raw_parts(frame_a, image_len);
+    let b = slice::from_raw_parts(frame_b, image_len);
+    let dx = slice::from_raw_parts(motion_dx, expected_motion_count);
+    let dy = slice::from_raw_parts(motion_dy, expected_motion_count);
+    let sad = slice::from_raw_parts(motion_sad, expected_motion_count);
+    let out = slice::from_raw_parts_mut(output, image_len);
+
+    for y in 0..height {
+        for x in 0..width {
+            let grid_x = ((x as f64 + 0.5) / block_size as f64 - 0.5)
+                .clamp(0.0, blocks_x.saturating_sub(1) as f64);
+            let grid_y = ((y as f64 + 0.5) / block_size as f64 - 0.5)
+                .clamp(0.0, blocks_y.saturating_sub(1) as f64);
+            let x0 = grid_x.floor() as usize;
+            let y0 = grid_y.floor() as usize;
+            let x1 = (x0 + 1).min(blocks_x - 1);
+            let y1 = (y0 + 1).min(blocks_y - 1);
+            let tx = grid_x - x0 as f64;
+            let ty = grid_y - y0 as f64;
+
+            let i00 = y0 * blocks_x + x0;
+            let i10 = y0 * blocks_x + x1;
+            let i01 = y1 * blocks_x + x0;
+            let i11 = y1 * blocks_x + x1;
+            let weights = [
+                (1.0 - tx) * (1.0 - ty),
+                tx * (1.0 - ty),
+                (1.0 - tx) * ty,
+                tx * ty,
+            ];
+            let indices = [i00, i10, i01, i11];
+            let mut vector_x = 0.0f64;
+            let mut vector_y = 0.0f64;
+            let mut block_error = 0.0f64;
+            for k in 0..4 {
+                let index = indices[k];
+                vector_x += dx[index] as f64 * weights[k];
+                vector_y += dy[index] as f64 * weights[k];
+                block_error += sad[index] as f64 * weights[k];
+            }
+
+            let sample_a = if block_error <= max_sad as f64 {
+                sample_rgba_bilinear(
+                    a, width, height, stride,
+                    x as f64 - vector_x * 0.5,
+                    y as f64 - vector_y * 0.5,
+                )
+            } else {
+                None
+            };
+            let sample_b = if block_error <= max_sad as f64 {
+                sample_rgba_bilinear(
+                    b, width, height, stride,
+                    x as f64 + vector_x * 0.5,
+                    y as f64 + vector_y * 0.5,
+                )
+            } else {
+                None
+            };
+
+            let offset = y * stride + x * 4;
+            for channel in 0..4 {
+                let value = match (sample_a, sample_b) {
+                    (Some(left), Some(right)) => (left[channel] + right[channel]) * 0.5,
+                    _ => (a[offset + channel] as f64 + b[offset + channel] as f64) * 0.5,
+                };
+                out[offset + channel] = value.round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    0
+}
+
+fn sample_rgba_bilinear(
+    image: &[u8],
+    width: usize,
+    height: usize,
+    stride: usize,
+    x: f64,
+    y: f64,
+) -> Option<[f64; 4]> {
+    if !x.is_finite() || !y.is_finite()
+        || x < 0.0 || y < 0.0
+        || x > (width - 1) as f64 || y > (height - 1) as f64 {
+        return None;
+    }
+    let x0 = x.floor() as usize;
+    let y0 = y.floor() as usize;
+    let x1 = (x0 + 1).min(width - 1);
+    let y1 = (y0 + 1).min(height - 1);
+    let tx = x - x0 as f64;
+    let ty = y - y0 as f64;
+    let mut result = [0.0f64; 4];
+    for channel in 0..4 {
+        let p00 = image[y0 * stride + x0 * 4 + channel] as f64;
+        let p10 = image[y0 * stride + x1 * 4 + channel] as f64;
+        let p01 = image[y1 * stride + x0 * 4 + channel] as f64;
+        let p11 = image[y1 * stride + x1 * 4 + channel] as f64;
+        let top = p00 + (p10 - p00) * tx;
+        let bottom = p01 + (p11 - p01) * tx;
+        result[channel] = top + (bottom - top) * ty;
+    }
+    Some(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,6 +316,42 @@ mod tests {
             rsfe_estimate_motion_u8(
                 pointer, pointer, 8, 2, usize::MAX, 4, 1,
                 output_i16, output_i16, output_u32
+            )
+        };
+        assert_eq!(status, -2);
+    }
+
+    #[test]
+    fn midpoint_reconstruction_preserves_static_image() {
+        let frame = [10u8, 20, 30, 255, 40, 50, 60, 255,
+                     70, 80, 90, 255, 100, 110, 120, 255];
+        let dx = [0i16];
+        let dy = [0i16];
+        let sad = [0u32];
+        let mut output = [0u8; 16];
+        let status = unsafe {
+            rsfe_interpolate_midpoint_rgba8(
+                frame.as_ptr(), frame.as_ptr(), 2, 2, 8, 4,
+                dx.as_ptr(), dy.as_ptr(), sad.as_ptr(), 1, 0,
+                output.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(output, frame);
+    }
+
+    #[test]
+    fn rejects_wrong_motion_field_size() {
+        let frame = [0u8; 8 * 4 * 4];
+        let dx = [0i16];
+        let dy = [0i16];
+        let sad = [0u32];
+        let mut output = [0u8; 8 * 4 * 4];
+        let status = unsafe {
+            rsfe_interpolate_midpoint_rgba8(
+                frame.as_ptr(), frame.as_ptr(), 8, 4, 32, 4,
+                dx.as_ptr(), dy.as_ptr(), sad.as_ptr(), 1, 8,
+                output.as_mut_ptr()
             )
         };
         assert_eq!(status, -2);
