@@ -80,8 +80,10 @@ public final class EngineSettingsScreen extends Screen {
         }).bounds(left, y + 160, buttonWidth, 20).build());
 
         addRenderableWidget(Button.builder(captureLabel(), button -> {
-            EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
-            button.setMessage(captureLabel());
+            if (!BenchmarkRecorder.isActive()) {
+                EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
+                button.setMessage(captureLabel());
+            }
         }).bounds(left, y + 186, buttonWidth, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
