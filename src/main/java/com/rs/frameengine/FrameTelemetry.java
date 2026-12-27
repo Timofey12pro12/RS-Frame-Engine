@@ -68,7 +68,7 @@ public final class FrameTelemetry {
 
         long elapsed = now - windowStartNanos;
         if (elapsed >= 1_000_000_000L) {
-            hudCallbackFps = (int) Math.round(framesInWindow * 1_000_000_000.0 / elapsed);
+            completedRenderFps = (int) Math.round(framesInWindow * 1_000_000_000.0 / elapsed);
             updateFrameTimeStatistics();
             framesInWindow = 0;
             windowStartNanos = now;
@@ -81,7 +81,7 @@ public final class FrameTelemetry {
         framesInWindow = 0;
         sampleIndex = 0;
         sampleCount = 0;
-        hudCallbackFps = 0;
+        completedRenderFps = 0;
         onePercentLowFps = 0;
         hitchCount = 0;
         averageFrameTimeMs = 0.0;
@@ -126,7 +126,7 @@ public final class FrameTelemetry {
 
     /** Approximate completed GameRenderer render-pass rate, not display-present FPS. */
     public static int getCompletedRenderFps() {
-        return hudCallbackFps;
+        return completedRenderFps;
     }
 
     public static double getAverageFrameTimeMs() {
