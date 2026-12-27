@@ -24,7 +24,7 @@ public final class BenchmarkRecorder {
     }
 
     private static final long INTRO_NANOS = 4_000_000_000L;
-    private static final long STAGE_NANOS = 15_000_000_000L;
+    private static final long STAGE_NANOS = 20_000_000_000L;
     private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
     private static final List<Long> samples = new ArrayList<>();
@@ -108,6 +108,11 @@ public final class BenchmarkRecorder {
             advance(Stage.VERIFY_WALK);
         } else if (stage == Stage.VERIFY_WALK && elapsed >= STAGE_NANOS) {
             optimizedFps = calculateAverageFps(samples);
+            if (baselineFps > 0.0 && optimizedFps > 0.0 && optimizedFps < baselineFps * 0.95) {
+                String rollback = OptimizationManager.rollback(client);
+                optimizationReport += "; " + rollback
+                        + " (снижение контрольного FPS более чем на 5%)";
+            }
             completeFlow(client, false);
         }
     }
@@ -189,6 +194,7 @@ public final class BenchmarkRecorder {
                     .append("verification_average_fps,").append(String.format(Locale.ROOT, "%.3f", optimizedFps)).append('\n')
                     .append("verification_change_percent,").append(baselineFps > 0.0 && optimizedFps > 0.0
                             ? String.format(Locale.ROOT, "%.3f", ((optimizedFps - baselineFps) / baselineFps) * 100.0) : "n/a").append('\n')
+                    .append("measurement_source,minecraft_hud_render_callback\n")
                     .append("captured_frame_intervals,").append(samples.size()).append('\n')
                     .append("average_fps,").append(String.format(Locale.ROOT, "%.3f", fps)).append('\n')
                     .append("one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", onePercentLow)).append('\n')
@@ -249,5 +255,12 @@ public final class BenchmarkRecorder {
     public static String getLastResult() { return lastResult; }
     public static String getLastFile() { return lastFile; }
     public static String getOptimizationReport() { return optimizationReport; }
+    public static String getCompletionStatus() {
+        if (stoppedEarly) return "Тест остановлен; автоматическая настройка не запускалась.";
+        if (optimizationReport.contains("Откат выполнен")) {
+            return "Настройки возвращены: контрольный FPS снизился более чем на 5%.";
+        }
+        return "Контрольный замер завершён.";
+    }
     public static boolean wasStoppedEarly() { return stoppedEarly; }
 }
