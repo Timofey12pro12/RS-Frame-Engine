@@ -20,7 +20,7 @@ import net.minecraft.client.Minecraft;
  */
 public final class BenchmarkRecorder {
     public enum Stage {
-        INTRO, RUN_JUMP, CAMERA_TURNS, WALK, OPTIMIZING, COMPLETE
+        INTRO, RUN_JUMP, CAMERA_TURNS, WALK, OPTIMIZING, VERIFY, COMPLETE
     }
 
     private static final long INTRO_NANOS = 4_000_000_000L;
@@ -95,6 +95,9 @@ public final class BenchmarkRecorder {
             stage = Stage.OPTIMIZING;
             stageStartedAtNanos = System.nanoTime();
             optimizationReport = OptimizationManager.apply(client);
+            samples.clear();
+            advance(Stage.VERIFY);
+        } else if (stage == Stage.VERIFY && elapsed >= STAGE_NANOS) {
             completeFlow(client, false);
         }
     }
@@ -198,7 +201,8 @@ public final class BenchmarkRecorder {
             case CAMERA_TURNS -> 2;
             case WALK -> 3;
             case OPTIMIZING -> 4;
-            case COMPLETE -> 5;
+            case VERIFY -> 5;
+            case COMPLETE -> 6;
         };
     }
     public static String getAssistantTitle() { return "RS • ПОМОЩНИК ПО ОПТИМИЗАЦИИ"; }
@@ -209,6 +213,7 @@ public final class BenchmarkRecorder {
             case CAMERA_TURNS -> "Теперь резко поворачивай камерой в разные стороны.";
             case WALK -> "А теперь спокойно походи по миру. Осталось совсем немного!";
             case OPTIMIZING -> "Анализирую результаты и автоматически применяю безопасные настройки...";
+            case VERIFY -> "Настройки применены! Повтори прогулку по миру для контрольного замера.";
             case COMPLETE -> stoppedEarly ? "Тест остановлен досрочно. Оптимизация не запускалась." : "Проверка завершена. Настройки оптимизации применены.";
         };
     }
