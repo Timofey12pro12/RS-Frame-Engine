@@ -85,6 +85,12 @@ public final class EngineConfig {
     public static int getPositionX() { return positionX; }
     public static int getPositionY() { return positionY; }
 
+    /** Set normalized overlay coordinates; call save() when an interactive move ends. */
+    public static void setPositionPercent(int x, int y) {
+        positionX = clamp(x, 0, 100);
+        positionY = clamp(y, 0, 100);
+    }
+
     public static void nextPosition() {
         position = Position.values()[(position.ordinal() + 1) % Position.values().length];
         positionX = defaultX(position);
