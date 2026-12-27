@@ -211,17 +211,25 @@ public final class FrameGenerationController {
     private static boolean presentGenerated(Minecraft client, float alpha) {
         try {
             RenderTarget output = client.getMainRenderTarget();
+            GpuTexture outputTexture = output == null ? null : output.getColorTexture();
             GpuTextureView outputView = output == null ? null : output.getColorTextureView();
-            TextureTarget older = olderTarget == 0 ? frameA : frameB;
-            TextureTarget newer = newerTarget == 0 ? frameA : frameB;
-            if (outputView == null || older == null || newer == null
-                    || older.getColorTextureView() == null || newer.getColorTextureView() == null) {
-                status = "GPU target view недоступен";
+            if (outputTexture == null || outputView == null || outputTexture.isClosed()
+                    || outputTexture.getFormat() != TextureFormat.RGBA8) {
+                status = "основная GPU texture недоступна";
                 return false;
             }
 
             GpuDevice device = RenderSystem.getDevice();
-            if (!ensureResources(device, width, height)) return false;
+            if (!ensureResources(device, outputTexture.getWidth(0), outputTexture.getHeight(0))) return false;
+            if (olderTarget < 0 || newerTarget < 0) return false;
+
+            TextureTarget older = olderTarget == 0 ? frameA : frameB;
+            TextureTarget newer = newerTarget == 0 ? frameA : frameB;
+            if (older == null || newer == null
+                    || older.getColorTextureView() == null || newer.getColorTextureView() == null) {
+                status = "GPU history view недоступен";
+                return false;
+            }
 
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 var data = Std140Builder.onStack(stack, UNIFORM_BYTES)
