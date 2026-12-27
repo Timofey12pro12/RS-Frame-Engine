@@ -104,3 +104,34 @@ The source-reviewed `GameRenderer.render(DeltaTracker, boolean)` method draws th
 ## Target-observation hardening
 
 The current diagnostics distinguish three separate facts: (1) Minecraft's main `RenderTarget` object and non-zero dimensions were observed at the completed-composition hook, (2) the Java GL capability probe exposed PBO and sync-object support, and (3) a real readback path has **not** been verified or enabled. Target object replacement and dimension changes increment a generation counter; `noRender` and invalid-target observations clear the active target instead of leaving stale dimensions on screen. This is still not proof of the active GL READ_FRAMEBUFFER or its implementation format/type. The settings screen therefore never paints the readback line green and explicitly shows `READBACK OFF`. No PBO, fence, framebuffer binding, or pixel read is performed.
+
+
+## Minecraft GPU API readback prototype
+
+The source investigation found a safer route than reading the currently bound framebuffer directly. In the inspected Minecraft 1.21.11 source mirror:
+
+- `RenderTarget.createBuffers` creates its color attachment as `TextureFormat.RGBA8` with usage flags including `GpuTexture.USAGE_COPY_SRC`; `getColorTexture()` exposes that GPU texture.
+- `Minecraft.runTick` calls `gameRenderer.render(...)`, then calls `mainRenderTarget.blitToScreen()`. The Mixin at `GameRenderer.render` RETURN therefore sees the completed Minecraft texture before the outer blit/presentation.
+- `CommandEncoder.copyTextureToBuffer` accepts that GPU texture and a `GpuBuffer`. The inspected OpenGL implementation binds a dedicated read FBO for the source texture, binds a pixel-pack buffer, issues the format-derived pixel read, and queues a fenced callback through `RenderSystem.queueFencedTask`.
+- `RenderSystem.executePendingTasks` polls queued fences using `awaitCompletion(0L)` before rendering. The callback can map the buffer only after the fence reports completion. This avoids a deliberate blocking wait in the mod.
+- Because the encoder binds a non-default read FBO attached to the Minecraft texture, this route does not depend on guessing which framebuffer happens to be bound at the Mixin return. It also avoids MobileGlues' special framebuffer-0 FSR read redirection described above.
+
+A source-only opt-in implementation now exists in `FrameCaptureReadback.java`. It uses three GPU buffer slots, the Minecraft CommandEncoder readback API, fence-completion callbacks, and two reusable direct CPU buffers holding the latest pair of RGBA8 frames. It is limited to active gameplay with no open screen, samples at most once every 50 ms, rejects non-RGBA8/non-COPY_SRC targets, and skips frames rather than waiting when all slots are pending or the target is being resized. A single frame is capped at 12 MiB. At that cap, the three GPU buffers plus two CPU frame buffers can account for roughly 60 MiB of storage; capture is OFF by default and can be enabled in the F9 settings screen. Leaving the world or disabling capture releases idle buffers after pending callbacks finish.
+
+Important limitations:
+
+- This is an asynchronous *submission and fence-polling design*, not a guarantee that the driver never stalls internally during the pixel-read command.
+- The fence callback runs on Minecraft's render/client thread. Mapping occurs only after completion, but copying up to 12 MiB into the reusable CPU frame buffer still consumes CPU time and must be profiled.
+- The two CPU frame views are reusable ring storage, not immutable snapshots; a future consumer must process/copy them before the corresponding buffer is reused.
+- Rows are retained in OpenGL readback order (bottom row first). A later motion pipeline must account for that consistently.
+- This only captures pre-presentation Minecraft RGBA8 source frames. It does not include MobileGlues FSR output, does not generate an intermediate frame, and does not submit anything to the display.
+- MobileGlues' actual driver behavior, PBO mapping support, memory cost, frame-time impact, and error behavior remain unverified on the user's installed build and device.
+
+The source references inspected for this path are:
+
+- `RenderTarget.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/com/mojang/blaze3d/pipeline/RenderTarget.java
+- `CommandEncoder.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/com/mojang/blaze3d/systems/CommandEncoder.java
+- `GlCommandEncoder.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/com/mojang/blaze3d/opengl/GlCommandEncoder.java
+- `RenderSystem.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/com/mojang/blaze3d/systems/RenderSystem.java
+- `GlFence.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/com/mojang/blaze3d/opengl/GlFence.java
+- `Minecraft.java`: https://github.com/H1lkaaaGD/Minecraft_1.21.11_Source/blob/main/net/minecraft/client/Minecraft.java
