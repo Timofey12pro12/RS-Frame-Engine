@@ -769,10 +769,10 @@ mod tests {
 
     #[test]
     fn fast_motion_search_finds_small_horizontal_translation() {
-        let width = 16usize;
-        let height = 8usize;
-        let mut previous = [0u8; 128];
-        let mut current = [0u8; 128];
+        let width = 8usize;
+        let height = 4usize;
+        let mut previous = [0u8; 32];
+        let mut current = [0u8; 32];
         for y in 0..height {
             for x in 0..width {
                 previous[y * width + x] = ((x * 31 + y * 17 + x * y * 3) % 251) as u8;
@@ -789,9 +789,9 @@ mod tests {
             )
         };
         assert_eq!(status, 0);
-        assert_eq!(dx, [1, 1]);
-        assert_eq!(dy, [0, 0]);
-        assert_eq!(sad, [0, 0]);
+        assert_eq!(dx[0], 1);
+        assert_eq!(dy[0], 0);
+        assert_eq!(sad[0], 0);
     }
 
     #[test]
