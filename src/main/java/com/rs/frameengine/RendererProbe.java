@@ -77,6 +77,9 @@ public final class RendererProbe {
             );
         } catch (RuntimeException exception) {
             // A missing/currently unavailable GL context must not break HUD rendering.
+            // Throttle failed attempts too: otherwise a HUD callback without a
+            // current GL context would throw and log on every rendered UI frame.
+            lastAttemptNanos = now;
             displayName = "Unknown";
             // Keep retrying at a low rate: some launchers create the GL context after
             // the first HUD callback or temporarily replace it during renderer startup.
