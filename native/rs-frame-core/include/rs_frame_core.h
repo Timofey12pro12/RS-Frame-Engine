@@ -44,6 +44,32 @@ int32_t rsfe_estimate_motion_u8(
     uint32_t *out_sad
 );
 
+
+/*
+ * Experimental CPU midpoint reconstruction from an RGBA8 frame pair and
+ * grayscale block-motion vectors. Image buffers share one byte stride;
+ * motion_count must equal ceil(width/block_size) * ceil(height/block_size).
+ * All buffers must be valid. Input/output and motion/output buffers must not
+ * overlap. max_sad controls when motion is trusted; unreliable blocks fall
+ * back to same-pixel cross-dissolve. Not occlusion-aware or real-time mobile
+ * frame generation.
+ * Returns 0 on success, -1 for null pointers, -2 for invalid dimensions.
+ */
+int32_t rsfe_interpolate_midpoint_rgba8(
+    const uint8_t *frame_a,
+    const uint8_t *frame_b,
+    size_t width,
+    size_t height,
+    size_t stride,
+    size_t block_size,
+    const int16_t *motion_dx,
+    const int16_t *motion_dy,
+    const uint32_t *motion_sad,
+    size_t motion_count,
+    uint32_t max_sad,
+    uint8_t *output
+);
+
 #ifdef __cplusplus
 }
 #endif
