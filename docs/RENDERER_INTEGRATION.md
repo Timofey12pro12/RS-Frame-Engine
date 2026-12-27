@@ -71,6 +71,10 @@ The probe is source-reviewed only. It has not been compiled or tested on the tar
 - MobileGlues core source: https://github.com/MobileGL-Dev/MobileGlues
 - EGL presentation implementation: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/egl/egl.cpp
 - FSR1 implementation: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gl/FSR1/FSR1.cpp
+- Desktop-facing readback wrapper: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gl/texture.cpp
+- Readback format conversion and pack-PBO handling: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gl/transfer.cpp
+- FSR read-framebuffer redirection: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gl/framebuffer.cpp
+- GLES PBO/sync entry-point loading: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gles/loader.cpp
 - Framebuffer implementation notes: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gl/framebuffer.h
 - MobileGlues release information: https://github.com/MobileGL-Dev/MobileGlues-release/releases
 
