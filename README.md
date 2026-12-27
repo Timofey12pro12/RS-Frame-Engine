@@ -20,7 +20,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 - F9 opens RS Frame Engine settings.
 - The optimizer enables RS Frame Engine's compact HUD profile after the movement test; this reduces the number of HUD rows drawn.
 - One **Benchmark** button starts a single guided flow; no separate scenario picker.
-- An on-screen assistant guides the player through: introduction, running+jumping, quick camera turns, and normal walking.
+- An on-screen assistant guides the player through: introduction, running+jumping, quick camera turns, normal walking, automatic optimization, and a timed verification pass.
 - The assistant remains visible during the flow and briefly shows completion.
 - F7 starts the same flow or safely stops it early.
 - After all movement stages, the optimizer applies conservative vanilla settings: render distance up to 5 chunks, simulation distance up to 5 chunks, and entity distance scaling up to 75%, only reducing values that are currently higher.
@@ -35,7 +35,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 - Version-specific adapters for more mods (Iris, FerriteCore and particle optimizers).
 - RS engine performance profile controls and adaptive sampling.
-- Comparison benchmark before/after optimization, thermal-state correlation and automatic rollback if a change makes performance worse.
+- Automatic before/after FPS comparison is now part of the guided flow; automatic rollback and thermal-state correlation remain planned.
 - More detailed device-aware profiles for Mali, Adreno and other GPUs.
 - Real / generated / presented-output FPS counters and actual frame-generation backend.
 - Frametime graph, adaptive pacing analysis and motion-stability controller.
@@ -44,7 +44,7 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 Generated FPS must be measured from frames actually submitted for presentation. The overlay must never invent a generated-FPS value. Frame generation cannot replace missing game simulation updates, so extremely low real FPS still has input-latency and prediction limits.
 
-The Benchmark samples intervals between Minecraft HUD render callbacks, not physical display presentation timestamps; it is a diagnostic aid, not a calibrated hardware benchmark. The current optimizer is intentionally conservative and does not blindly edit arbitrary mod configs. It does not yet have a before/after validation pass or an in-game restore button; backups are written to disk. No performance claims are made until compiled and tested on the target device.
+The Benchmark samples intervals between Minecraft HUD render callbacks, not physical display presentation timestamps; it is a diagnostic aid, not a calibrated hardware benchmark. The current optimizer is intentionally conservative and does not blindly edit arbitrary mod configs. It now performs a second timed verification pass and reports the average callback-FPS change; automatic rollback and an in-game restore button are not yet implemented. No performance claims are made until compiled and tested on the target device.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/RENDERER_INTEGRATION.md](docs/RENDERER_INTEGRATION.md).
 
@@ -67,3 +67,7 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 8. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
 
 No APK/JAR build has been run for these changes.
+
+## Rust native prototype
+
+A separate Rust crate now exists at `native/rs-frame-core`. It exposes a C ABI RGBA8 cross-dissolve primitive for native-boundary experiments. It is not motion-compensated interpolation, does not capture Minecraft frames, and is not connected to the game or display pipeline. No Rust or Java build has been run.
