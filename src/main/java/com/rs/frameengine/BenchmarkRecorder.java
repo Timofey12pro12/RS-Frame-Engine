@@ -197,10 +197,14 @@ public final class BenchmarkRecorder {
                 verificationOnePercentLow = calculateOnePercentLowFps(samples);
                 verificationSamples.clear();
                 verificationSamples.addAll(samples);
-                if (baselineFps <= 0.0 || optimizedFps <= 0.0 || samples.size() < 10) {
+                String activityMismatch = movementComparisonProblem();
+                if (baselineFps <= 0.0 || optimizedFps <= 0.0 || samples.size() < 10
+                        || !activityMismatch.isEmpty()) {
                     String rollback = OptimizationManager.rollback(client);
-                    optimizationReport += "; " + rollback
-                            + " (недостаточно данных для достоверного сравнения)";
+                    String reason = activityMismatch.isEmpty()
+                            ? "недостаточно данных для достоверного сравнения"
+                            : "проходы отличаются: " + activityMismatch;
+                    optimizationReport += "; " + rollback + " (" + reason + ")";
                 } else {
                     boolean averageRegressed = optimizedFps < baselineFps * 0.95;
                     boolean onePercentLowRegressed = baselineOnePercentLow > 0.0
@@ -365,6 +369,44 @@ public final class BenchmarkRecorder {
         List<Long> current = new ArrayList<>(samples);
         current.addAll(stageSamples);
         return current;
+    }
+
+    /**
+     * The same three actions must be reasonably similar in both passes.
+     * A wildly different movement workload makes a before/after FPS comparison unreliable.
+     */
+    private static String movementComparisonProblem() {
+        String[] measuredStages = {"RUN_JUMP", "CAMERA_TURNS", "WALK"};
+        for (String stageName : measuredStages) {
+            ActivitySample baseline = findActivitySample("baseline", stageName);
+            ActivitySample verification = findActivitySample("verification", "VERIFY_" + stageName);
+            if (baseline == null || verification == null) {
+                return "нет парных данных для " + stageName;
+            }
+
+            double baselineMetric = "CAMERA_TURNS".equals(stageName)
+                    ? baseline.yawDegrees() : baseline.travelBlocks();
+            double verificationMetric = "CAMERA_TURNS".equals(stageName)
+                    ? verification.yawDegrees() : verification.travelBlocks();
+            if (!withinRatio(baselineMetric, verificationMetric, 0.50, 2.00)) {
+                return stageName + ": активность контрольного прохода слишком отличается";
+            }
+        }
+        return "";
+    }
+
+    private static ActivitySample findActivitySample(String phase, String stageName) {
+        for (ActivitySample sample : activitySamples) {
+            if (phase.equals(sample.phase()) && stageName.equals(sample.stage())) return sample;
+        }
+        return null;
+    }
+
+    private static boolean withinRatio(double baseline, double verification, double minRatio, double maxRatio) {
+        if (!Double.isFinite(baseline) || !Double.isFinite(verification)
+                || baseline <= 0.0 || verification <= 0.0) return false;
+        double ratio = verification / baseline;
+        return ratio >= minRatio && ratio <= maxRatio;
     }
 
 
@@ -581,6 +623,9 @@ public final class BenchmarkRecorder {
         }
         if (optimizationReport.contains("недостаточно данных для достоверного сравнения")) {
             return "Недостаточно данных для сравнения. Исходные настройки восстановлены.";
+        }
+        if (optimizationReport.contains("проходы отличаются:")) {
+            return "Проходы получились слишком разными. Настройки восстановлены, сравнение FPS не принято.";
         }
         if (optimizationReport.contains("Откат не завершён")) {
             return "Откат не завершён. Журнал восстановления сохранён; проверь конфиг перед следующим Benchmark.";
