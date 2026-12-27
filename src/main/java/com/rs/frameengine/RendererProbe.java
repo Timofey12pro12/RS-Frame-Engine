@@ -32,8 +32,7 @@ public final class RendererProbe {
             Set<String> extensions = readExtensions();
             boolean mobileGlues = extensions.contains("GL_MG_mobileglues");
             gpuTimerQueryAvailable = GL.getCapabilities().OpenGL33
-                    || extensions.contains("GL_ARB_timer_query")
-                    || extensions.contains("GL_EXT_disjoint_timer_query");
+                    || GL.getCapabilities().GL_ARB_timer_query;
             capabilitiesCaptured = true;
             displayName = mobileGlues ? "MobileGlues" : shorten(renderer, 30);
             captured = true;
