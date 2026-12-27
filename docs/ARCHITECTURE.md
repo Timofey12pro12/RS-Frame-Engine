@@ -15,8 +15,10 @@
 |---|---|---|
 | Fabric client entrypoint | Mod lifecycle | Implemented |
 | Frame telemetry | Count real HUD render frames | Initial implementation |
-| RS FPS Overlay | Display real FPS and future generated/output counters | Initial fixed-position HUD |
-| Overlay controls | Dragging, scaling, presets, persistence | Planned |
+| RS FPS Overlay | Display real FPS and future generated/output counters | Initial implementation |
+| F9 settings screen | Toggle HUD, select position preset, coarse panel scale | Implemented, uncompiled |
+| Config persistence | Store HUD preferences in config directory | Implemented, uncompiled |
+| Overlay controls | Free dragging, fine scaling, style and transparency | Planned |
 | Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
 | AutoBenchmark | Guided movement tests and measured tuning | Specification |
@@ -35,7 +37,9 @@
 
 ## Current HUD behavior
 
-The first HUD milestone registers a Fabric HudElement using HudElementRegistry. It measures frames reaching the Minecraft HUD render callback and displays the rolling real-FPS estimate. Generated and output FPS remain marked unavailable because no generation backend exists yet. The current panel is fixed at the upper-left and does not yet have drag/scale controls.
+The mod registers a Fabric HudElement using HudElementRegistry. It estimates real FPS from frames reaching the Minecraft HUD render callback. The F9 key opens a settings screen with HUD enable/disable, seven preset positions, and coarse panel sizing. Preferences are stored in `config/rs-frame-engine.properties`.
+
+Generated and output FPS remain marked unavailable because no generation backend exists yet. The current panel is not freely draggable, and its scale control changes panel geometry and spacing rather than transforming font glyphs.
 
 ## Initial benchmark scenarios
 
