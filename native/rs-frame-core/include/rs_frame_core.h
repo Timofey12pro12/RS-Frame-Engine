@@ -50,6 +50,7 @@ int32_t rsfe_rgba8_to_luma_u8(
  * Box-average downsample a grayscale plane by factor 2..4.
  * Output dimensions are ceil(width/factor) x ceil(height/factor).
  * Input and output use independent byte strides; output padding is untouched.
+ * Input and output allocations must not overlap.
  * Returns 0 on success, -1 for null pointers, -2 for invalid dimensions/strides.
  */
 int32_t rsfe_downsample_luma_box_u8(
