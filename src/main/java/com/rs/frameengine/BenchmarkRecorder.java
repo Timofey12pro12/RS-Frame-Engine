@@ -30,6 +30,7 @@ public final class BenchmarkRecorder {
     private static final long RETRY_STAGE_NANOS = 10_000_000_000L;
     private static final int MAX_ACTIVITY_RETRIES = 2;
     private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
+    private static final long MAX_BENCHMARK_FRAME_INTERVAL_NANOS = 1_000_000_000L;
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
     private static final List<Long> samples = new ArrayList<>();
     private static final List<Long> stageSamples = new ArrayList<>();
@@ -125,8 +126,9 @@ public final class BenchmarkRecorder {
     }
 
     public static void recordFrame(long frameIntervalNanos) {
-        if (!active || frameIntervalNanos <= 0L || stage == Stage.INTRO
-                || stage == Stage.OPTIMIZING || stage == Stage.COMPLETE) return;
+        if (!active || frameIntervalNanos <= 0L
+                || frameIntervalNanos > MAX_BENCHMARK_FRAME_INTERVAL_NANOS
+                || stage == Stage.INTRO || stage == Stage.OPTIMIZING || stage == Stage.COMPLETE) return;
         stageSamples.add(frameIntervalNanos);
     }
 
