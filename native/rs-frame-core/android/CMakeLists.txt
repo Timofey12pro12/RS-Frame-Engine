@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(rs_frame_jni C)
 
+if(NOT ANDROID)
+    message(FATAL_ERROR "RS Frame Engine JNI bridge must be configured with the Android NDK toolchain")
+endif()
+if(NOT ANDROID_ABI)
+    message(FATAL_ERROR "ANDROID_ABI must be set by the Android NDK toolchain")
+endif()
+
 # Build the Rust core separately for each Android ABI and place its shared
 # library at android/prebuilt/<ANDROID_ABI>/librs_frame_core.so.
 set(RSFE_CORE_LIBRARY "${CMAKE_CURRENT_LIST_DIR}/prebuilt/${ANDROID_ABI}/librs_frame_core.so")
