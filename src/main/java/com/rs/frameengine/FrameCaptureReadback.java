@@ -447,7 +447,7 @@ public final class FrameCaptureReadback {
     }
 
     public static double getAdaptiveCaptureRateLimitFps() {
-        double averageCopyMs = getAverageMapCopyMs();
+        double averageCopyMs = getRecentAverageMapCopyMs();
         if (averageCopyMs >= 8.0) return 5.0;
         if (averageCopyMs >= 4.0) return 7.5;
         return 15.0;
