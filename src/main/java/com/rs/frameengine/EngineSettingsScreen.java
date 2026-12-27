@@ -200,10 +200,13 @@ public final class EngineSettingsScreen extends Screen {
                 center, 58, 0xFFFFFFFF);
         graphics.drawCenteredString(this.font, "Рендерер: " + RendererProbe.getDisplayName(),
                 center, 80, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "GPU timer query: " + RendererProbe.getGpuTimerQueryStatus()
+                        + " (GPU% ещё не измеряется)",
+                center, 94, RendererProbe.isGpuTimerQueryAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
-                center, 94, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
+                center, 108, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, BenchmarkRecorder.getLastResult(),
-                center, 106, 0xFFCCCCCC);
+                center, 122, 0xFFCCCCCC);
         int y = Math.max(108, this.height / 2 - 84);
         graphics.drawCenteredString(this.font,
                 "Размер: " + EngineConfig.getScalePercent() + "%  •  Прозрачность: " + opacity + "%",
