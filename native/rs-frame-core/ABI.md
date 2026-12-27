@@ -20,7 +20,7 @@ Converts RGBA8 pixels into an 8-bit luma plane using integer weights `(54R + 183
 
 ### rsfe_downsample_luma_box_u8
 
-Box-averages a grayscale plane by an integer factor from 2 through 4. Output dimensions are ceil(width / factor) by ceil(height / factor). Partial edge blocks on odd image dimensions average only the source pixels that exist. Input and output have independent byte strides; only visible output pixels are written and output row padding is preserved. This reduces the spatial workload for later motion analysis, but also removes detail and requires motion vectors to be scaled back to source-frame coordinates by the caller.
+Box-averages a grayscale plane by an integer factor from 2 through 4. Output dimensions are ceil(width / factor) by ceil(height / factor). Partial edge blocks on odd image dimensions average only the source pixels that exist. Input and output have independent byte strides; only visible output pixels are written and output row padding is preserved. Input and output allocations must not overlap. This reduces the spatial workload for later motion analysis, but also removes detail and requires motion vectors to be scaled back to source-frame coordinates by the caller.
 
 ### `rsfe_measure_scene_change_u8`
 
