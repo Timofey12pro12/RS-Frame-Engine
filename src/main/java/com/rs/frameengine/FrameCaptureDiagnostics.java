@@ -1,7 +1,7 @@
 package com.rs.frameengine;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderTarget;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 
 /**
  * Read-only diagnostics for the Minecraft composition target.
