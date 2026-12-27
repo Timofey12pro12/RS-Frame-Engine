@@ -241,7 +241,10 @@ Java_com_rs_frameengine_NativeFrameCore_nativeInterpolateMidpoint(
             || ranges_overlap(output, image_bytes, frame_b, image_bytes)
             || ranges_overlap(output, image_bytes, dx_bytes, vector_bytes)
             || ranges_overlap(output, image_bytes, dy_bytes, vector_bytes)
-            || ranges_overlap(output, image_bytes, sad_bytes_ptr, sad_bytes))
+            || ranges_overlap(output, image_bytes, sad_bytes_ptr, sad_bytes)
+            || ranges_overlap(dx_bytes, vector_bytes, dy_bytes, vector_bytes)
+            || ranges_overlap(dx_bytes, vector_bytes, sad_bytes_ptr, sad_bytes)
+            || ranges_overlap(dy_bytes, vector_bytes, sad_bytes_ptr, sad_bytes))
         return RSFE_STATUS_INVALID_ARGUMENT;
     return (jint)rsfe_interpolate_midpoint_rgba8(
             frame_a, frame_b, (size_t)width, (size_t)height, (size_t)rgba_stride,
