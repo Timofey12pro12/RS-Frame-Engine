@@ -3,8 +3,10 @@ package com.rs.frameengine;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
 import net.fabricmc.loader.api.FabricLoader;
@@ -51,13 +53,23 @@ public final class EngineConfig {
         p.setProperty("overlay.position", position.name());
         p.setProperty("overlay.x", Integer.toString(positionX));
         p.setProperty("overlay.y", Integer.toString(positionY));
+        Path temporary = FILE.resolveSibling(FILE.getFileName().toString() + ".tmp");
         try {
             Files.createDirectories(FILE.getParent());
-            try (OutputStream out = Files.newOutputStream(FILE)) {
+            try (OutputStream out = Files.newOutputStream(temporary)) {
                 p.store(out, "RS Frame Engine settings");
             }
+            try {
+                Files.move(temporary, FILE, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
-            RSFrameEngineClient.LOGGER.warn("Could not save RS Frame Engine config", e);
+            try { Files.deleteIfExists(temporary); }
+            catch (IOException cleanupError) {
+                e.addSuppressed(cleanupError);
+            }
+            RSFrameEngineClient.LOGGER.warn("Could not save RS Frame Engine config atomically", e);
         }
     }
 
