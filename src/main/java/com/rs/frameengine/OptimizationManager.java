@@ -219,7 +219,7 @@ public final class OptimizationManager {
             if (runtimeNeedsRestart && !startupRecoveryInProgress) {
                 // The exact original config is already on disk, but this process may still
                 // hold modified Sodium fields. Keep the journal until the next launch reloads it.
-                return "Откат частичный: исходная конфигурация Sodium восстановлена на диске, "
+                return "Откат не завершён полностью: исходная конфигурация Sodium восстановлена на диске, "
                         + "но активные параметры требуют перезапуска. Журнал сохранён.";
             }
 
