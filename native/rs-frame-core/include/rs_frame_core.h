@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define RSFE_CORE_ABI_VERSION 3u
+#define RSFE_CORE_ABI_VERSION 4u
 
 /* Shared C ABI return codes. */
 #define RSFE_STATUS_OK 0
@@ -44,6 +44,22 @@ int32_t rsfe_rgba8_to_luma_u8(
     size_t rgba_stride,
     uint8_t *luma,
     size_t luma_stride
+);
+
+/*
+ * Box-average downsample a grayscale plane by factor 2..4.
+ * Output dimensions are ceil(width/factor) x ceil(height/factor).
+ * Input and output use independent byte strides; output padding is untouched.
+ * Returns 0 on success, -1 for null pointers, -2 for invalid dimensions/strides.
+ */
+int32_t rsfe_downsample_luma_box_u8(
+    const uint8_t *input,
+    size_t width,
+    size_t height,
+    size_t input_stride,
+    size_t factor,
+    uint8_t *output,
+    size_t output_stride
 );
 
 /*
