@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
  */
 public final class FrameTelemetry {
     private static final int SAMPLE_CAPACITY = 120;
+    private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
     private static final long[] FRAME_TIMES_NANOS = new long[SAMPLE_CAPACITY];
 
     private static long lastFrameNanos;
@@ -20,7 +21,9 @@ public final class FrameTelemetry {
     private static int sampleCount;
     private static int realFps;
     private static int onePercentLowFps;
+    private static int hitchCount;
     private static double averageFrameTimeMs;
+    private static double frameTimeJitterMs;
 
     private FrameTelemetry() {}
 
@@ -51,14 +54,26 @@ public final class FrameTelemetry {
 
         long[] sorted = new long[sampleCount];
         long total = 0L;
+        int hitches = 0;
         for (int i = 0; i < sampleCount; i++) {
             long value = FRAME_TIMES_NANOS[i];
             sorted[i] = value;
             total += value;
+            if (value >= HITCH_THRESHOLD_NANOS) hitches++;
         }
         Arrays.sort(sorted);
 
-        averageFrameTimeMs = total / (double) sampleCount / 1_000_000.0;
+        double meanNanos = total / (double) sampleCount;
+        double squaredDeviationTotal = 0.0;
+        for (int i = 0; i < sampleCount; i++) {
+            double difference = FRAME_TIMES_NANOS[i] - meanNanos;
+            squaredDeviationTotal += difference * difference;
+        }
+
+        averageFrameTimeMs = meanNanos / 1_000_000.0;
+        frameTimeJitterMs = Math.sqrt(squaredDeviationTotal / sampleCount) / 1_000_000.0;
+        hitchCount = hitches;
+
         int slowCount = Math.max(1, (int) Math.ceil(sampleCount * 0.01));
         long slowFrameTimeTotal = 0L;
         for (int i = sampleCount - slowCount; i < sampleCount; i++) {
@@ -79,6 +94,16 @@ public final class FrameTelemetry {
 
     public static int getOnePercentLowFps() {
         return onePercentLowFps;
+    }
+
+    /** Standard deviation of recent frame intervals; lower is more consistent. */
+    public static double getFrameTimeJitterMs() {
+        return frameTimeJitterMs;
+    }
+
+    /** Number of recent frame intervals at or above 50 ms in the 120-sample window. */
+    public static int getHitchCount() {
+        return hitchCount;
     }
 
     public static boolean isInWorld() {
