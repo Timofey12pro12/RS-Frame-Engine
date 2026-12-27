@@ -168,13 +168,13 @@ public final class OptimizationManager {
             boolean compact = snapshotAvailable ? originalCompactHud
                     : Boolean.parseBoolean(required(journal, "rs.compactHud"));
             int appliedRender = snapshotAvailable ? appliedRenderDistance
-                    : Integer.parseInt(journal.getProperty("minecraft.appliedRenderDistance", Integer.toString(render)));
+                    : Integer.parseInt(journal.getProperty("minecraft.appliedRenderDistance", Integer.toString(Math.min(render, 5))));
             int appliedSimulation = snapshotAvailable ? appliedSimulationDistance
-                    : Integer.parseInt(journal.getProperty("minecraft.appliedSimulationDistance", Integer.toString(simulation)));
+                    : Integer.parseInt(journal.getProperty("minecraft.appliedSimulationDistance", Integer.toString(Math.min(simulation, 5))));
             double appliedEntity = snapshotAvailable ? appliedEntityDistance
-                    : Double.parseDouble(journal.getProperty("minecraft.appliedEntityDistance", Double.toString(entity)));
+                    : Double.parseDouble(journal.getProperty("minecraft.appliedEntityDistance", Double.toString(Math.min(entity, 0.75))));
             boolean appliedCompact = snapshotAvailable ? appliedCompactHud
-                    : Boolean.parseBoolean(journal.getProperty("rs.appliedCompactHud", Boolean.toString(compact)));
+                    : Boolean.parseBoolean(journal.getProperty("rs.appliedCompactHud", "true"));
 
             int currentRender = client.options.renderDistance().get();
             if (currentRender == appliedRender && currentRender != render) {
