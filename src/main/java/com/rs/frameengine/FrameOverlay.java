@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * Initial configurable HUD. The generated/output counters remain unavailable
+ * Configurable performance HUD. Generated/output counters remain unavailable
  * until a real frame-generation and presentation backend is implemented.
  */
 public final class FrameOverlay {
@@ -22,25 +22,20 @@ public final class FrameOverlay {
         int scale = EngineConfig.getScalePercent();
         int width = BASE_WIDTH * scale / 100;
         int height = BASE_HEIGHT * scale / 100;
-        int margin = 8;
-        int screenWidth = client.getWindow().getGuiScaledWidth();
-        int screenHeight = client.getWindow().getGuiScaledHeight();
+        int availableX = Math.max(0, client.getWindow().getGuiScaledWidth() - width);
+        int availableY = Math.max(0, client.getWindow().getGuiScaledHeight() - height);
+        int left = availableX * EngineConfig.getPositionX() / 100;
+        int top = availableY * EngineConfig.getPositionY() / 100;
 
-        int left;
-        int top;
-        switch (EngineConfig.getPosition()) {
-            case TOP_CENTER -> { left = (screenWidth - width) / 2; top = margin; }
-            case TOP_RIGHT -> { left = screenWidth - width - margin; top = margin; }
-            case CENTER -> { left = (screenWidth - width) / 2; top = (screenHeight - height) / 2; }
-            case BOTTOM_LEFT -> { left = margin; top = screenHeight - height - margin; }
-            case BOTTOM_CENTER -> { left = (screenWidth - width) / 2; top = screenHeight - height - margin; }
-            case BOTTOM_RIGHT -> { left = screenWidth - width - margin; top = screenHeight - height - margin; }
-            default -> { left = margin; top = margin; }
-        }
+        int opacity = EngineConfig.getOpacityPercent();
+        int backgroundAlpha = 0xD9 * opacity / 100;
+        int accentAlpha = 0xFF * opacity / 100;
+        int backgroundColor = (backgroundAlpha << 24) | 0x00101010;
+        int accentColor = (accentAlpha << 24) | 0x00FF3333;
 
         int unit = scale;
-        graphics.fill(left, top, left + width, top + height, 0xD9101010);
-        graphics.fill(left, top, left + Math.max(2, 2 * unit / 100), top + height, 0xFFFF3333);
+        graphics.fill(left, top, left + width, top + height, backgroundColor);
+        graphics.fill(left, top, left + Math.max(2, 2 * unit / 100), top + height, accentColor);
 
         graphics.drawString(client.font, "RS PERFORMANCE", left + 8 * unit / 100, top + 5 * unit / 100, 0xFFFFFFFF, true);
         graphics.drawString(client.font, "REAL  " + FrameTelemetry.getRealFps() + " FPS",
