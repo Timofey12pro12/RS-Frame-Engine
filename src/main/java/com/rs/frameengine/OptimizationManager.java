@@ -226,10 +226,10 @@ public final class OptimizationManager {
                     // The runtime adapter saved only the booleans it changed; keep unrelated user edits.
                     restored.add("изменённые параметры Sodium восстановлены");
                 } else if (hasRuntimeSnapshot) {
-                    // Runtime fields could not be restored in this process. Put the original
-                    // config back on disk and keep the journal until the next launch reloads it.
-                    Files.write(SODIUM_FILE, Files.readAllBytes(sodiumBackup));
-                    restored.add("исходный конфиг Sodium восстановлен на диске");
+                    // Runtime fields could not be restored in this process. Merge only the
+                    // known RS-modified keys back into the config and keep the journal for restart.
+                    restoreSodiumJsonBackup(sodiumBackup);
+                    restored.add("изменённые параметры Sodium восстановлены в конфиге");
                 } else {
                     // JSON fallback: merge back only keys RS changed, preserving unrelated edits.
                     restoreSodiumJsonBackup(sodiumBackup);
