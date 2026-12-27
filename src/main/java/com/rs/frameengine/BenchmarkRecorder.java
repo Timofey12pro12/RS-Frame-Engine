@@ -504,7 +504,7 @@ public final class BenchmarkRecorder {
         };
     }
     public static String getAssistantRetryHint() {
-        return stageRetries > 0 && !stageRetryHint.isBlank()
+        return active && stageRetries > 0 && !stageRetryHint.isBlank()
                 ? stageRetryHint + " Повтори ещё " + getStageSecondsRemaining() + " сек."
                 : "";
     }
