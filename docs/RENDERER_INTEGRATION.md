@@ -52,6 +52,27 @@ These events are useful for renderer diagnostics and carefully scoped in-pass ef
 
 Therefore, the mod must not treat `END_MAIN`, `AFTER_ENTITIES`, or the new `GameRenderer.render` return observer as a frame-generation injection point. The return observer is only a complete-composition timing boundary. Any future Fabric-side observer must remain non-invasive and must not read back the framebuffer synchronously. A real adapter still requires a renderer-owned API or a maintained native integration at the presentation layer.
 
+## Required native presentation adapter — Stage 2 gate
+
+The inspected `presentSurface(...)` implementation is the decisive boundary for a real output path:
+
+- With FSR1 disabled, it calls the backend `eglSwapBuffers` directly and returns.
+- With FSR1 enabled, it calls `ApplyFSR()` and then the backend swap.
+- Damage swaps with FSR1 enabled are redirected through the same full-swap path.
+
+A standalone Fabric mod cannot call this private native function or safely insert a second presentation from the `GameRenderer.render` return hook. The current worker's CPU midpoint buffer is not automatically a display frame. Treating a texture upload or a second Java-side swap as sufficient would be unsafe: it could overwrite the current frame, bypass FSR, corrupt GL state, or desynchronize the renderer's swap/pacing behavior.
+
+Stage 2 therefore requires a maintained MobileGlues-side adapter, not another Fabric Mixin. The adapter contract must:
+
+1. Expose a versioned native registration/API that the renderer owns; do not interpose or recursively call EGL symbols from the mod.
+2. Run only on the owning GL context thread and expose the active surface dimensions, context generation, and FSR mode.
+3. Preserve the current rendered frame while producing and presenting the intermediate output; then present the original current frame in the correct order.
+4. Integrate with both FSR-disabled and FSR-enabled branches. In FSR mode, each submitted image must pass through the renderer's intended upscale path exactly once.
+5. Restore all modified GL state, handle surface/context recreation, and respect swap interval and damage-swap semantics.
+6. Report a frame as generated only after the backend confirms a successful presentation submission; failed or dropped frames must not increment output FPS.
+
+The existing Fabric worker is currently a CPU-side reconstruction experiment and is not the final real-time backend. A renderer-owned GPU path (or a measured, sufficiently fast upload path) must replace it before claiming usable frame generation. The exact MobileGlues version bundled by the user's launcher must also be identified and matched to the adapter source revision.
+
 ## Integration decision
 
 1. Keep the Fabric mod responsible for Minecraft-side telemetry, UI, benchmark orchestration, and capability reporting.
