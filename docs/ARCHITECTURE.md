@@ -67,7 +67,7 @@ Sodium rollback uses a durable journal and compare-and-restore semantics: vanill
 
 1. Never fabricate generated FPS. Count a generated frame only after the backend submits it for presentation.
 2. Frame generation cannot create missing game simulation updates. At very low real FPS, input latency and prediction errors remain fundamental constraints.
-3. Benchmark intervals come from Minecraft HUD render callbacks, not physical display-present timestamps; the display label is `HUD FPS`, never physical display FPS.
+3. Benchmark intervals come from Minecraft HUD render callbacks, not physical display-present timestamps; the display label is `HUD FPS`, never physical display FPS. Intervals longer than one second are excluded as likely app suspension/debugger pauses; the HUD rolling window is reset so resume gaps do not masquerade as rendered frames.
 4. Do not infer GPU utilization or thermal state from FPS alone. The asynchronous timer ring measures only the GPU main-world-pass interval between Fabric START_MAIN and END_MAIN; it does not measure whole-frame GPU load, presentation latency, or utilization. Each timestamp slot captures the Benchmark phase when its start query is issued, so asynchronously completed results are attributed to baseline or verification correctly. The CSV records per-sample GPU main-pass milliseconds and phase averages; GPU timings are diagnostic and do not decide whether optimization settings are committed.
 5. Start with telemetry and a stable HUD. Add reconstruction only after identifying a safe frame capture/injection point in the target renderer.
 6. Generation defaults to OFF until a real backend exists and is validated.
