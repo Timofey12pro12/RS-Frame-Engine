@@ -16,6 +16,8 @@ public final class FrameAnalysisWorker {
     private static final int DOWNSAMPLE_FACTOR = 2;
     private static final int MOTION_BLOCK_SIZE = 8;
     private static final int MOTION_SEARCH_RADIUS = 8;
+    // Motion SAD is a per-pixel mean absolute luma error (0..255), not a sum.
+    private static final int MAX_MOTION_SAD = 48;
     private static final int MAX_ANALYSIS_BYTES = 32 * 1024 * 1024;
 
     private static final Object LOCK = new Object();
@@ -110,6 +112,7 @@ public final class FrameAnalysisWorker {
             }
 
             lastSequence = sequence;
+            midpointReady = false;
             submitted++;
             hasPendingFrame = true;
             status = "пара передана worker";
@@ -264,7 +267,7 @@ public final class FrameAnalysisWorker {
                 MOTION_SEARCH_RADIUS, backwardDx, backwardDy, backwardSad);
         if (result != NativeFrameCore.STATUS_OK) return result;
         result = NativeFrameCore.validateBidirectionalMotion(motionDx, motionDy, motionSad,
-                backwardDx, backwardDy, backwardSad, motionCount, 4096, 2, motionValidMask);
+                backwardDx, backwardDy, backwardSad, motionCount, MAX_MOTION_SAD, 2, motionValidMask);
         if (result != NativeFrameCore.STATUS_OK) return result;
         result = NativeFrameCore.applyMotionValidityMask(motionSad, motionValidMask, motionCount);
         if (result != NativeFrameCore.STATUS_OK) return result;
@@ -290,7 +293,7 @@ public final class FrameAnalysisWorker {
         }
         return NativeFrameCore.interpolateMidpoint(previousRgba, latestRgba,
                 width, height, rgbaStride, MOTION_BLOCK_SIZE * DOWNSAMPLE_FACTOR,
-                motionDx, motionDy, motionSad, motionCount, 4096, midpointRgba);
+                motionDx, motionDy, motionSad, motionCount, MAX_MOTION_SAD, midpointRgba);
     }
 
     public static void stop() {
