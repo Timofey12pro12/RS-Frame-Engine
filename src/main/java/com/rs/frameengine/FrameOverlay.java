@@ -89,9 +89,17 @@ public final class FrameOverlay {
                 first = "Анализирую результаты и меняю настройки...";
                 second = "Не закрывай Minecraft.";
             }
-            case VERIFY -> {
-                first = "Настройки применены!";
-                second = "Повтори движение для контрольного замера: " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
+            case VERIFY_RUN_JUMP -> {
+                first = "Контрольный замер: бег и прыжки.";
+                second = "Повтори первое задание ещё " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
+            }
+            case VERIFY_CAMERA_TURNS -> {
+                first = "Контрольный замер: повороты камеры.";
+                second = "Повтори резкие повороты ещё " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
+            }
+            case VERIFY_WALK -> {
+                first = "Контрольный замер: обычная ходьба.";
+                second = "Повтори прогулку ещё " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
             }
             case COMPLETE -> {
                 first = BenchmarkRecorder.wasStoppedEarly()
@@ -110,10 +118,10 @@ public final class FrameOverlay {
         int progress = BenchmarkRecorder.getProgressStep();
         graphics.fill(left + 11, top + 65, left + width - 11, top + 69, 0xFF343434);
         if (progress > 0) {
-            int progressWidth = (width - 22) * Math.min(progress, 6) / 6;
+            int progressWidth = (width - 22) * Math.min(progress, 8) / 8;
             graphics.fill(left + 11, top + 65, left + 11 + progressWidth, top + 69, 0xFFFF4444);
         }
-        graphics.drawString(client.font, "ШАГ " + Math.min(progress + 1, 6) + "/6",
+        graphics.drawString(client.font, "ШАГ " + Math.min(progress + 1, 8) + "/8",
                 left + width - 54, top + 53, 0xFFAAAAAA, true);
     }
 
