@@ -43,6 +43,9 @@ public final class FrameCaptureReadback {
     private static int latestFrameIndex = -1;
     private static int previousFrameIndex = -1;
     private static int nextCpuFrameIndex;
+    private static final long[] cpuFrameSequences = new long[2];
+    private static final long[] cpuFrameTimestampsNanos = new long[2];
+    private static long latestCompletedSequence;
 
     private FrameCaptureReadback() {}
 
@@ -102,6 +105,7 @@ public final class FrameCaptureReadback {
             slot.pending = true;
             slot.generation = resourceGeneration;
             slot.sequence = ++submittedFrames;
+            slot.submittedAtNanos = now;
             lastSubmissionNanos = now;
             failureStatus = "";
 
@@ -175,6 +179,7 @@ public final class FrameCaptureReadback {
                 SLOTS[i].pending = false;
                 SLOTS[i].generation = resourceGeneration;
                 SLOTS[i].sequence = 0L;
+                SLOTS[i].submittedAtNanos = 0L;
             }
             latestFrameIndex = -1;
             previousFrameIndex = -1;
@@ -204,6 +209,13 @@ public final class FrameCaptureReadback {
             return;
         }
 
+        if (slot.sequence <= latestCompletedSequence) {
+            // A late callback must never move the published frame pair backwards.
+            slot.pending = false;
+            droppedFrames++;
+            return;
+        }
+
         try (GpuBuffer.MappedView mapped = RenderSystem.getDevice()
                 .createCommandEncoder().mapBuffer(slot.buffer, true, false)) {
             ByteBuffer source = mapped.data().duplicate();
@@ -217,6 +229,9 @@ public final class FrameCaptureReadback {
 
             previousFrameIndex = latestFrameIndex;
             latestFrameIndex = nextCpuFrameIndex;
+            cpuFrameSequences[latestFrameIndex] = slot.sequence;
+            cpuFrameTimestampsNanos[latestFrameIndex] = slot.submittedAtNanos;
+            latestCompletedSequence = slot.sequence;
             nextCpuFrameIndex = 1 - nextCpuFrameIndex;
             completedFrames++;
             slot.pending = false;
@@ -258,6 +273,7 @@ public final class FrameCaptureReadback {
             slot.pending = false;
             slot.generation = 0L;
             slot.sequence = 0L;
+            slot.submittedAtNanos = 0L;
         }
         clearCpuFrames();
         ownerDevice = device;
@@ -267,6 +283,11 @@ public final class FrameCaptureReadback {
         latestFrameIndex = -1;
         previousFrameIndex = -1;
         nextCpuFrameIndex = 0;
+        cpuFrameSequences[0] = 0L;
+        cpuFrameSequences[1] = 0L;
+        cpuFrameTimestampsNanos[0] = 0L;
+        cpuFrameTimestampsNanos[1] = 0L;
+        latestCompletedSequence = 0L;
         resourceGeneration++;
     }
 
@@ -285,6 +306,11 @@ public final class FrameCaptureReadback {
         latestFrameIndex = -1;
         previousFrameIndex = -1;
         nextCpuFrameIndex = 0;
+        cpuFrameSequences[0] = 0L;
+        cpuFrameSequences[1] = 0L;
+        cpuFrameTimestampsNanos[0] = 0L;
+        cpuFrameTimestampsNanos[1] = 0L;
+        latestCompletedSequence = 0L;
         resourceGeneration++;
     }
 
@@ -327,6 +353,51 @@ public final class FrameCaptureReadback {
         return view;
     }
 
+    /**
+     * Copies the latest completed pair into caller-owned, preallocated buffers.
+     * Call on the render thread; destination buffers must not alias each other.
+     * No allocation is performed by this method.
+     */
+    public static boolean copyLatestPair(ByteBuffer previousDestination, ByteBuffer latestDestination) {
+        if (!hasFramePair() || cpuFrames == null || previousDestination == null || latestDestination == null
+                || previousDestination.isReadOnly() || latestDestination.isReadOnly()
+                || previousDestination.capacity() < frameBytes || latestDestination.capacity() < frameBytes) {
+            return false;
+        }
+        ByteBuffer previousSource = cpuFrames[previousFrameIndex].asReadOnlyBuffer();
+        ByteBuffer latestSource = cpuFrames[latestFrameIndex].asReadOnlyBuffer();
+        previousSource.position(0);
+        latestSource.position(0);
+        previousSource.limit((int) frameBytes);
+        latestSource.limit((int) frameBytes);
+        ByteBuffer previousOut = previousDestination.duplicate();
+        ByteBuffer latestOut = latestDestination.duplicate();
+        previousOut.clear();
+        latestOut.clear();
+        previousOut.limit((int) frameBytes);
+        latestOut.limit((int) frameBytes);
+        previousOut.put(previousSource);
+        latestOut.put(latestSource);
+        return true;
+    }
+
+    public static long getPreviousFrameSequence() {
+        return previousFrameIndex < 0 ? 0L : cpuFrameSequences[previousFrameIndex];
+    }
+
+    public static long getLatestFrameSequence() {
+        return latestFrameIndex < 0 ? 0L : cpuFrameSequences[latestFrameIndex];
+    }
+
+    public static double getFramePairIntervalMs() {
+        if (!hasFramePair()) return 0.0;
+        long interval = cpuFrameTimestampsNanos[latestFrameIndex]
+                - cpuFrameTimestampsNanos[previousFrameIndex];
+        return interval > 0L ? interval / 1_000_000.0 : 0.0;
+    }
+
+    public static long getFrameBytes() { return frameBytes; }
+
     public static int getWidth() { return width; }
     public static int getHeight() { return height; }
     public static long getSubmittedFrames() { return submittedFrames; }
@@ -349,5 +420,6 @@ public final class FrameCaptureReadback {
         private boolean pending;
         private long generation;
         private long sequence;
+        private long submittedAtNanos;
     }
 }
