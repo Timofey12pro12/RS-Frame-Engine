@@ -23,13 +23,13 @@ Advanced Android Minecraft frame-generation and performance engine.
 - Overlay can be enabled/disabled.
 - Panel size can be changed in 25% steps (75–150%).
 - Background opacity can be changed in 10% steps (30–100%).
-- Position can be nudged horizontally/vertically in 5% steps, centered, or moved to one of seven presets.
+- Position can be dragged directly in the settings preview, nudged horizontally/vertically in 5% steps, centered, or moved to one of seven presets.
 - HUD settings persist in `config/rs-frame-engine.properties`.
 - Generated/output FPS are deliberately shown as unavailable until a real backend submits generated frames.
 
 ## Planned features
 
-- Drag-and-drop positioning and finer scaling controls.
+- Finer scaling controls and true font scaling.
 - True font scaling and additional HUD themes.
 - Real / generated / presented-output FPS counters.
 - Frametime graph, frame pacing and motion-stability controller.
@@ -56,7 +56,7 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 ## Development stages
 
 1. **Foundation** — project structure, metadata, telemetry and configuration model.
-2. **HUD controls** — F9 screen, enable/disable, 2D position controls, preset positions, scaling, opacity and persistence.
+2. **HUD controls** — F9 screen, enable/disable, 2D position controls, draggable preview, preset positions, scaling, opacity and persistence.
 3. **HUD refinement** — drag positioning, precise scale, style and display metrics.
 4. **Benchmark** — guided movement scenarios and frame-time analysis.
 5. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
