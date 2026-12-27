@@ -63,3 +63,8 @@ Uses a coarse-to-fine eight-neighbour search at descending power-of-two scales. 
 ### `rsfe_validate_bidirectional_motion_u8`
 
 Consumes forward and backward block-motion fields. A block is marked valid only if both directional SAD values pass `max_sad` and the L1 round-trip vector error is within `max_roundtrip_error`. This rejects many mismatches and disocclusion candidates, but it is only a heuristic: it does not model depth, visibility, or object boundaries. The validity mask is a separate output and is not yet consumed by the midpoint reconstruction routine.
+
+
+### `rsfe_apply_motion_validity_mask_u8`
+
+Applies the byte validity mask in place to a motion SAD array. Rejected blocks are assigned `u32::MAX`, the existing midpoint reconstruction's sentinel for an unreliable motion block. This allows a caller to feed the bidirectionally filtered confidence result into the current reconstruction API without changing that API's signature. The SAD array must be writable and the validity array must be readable for `block_count` entries.
