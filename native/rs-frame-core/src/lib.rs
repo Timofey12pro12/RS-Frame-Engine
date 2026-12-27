@@ -312,6 +312,54 @@ fn block_sad(
     sad
 }
 
+
+/// Validate forward/backward block vectors with a round-trip consistency test.
+///
+/// A block is accepted only when both SAD values are <= max_sad and the L1
+/// round-trip vector error is <= max_roundtrip_error. Output is one byte per
+/// block (1 = trusted, 0 = reject). This is a conservative occlusion/mismatch
+/// heuristic, not a complete visibility model.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_validate_bidirectional_motion_u8(
+    forward_dx: *const i16,
+    forward_dy: *const i16,
+    forward_sad: *const u32,
+    backward_dx: *const i16,
+    backward_dy: *const i16,
+    backward_sad: *const u32,
+    block_count: usize,
+    max_sad: u32,
+    max_roundtrip_error: u16,
+    out_valid: *mut u8,
+) -> i32 {
+    if forward_dx.is_null() || forward_dy.is_null() || forward_sad.is_null()
+        || backward_dx.is_null() || backward_dy.is_null() || backward_sad.is_null()
+        || out_valid.is_null() { return -1; }
+    if block_count == 0 || block_count > isize::MAX as usize { return -2; }
+    let Some(vector_bytes) = block_count.checked_mul(core::mem::size_of::<i16>()) else { return -2; };
+    let Some(sad_bytes) = block_count.checked_mul(core::mem::size_of::<u32>()) else { return -2; };
+    if vector_bytes > isize::MAX as usize || sad_bytes > isize::MAX as usize { return -2; }
+
+    let fdx = slice::from_raw_parts(forward_dx, block_count);
+    let fdy = slice::from_raw_parts(forward_dy, block_count);
+    let fsad = slice::from_raw_parts(forward_sad, block_count);
+    let bdx = slice::from_raw_parts(backward_dx, block_count);
+    let bdy = slice::from_raw_parts(backward_dy, block_count);
+    let bsad = slice::from_raw_parts(backward_sad, block_count);
+    let valid = slice::from_raw_parts_mut(out_valid, block_count);
+    for i in 0..block_count {
+        if fsad[i] == u32::MAX || bsad[i] == u32::MAX
+            || fsad[i] > max_sad || bsad[i] > max_sad {
+            valid[i] = 0;
+            continue;
+        }
+        let error_x = (fdx[i] as i32 + bdx[i] as i32).abs();
+        let error_y = (fdy[i] as i32 + bdy[i] as i32).abs();
+        valid[i] = if error_x + error_y <= max_roundtrip_error as i32 { 1 } else { 0 };
+    }
+    0
+}
+
 /// Reconstruct an RGBA8 midpoint using a block motion field.
 ///
 /// Motion vectors use the same convention as rsfe_estimate_motion_u8:
@@ -649,6 +697,41 @@ mod tests {
         assert_eq!(dy[0], 0);
         assert_eq!(sad[0], 0);
     }
+    #[test]
+    fn bidirectional_validation_accepts_consistent_and_rejects_inconsistent_blocks() {
+        let forward_dx = [3i16, 4, 1];
+        let forward_dy = [0i16, 0, 0];
+        let forward_sad = [2u32, 2, 2];
+        let backward_dx = [-3i16, -1, -1];
+        let backward_dy = [0i16, 0, 0];
+        let backward_sad = [2u32, 2, u32::MAX];
+        let mut valid = [9u8; 3];
+        let status = unsafe {
+            rsfe_validate_bidirectional_motion_u8(
+                forward_dx.as_ptr(), forward_dy.as_ptr(), forward_sad.as_ptr(),
+                backward_dx.as_ptr(), backward_dy.as_ptr(), backward_sad.as_ptr(),
+                3, 8, 1, valid.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(valid, [1, 0, 0]);
+    }
+
+    #[test]
+    fn bidirectional_validation_rejects_zero_block_count() {
+        let value_i16 = [0i16];
+        let value_u32 = [0u32];
+        let mut valid = [0u8];
+        let status = unsafe {
+            rsfe_validate_bidirectional_motion_u8(
+                value_i16.as_ptr(), value_i16.as_ptr(), value_u32.as_ptr(),
+                value_i16.as_ptr(), value_i16.as_ptr(), value_u32.as_ptr(),
+                0, 8, 1, valid.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, -2);
+    }
+
     #[test]
     fn fast_motion_search_finds_small_horizontal_translation() {
         let width = 16usize;
