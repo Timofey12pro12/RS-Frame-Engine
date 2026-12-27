@@ -90,7 +90,7 @@ No automatic GitHub Actions workflow is enabled. Builds are intentionally deferr
 
 ## Rust native core
 
-`native/rs-frame-core` is a standalone Rust library scaffold targeting Android ARM64. It exports RGBA8 cross-dissolve and grayscale block-matching C ABI primitives, plus small unit tests. Cross-dissolve is only a reference blend and causes ghosting on motion; it is not motion-compensated frame generation. The crate is not wired into Gradle/JNI and has not been compiled. A renderer-supported frame capture and presentation bridge remains a prerequisite for real in-game frame generation.
+`native/rs-frame-core` is a standalone Rust library scaffold targeting Android ARM64. It exports RGBA8 cross-dissolve and grayscale block-matching C ABI primitives, plus small unit tests. Cross-dissolve is only a reference blend and causes ghosting on motion; it is not motion-compensated frame generation. A Java facade, C JNI adapter, and Android CMake target have now been added as source, but they have not been compiled or packaged. A renderer-supported frame capture and presentation bridge remains a prerequisite for real in-game frame generation.
 
 
 ## Frame preprocessing and scene-change gate
@@ -101,7 +101,7 @@ The native ABI v4 adds three CPU reference preprocessing operations ahead of opt
 2. `rsfe_downsample_luma_box_u8` box-averages the luma plane by a factor of 2–4, including partial edge blocks for odd dimensions. This can reduce later motion-search work substantially, at the cost of fine detail; callers must scale estimated vectors back to source-frame coordinates.
 3. `rsfe_measure_scene_change_u8` computes mean luma difference and the percentage of pixels crossing a configurable difference threshold. It provides a simple cut/flash/discontinuity signal so a future frame pipeline can reject unsafe interpolation across abrupt changes.
 
-These operations are source-only native primitives. They are not connected to Java capture buffers, JNI, or the render loop yet. The exhaustive block matcher and midpoint reconstruction remain CPU reference implementations, not a mobile real-time optical-flow backend.
+These operations remain source-only native primitives. The new JNI facade exposes them using checked direct ByteBuffers, but no capture buffers are passed into it and no operation is called from the render loop. The exhaustive block matcher and midpoint reconstruction remain CPU reference implementations, not a mobile real-time optical-flow backend.
 
 
 ## Bounded mobile motion search
@@ -121,7 +121,7 @@ The native core adds a forward/backward consistency validator. It checks that a 
 
 ## Native packaging boundary
 
-The Rust crate and its C header (ABI version 4) are currently maintained as a standalone native component. The Fabric Gradle build does not invoke Cargo, Android NDK, JNI generation, or native-library packaging. The Java capture ring therefore remains independent of the native algorithms. The capture path uses Minecraft's backend-neutral `CommandEncoder.copyTextureToBuffer` abstraction and does not gate itself on OpenGL PBO/sync extension flags; the separate GL probe remains informational. A future integration stage must add reproducible arm64 Android builds, load-time ABI/version checks, JNI ownership rules, and a worker-thread execution boundary before any native analysis is called from the mod.
+The Rust crate and its C header (ABI version 4) remain a standalone native component. Source scaffolding now includes `NativeFrameCore`, an explicit ABI-checking Java loader, `android/jni_bridge.c`, and an Android CMake target that links the JNI adapter to a separately built Rust shared library. The adapter checks direct-buffer capacity, dimensions, strides, alignment, and output/input overlap before calling the C ABI. The Fabric Gradle build still does not invoke Cargo/NDK, package either `.so`, or configure launcher-specific native extraction. The facade is not called from capture or the render loop. The Java capture ring therefore remains independent of native analysis. The capture path uses Minecraft's backend-neutral `CommandEncoder.copyTextureToBuffer` abstraction and does not gate itself on OpenGL PBO/sync extension flags; the separate GL probe remains informational. Remaining integration work includes reproducible arm64 builds, packaging both libraries, verifying the host launcher's class-loader visibility, and a bounded worker-thread execution boundary before native analysis is enabled.
 
 
 The validity mask can be applied in place to the forward SAD array: rejected blocks receive the existing `u32::MAX` sentinel, which the midpoint reconstruction interprets as unreliable and sends through its cross-dissolve fallback. This creates a source-level sequence of forward/backward validation → mask application → confidence-aware reconstruction without changing the reconstruction ABI. It is still not wired into a live frame pipeline.
