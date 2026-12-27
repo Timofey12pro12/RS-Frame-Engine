@@ -181,6 +181,10 @@ public final class BenchmarkRecorder {
             StringBuilder csv = new StringBuilder();
             csv.append("metric,value\n")
                     .append("flow_completed,").append(!stoppedEarly).append('\n')
+                    .append("baseline_average_fps,").append(String.format(Locale.ROOT, "%.3f", baselineFps)).append('\n')
+                    .append("verification_average_fps,").append(String.format(Locale.ROOT, "%.3f", optimizedFps)).append('\n')
+                    .append("verification_change_percent,").append(baselineFps > 0.0 && optimizedFps > 0.0
+                            ? String.format(Locale.ROOT, "%.3f", ((optimizedFps - baselineFps) / baselineFps) * 100.0) : "n/a").append('\n')
                     .append("captured_frame_intervals,").append(samples.size()).append('\n')
                     .append("average_fps,").append(String.format(Locale.ROOT, "%.3f", fps)).append('\n')
                     .append("one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", onePercentLow)).append('\n')
