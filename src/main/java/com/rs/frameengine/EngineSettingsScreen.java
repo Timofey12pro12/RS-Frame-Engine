@@ -275,9 +275,8 @@ public final class EngineSettingsScreen extends Screen {
                         + " • drop " + FrameAnalysisWorker.getDropped()
                         + " • " + Math.round(FrameAnalysisWorker.getLastDurationMs() * 10.0) / 10.0 + " ms",
                 center, 236, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "MIDPOINT: " + (FrameAnalysisWorker.hasMidpointFrame()
-                        ? "готов • pair #" + FrameAnalysisWorker.getLastMidpointSequence() + " • не выведен на экран"
-                        : "ожидание реконструкции"),
+        graphics.drawCenteredString(this.font, "FRAME GEN: " + FrameGenerationController.getStatus()
+                        + " • " + (FrameGenerationController.isEnabled() ? "F6 ON" : "F6 OFF"),
                 center, 264, 0xFFFFAA66);
         graphics.drawCenteredString(this.font, "SCENE: mean " + FrameAnalysisWorker.getLastSceneMean()
                         + " • changed " + FrameAnalysisWorker.getLastSceneChangedPermille() + "‰"
