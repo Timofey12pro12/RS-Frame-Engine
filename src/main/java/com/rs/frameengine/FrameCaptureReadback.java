@@ -261,19 +261,26 @@ public final class FrameCaptureReadback {
 
     /** Releases idle buffers after capture is disabled. Pending callbacks own their slots. */
     public static void tick(Minecraft client) {
-        boolean gameplayUnavailable = client == null || client.noRender
-                || client.level == null || client.player == null;
-        if ((EngineConfig.isFrameCaptureEnabled() && !gameplayUnavailable)
-                || hasPendingSlots() || ownerDevice == null || !RenderSystem.isOnRenderThread()) {
+        if (ownerDevice == null || !RenderSystem.isOnRenderThread()) return;
+
+        GpuDevice current = RenderSystem.tryGetDevice();
+        if (current != ownerDevice) {
+            // The old GPU context may never deliver its queued callbacks. Invalidate
+            // their generation and drop Java references without deleting old-context
+            // resources through a different (or absent) device.
+            clearResourceReferences();
+            failureStatus = "GPU device/context сменился; старый readback сброшен";
             return;
         }
-        GpuDevice current = RenderSystem.tryGetDevice();
-        if (current == ownerDevice) {
-            releaseBuffersOnCurrentDevice(current);
-            ownerDevice = null;
-        } else {
-            clearResourceReferences();
+
+        boolean gameplayUnavailable = client == null || client.noRender
+                || client.level == null || client.player == null;
+        if ((EngineConfig.isFrameCaptureEnabled() && !gameplayUnavailable) || hasPendingSlots()) {
+            return;
         }
+
+        releaseBuffersOnCurrentDevice(current);
+        ownerDevice = null;
     }
 
     private static void releaseBuffersOnCurrentDevice(GpuDevice device) {
