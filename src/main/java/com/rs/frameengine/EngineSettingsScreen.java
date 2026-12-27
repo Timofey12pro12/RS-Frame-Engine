@@ -215,9 +215,11 @@ public final class EngineSettingsScreen extends Screen {
                 center, 82, RendererProbe.isGpuTimerQueryAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
         String readbackStatus = FrameCaptureDiagnostics.getStatus()
                 + " • " + FrameCaptureDiagnostics.getTargetWidth() + "×" + FrameCaptureDiagnostics.getTargetHeight();
-        graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus
-                        + " • до FSR; кадры пока не читаются",
-                center, 96, FrameCaptureDiagnostics.hasObservedPrerequisites() ? 0xFF88CC88 : 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus + " • READBACK OFF",
+                center, 96, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "MC TARGET: смена #" + FrameCaptureDiagnostics.getTargetGeneration()
+                        + " • наблюдений " + FrameCaptureDiagnostics.getObservedFrameCount(),
+                center, 152, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
                 center, 110, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font,
