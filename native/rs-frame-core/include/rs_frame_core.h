@@ -27,7 +27,8 @@ int32_t rsfe_blend_rgba8(
 
 /*
  * Exhaustive integer block matching on grayscale images. Output arrays must
- * hold ceil(width/block_size) * ceil(height/block_size) elements.
+ * hold ceil(width/block_size) * ceil(height/block_size) elements and must not
+ * overlap each other or either input image.
  * Returns 0 on success, -1 for null pointers, -2 for invalid parameters.
  * CPU reference only; search radius is limited to 32 pixels.
  */
