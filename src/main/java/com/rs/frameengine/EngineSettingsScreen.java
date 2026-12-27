@@ -80,7 +80,8 @@ public final class EngineSettingsScreen extends Screen {
 
         addRenderableWidget(Button.builder(benchmarkLabel(), button -> {
             BenchmarkRecorder.toggle();
-            button.setMessage(benchmarkLabel());
+            if (BenchmarkRecorder.isRecording()) onClose();
+            else button.setMessage(benchmarkLabel());
         }).bounds(left, y + 185, buttonWidth, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
