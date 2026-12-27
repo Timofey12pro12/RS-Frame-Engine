@@ -25,9 +25,12 @@ public final class BenchmarkRecorder {
 
     private static final long INTRO_NANOS = 4_000_000_000L;
     private static final long STAGE_NANOS = 20_000_000_000L;
+    private static final long RETRY_STAGE_NANOS = 10_000_000_000L;
+    private static final int MAX_ACTIVITY_RETRIES = 2;
     private static final long HITCH_THRESHOLD_NANOS = 50_000_000L;
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
     private static final List<Long> samples = new ArrayList<>();
+    private static final List<Long> stageSamples = new ArrayList<>();
     private static final List<Long> baselineSamples = new ArrayList<>();
     private static final List<Long> verificationSamples = new ArrayList<>();
     private static double baselineOnePercentLow;
@@ -44,6 +47,20 @@ public final class BenchmarkRecorder {
     private static double optimizedFps;
     private static boolean stoppedEarly;
     private static long assistantVisibleUntilNanos;
+    private static long currentStageDurationNanos = STAGE_NANOS;
+    private static int stageRetries;
+    private static String stageRetryHint = "";
+    private static String activityFailureReason = "";
+    private static boolean activityInitialized;
+    private static double lastPlayerX, lastPlayerY, lastPlayerZ;
+    private static double stageStartX, stageStartZ;
+    private static double stageTravelBlocks;
+    private static double stageYawTravelDegrees;
+    private static double stagePitchTravelDegrees;
+    private static double stageMinY, stageMaxY;
+    private static int stageJumpCount;
+    private static float lastPlayerYaw, lastPlayerPitch;
+    private static boolean lastPlayerOnGround;
 
     private BenchmarkRecorder() {}
 
@@ -60,6 +77,7 @@ public final class BenchmarkRecorder {
             return;
         }
         samples.clear();
+        stageSamples.clear();
         baselineSamples.clear();
         verificationSamples.clear();
         baselineOnePercentLow = 0.0;
@@ -68,6 +86,11 @@ public final class BenchmarkRecorder {
         active = true;
         stage = Stage.INTRO;
         stageStartedAtNanos = System.nanoTime();
+        currentStageDurationNanos = INTRO_NANOS;
+        stageRetries = 0;
+        stageRetryHint = "";
+        activityFailureReason = "";
+        activityInitialized = false;
         lastFile = "";
         optimizationReport = "";
         baselineFps = 0.0;
@@ -89,7 +112,7 @@ public final class BenchmarkRecorder {
     public static void recordFrame(long frameIntervalNanos) {
         if (!active || frameIntervalNanos <= 0L || stage == Stage.INTRO
                 || stage == Stage.OPTIMIZING || stage == Stage.COMPLETE) return;
-        samples.add(frameIntervalNanos);
+        stageSamples.add(frameIntervalNanos);
     }
 
     /** Called from END_CLIENT_TICK; optimization and file I/O stay off the render callback. */
@@ -112,60 +135,197 @@ public final class BenchmarkRecorder {
             if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS
                     || stage == Stage.VERIFY_WALK) {
                 verificationSamples.clear();
-                verificationSamples.addAll(samples);
+                verificationSamples.addAll(currentPhaseSamples());
                 optimizationReport += "; ручная остановка: " + OptimizationManager.rollback(client);
             } else if (stage == Stage.RUN_JUMP || stage == Stage.CAMERA_TURNS || stage == Stage.WALK) {
                 baselineSamples.clear();
-                baselineSamples.addAll(samples);
+                baselineSamples.addAll(currentPhaseSamples());
             }
             completeFlow(client, true);
             return;
         }
 
+        updateStageActivity(client);
         long elapsed = System.nanoTime() - stageStartedAtNanos;
-        if (stage == Stage.INTRO && elapsed >= INTRO_NANOS) {
-            advance(Stage.RUN_JUMP);
-        } else if (stage == Stage.RUN_JUMP && elapsed >= STAGE_NANOS) {
-            advance(Stage.CAMERA_TURNS);
-        } else if (stage == Stage.CAMERA_TURNS && elapsed >= STAGE_NANOS) {
-            advance(Stage.WALK);
-        } else if (stage == Stage.WALK && elapsed >= STAGE_NANOS) {
-            baselineFps = calculateAverageFps(samples);
-            baselineOnePercentLow = calculateOnePercentLowFps(samples);
-            baselineSamples.clear();
-            baselineSamples.addAll(samples);
-            stage = Stage.OPTIMIZING;
-            stageStartedAtNanos = System.nanoTime();
-            optimizationReport = OptimizationManager.apply(client);
-            samples.clear();
-            advance(Stage.VERIFY_RUN_JUMP);
-        } else if (stage == Stage.VERIFY_RUN_JUMP && elapsed >= STAGE_NANOS) {
-            advance(Stage.VERIFY_CAMERA_TURNS);
-        } else if (stage == Stage.VERIFY_CAMERA_TURNS && elapsed >= STAGE_NANOS) {
-            advance(Stage.VERIFY_WALK);
-        } else if (stage == Stage.VERIFY_WALK && elapsed >= STAGE_NANOS) {
-            optimizedFps = calculateAverageFps(samples);
-            verificationOnePercentLow = calculateOnePercentLowFps(samples);
-            verificationSamples.clear();
-            verificationSamples.addAll(samples);
-            if (baselineFps <= 0.0 || optimizedFps <= 0.0 || samples.size() < 10) {
-                String rollback = OptimizationManager.rollback(client);
-                optimizationReport += "; " + rollback
-                        + " (недостаточно данных для достоверного сравнения)";
-            } else if (optimizedFps < baselineFps * 0.95) {
-                String rollback = OptimizationManager.rollback(client);
-                optimizationReport += "; " + rollback
-                        + " (снижение контрольного FPS более чем на 5%)";
-            } else {
-                optimizationReport += "; " + OptimizationManager.commit();
+        if (stage == Stage.INTRO && elapsed >= currentStageDurationNanos) {
+            advance(Stage.RUN_JUMP, client);
+        } else if (stage == Stage.RUN_JUMP && elapsed >= currentStageDurationNanos) {
+            if (completeMovementStage(client)) advance(Stage.CAMERA_TURNS, client);
+        } else if (stage == Stage.CAMERA_TURNS && elapsed >= currentStageDurationNanos) {
+            if (completeMovementStage(client)) advance(Stage.WALK, client);
+        } else if (stage == Stage.WALK && elapsed >= currentStageDurationNanos) {
+            if (completeMovementStage(client)) {
+                baselineFps = calculateAverageFps(samples);
+                baselineOnePercentLow = calculateOnePercentLowFps(samples);
+                baselineSamples.clear();
+                baselineSamples.addAll(samples);
+                stage = Stage.OPTIMIZING;
+                stageStartedAtNanos = System.nanoTime();
+                currentStageDurationNanos = 0L;
+                optimizationReport = OptimizationManager.apply(client);
+                samples.clear();
+                advance(Stage.VERIFY_RUN_JUMP, client);
             }
-            completeFlow(client, false);
+        } else if (stage == Stage.VERIFY_RUN_JUMP && elapsed >= currentStageDurationNanos) {
+            if (completeMovementStage(client)) advance(Stage.VERIFY_CAMERA_TURNS, client);
+        } else if (stage == Stage.VERIFY_CAMERA_TURNS && elapsed >= currentStageDurationNanos) {
+            if (completeMovementStage(client)) advance(Stage.VERIFY_WALK, client);
+        } else if (stage == Stage.VERIFY_WALK && elapsed >= currentStageDurationNanos) {
+            if (completeMovementStage(client)) {
+                optimizedFps = calculateAverageFps(samples);
+                verificationOnePercentLow = calculateOnePercentLowFps(samples);
+                verificationSamples.clear();
+                verificationSamples.addAll(samples);
+                if (baselineFps <= 0.0 || optimizedFps <= 0.0 || samples.size() < 10) {
+                    String rollback = OptimizationManager.rollback(client);
+                    optimizationReport += "; " + rollback
+                            + " (недостаточно данных для достоверного сравнения)";
+                } else if (optimizedFps < baselineFps * 0.95) {
+                    String rollback = OptimizationManager.rollback(client);
+                    optimizationReport += "; " + rollback
+                            + " (снижение контрольного FPS более чем на 5%)";
+                } else {
+                    optimizationReport += "; " + OptimizationManager.commit();
+                }
+                completeFlow(client, false);
+            }
         }
     }
 
-    private static void advance(Stage next) {
+    private static void advance(Stage next, Minecraft client) {
         stage = next;
         stageStartedAtNanos = System.nanoTime();
+        currentStageDurationNanos = next == Stage.INTRO ? INTRO_NANOS : STAGE_NANOS;
+        stageRetries = 0;
+        stageRetryHint = "";
+        stageSamples.clear();
+        resetStageActivity(client);
+    }
+
+    private static boolean isMovementStage(Stage value) {
+        return value == Stage.RUN_JUMP || value == Stage.CAMERA_TURNS || value == Stage.WALK
+                || value == Stage.VERIFY_RUN_JUMP || value == Stage.VERIFY_CAMERA_TURNS
+                || value == Stage.VERIFY_WALK;
+    }
+
+    private static void resetStageActivity(Minecraft client) {
+        if (client.player == null) {
+            activityInitialized = false;
+            return;
+        }
+        var player = client.player;
+        lastPlayerX = stageStartX = player.getX();
+        lastPlayerY = player.getY();
+        lastPlayerZ = stageStartZ = player.getZ();
+        lastPlayerYaw = player.getYRot();
+        lastPlayerPitch = player.getXRot();
+        lastPlayerOnGround = player.onGround();
+        stageTravelBlocks = 0.0;
+        stageYawTravelDegrees = 0.0;
+        stagePitchTravelDegrees = 0.0;
+        stageMinY = stageMaxY = lastPlayerY;
+        stageJumpCount = 0;
+        activityInitialized = true;
+    }
+
+    private static void updateStageActivity(Minecraft client) {
+        if (!isMovementStage(stage) || client.player == null) return;
+        var player = client.player;
+        double x = player.getX();
+        double y = player.getY();
+        double z = player.getZ();
+        float yaw = player.getYRot();
+        float pitch = player.getXRot();
+        boolean onGround = player.onGround();
+        if (!activityInitialized) {
+            resetStageActivity(client);
+            return;
+        }
+
+        double dx = x - lastPlayerX;
+        double dz = z - lastPlayerZ;
+        double stepDistance = Math.sqrt(dx * dx + dz * dz);
+        // Ignore large single-tick teleports so they cannot satisfy a movement task.
+        if (Double.isFinite(stepDistance) && stepDistance <= 1.5) stageTravelBlocks += stepDistance;
+
+        stageYawTravelDegrees += Math.abs(wrapDegrees(yaw - lastPlayerYaw));
+        stagePitchTravelDegrees += Math.abs(pitch - lastPlayerPitch);
+        if (lastPlayerOnGround && !onGround) stageJumpCount++;
+        stageMinY = Math.min(stageMinY, y);
+        stageMaxY = Math.max(stageMaxY, y);
+
+        lastPlayerX = x;
+        lastPlayerY = y;
+        lastPlayerZ = z;
+        lastPlayerYaw = yaw;
+        lastPlayerPitch = pitch;
+        lastPlayerOnGround = onGround;
+    }
+
+    private static float wrapDegrees(float value) {
+        value %= 360.0f;
+        if (value >= 180.0f) value -= 360.0f;
+        if (value < -180.0f) value += 360.0f;
+        return value;
+    }
+
+    private static boolean completeMovementStage(Minecraft client) {
+        double netDistance = Math.hypot(lastPlayerX - stageStartX, lastPlayerZ - stageStartZ);
+        boolean valid = switch (stage) {
+            case RUN_JUMP, VERIFY_RUN_JUMP ->
+                    stageTravelBlocks >= 2.5 && netDistance >= 1.0
+                            && (stageJumpCount >= 1 || stageMaxY - stageMinY >= 0.45);
+            case CAMERA_TURNS, VERIFY_CAMERA_TURNS ->
+                    stageYawTravelDegrees >= 120.0
+                            || (stageYawTravelDegrees >= 70.0 && stagePitchTravelDegrees >= 55.0);
+            case WALK, VERIFY_WALK -> stageTravelBlocks >= 1.5 && netDistance >= 1.0;
+            default -> true;
+        };
+        if (valid) {
+            samples.addAll(stageSamples);
+            stageSamples.clear();
+            stageRetryHint = "";
+            return true;
+        }
+
+        if (stageRetries < MAX_ACTIVITY_RETRIES) {
+            stageRetries++;
+            stageStartedAtNanos = System.nanoTime();
+            currentStageDurationNanos = RETRY_STAGE_NANOS;
+            stageSamples.clear();
+            stageRetryHint = switch (stage) {
+                case RUN_JUMP, VERIFY_RUN_JUMP -> "Не удалось подтвердить бег и прыжок.";
+                case CAMERA_TURNS, VERIFY_CAMERA_TURNS -> "Не удалось подтвердить повороты камеры.";
+                case WALK, VERIFY_WALK -> "Не удалось подтвердить перемещение.";
+                default -> "Повтори задание.";
+            };
+            resetStageActivity(client);
+            return false;
+        }
+
+        boolean verification = stage == Stage.VERIFY_RUN_JUMP
+                || stage == Stage.VERIFY_CAMERA_TURNS || stage == Stage.VERIFY_WALK;
+        activityFailureReason = stageRetryHint.isBlank()
+                ? "Не удалось подтвердить выполнение задания Benchmark."
+                : stageRetryHint + " Попытки закончились.";
+        if (verification && OptimizationManager.hasPendingRollback()) {
+            optimizationReport += "; проверка активности не пройдена: " + OptimizationManager.rollback(client);
+        }
+        active = false;
+        stage = Stage.COMPLETE;
+        finishPending = false;
+        stoppedEarly = !verification;
+        assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
+        lastResult = verification
+                ? "Контрольный Benchmark прерван: действия не подтверждены"
+                : "Benchmark прерван: действия не подтверждены; оптимизация не применялась";
+        return false;
+    }
+
+    private static List<Long> currentPhaseSamples() {
+        List<Long> current = new ArrayList<>(samples);
+        current.addAll(stageSamples);
+        return current;
     }
 
 
@@ -288,7 +448,7 @@ public final class BenchmarkRecorder {
     public static Stage getStage() { return stage; }
     public static int getStageSecondsRemaining() {
         if (!active) return 0;
-        long duration = stage == Stage.INTRO ? INTRO_NANOS : STAGE_NANOS;
+        long duration = currentStageDurationNanos;
         return (int) Math.max(0L, (duration - (System.nanoTime() - stageStartedAtNanos) + 999_999_999L) / 1_000_000_000L);
     }
     public static int getProgressStep() {
@@ -303,6 +463,11 @@ public final class BenchmarkRecorder {
             case VERIFY_WALK -> 7;
             case COMPLETE -> 8;
         };
+    }
+    public static String getAssistantRetryHint() {
+        return stageRetries > 0 && !stageRetryHint.isBlank()
+                ? stageRetryHint + " Повтори ещё " + getStageSecondsRemaining() + " сек."
+                : "";
     }
     public static String getAssistantTitle() { return "RS • ПОМОЩНИК ПО ОПТИМИЗАЦИИ"; }
     public static String getAssistantMessage() {
@@ -322,6 +487,15 @@ public final class BenchmarkRecorder {
     public static String getLastFile() { return lastFile; }
     public static String getOptimizationReport() { return optimizationReport; }
     public static String getCompletionStatus() {
+        if (!activityFailureReason.isBlank()) {
+            if (optimizationReport.contains("Откат не завершён")) {
+                return "Действия не подтверждены; откат не завершён, журнал сохранён для восстановления.";
+            }
+            if (optimizationReport.contains("Откат выполнен")) {
+                return "Действия не подтверждены. Исходные настройки восстановлены.";
+            }
+            return "Действия не подтверждены. Оптимизация не применялась.";
+        }
         if (optimizationReport.contains("Не удалось удалить журнал")) {
             return "Проверка завершена, но журнал не удалось закрыть. При следующем запуске будет выполнено восстановление.";
         }
