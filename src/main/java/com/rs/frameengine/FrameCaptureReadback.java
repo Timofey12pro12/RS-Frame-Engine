@@ -210,6 +210,12 @@ public final class FrameCaptureReadback {
                 || callbackGeneration != resourceGeneration || slot.buffer == null) {
             return;
         }
+        if (RenderSystem.tryGetDevice() != ownerDevice) {
+            slot.pending = false;
+            droppedFrames++;
+            failureStatus = "GPU device сменился до чтения";
+            return;
+        }
 
         if (slot.sequence <= latestCompletedSequence) {
             // A late callback must never move the published frame pair backwards.
@@ -299,6 +305,7 @@ public final class FrameCaptureReadback {
             slot.pending = false;
             slot.generation = 0L;
             slot.sequence = 0L;
+            slot.submittedAtNanos = 0L;
         }
         clearCpuFrames();
         ownerDevice = null;
