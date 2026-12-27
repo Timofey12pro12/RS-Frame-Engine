@@ -25,7 +25,7 @@ The current implementation does not guarantee 60 FPS with shaders. It must be co
 
 ## Safety and fallback behavior
 
-- Frame history is reset when leaving gameplay or when the target size/device changes.
+- Frame history is reset when leaving gameplay or when the target size/device changes. A frame pair older than 250 ms is discarded before a generated slot.
 - Unsupported main-target formats or missing copy-source usage stop frame generation rather than attempting a CPU fallback.
 - A runtime GPU failure disables further generation attempts until F6 is toggled to retry.
 - Turning generation off with F6 releases the two history targets and uniform buffer.
