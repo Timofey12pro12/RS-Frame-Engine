@@ -20,7 +20,7 @@ public abstract class GameRendererMixin {
     )
     private void rsFrameEngine$afterCompleteRender(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
         Minecraft client = Minecraft.getInstance();
-        // Always notify diagnostics so noRender / target loss clears stale target state.
+        // Per-tick lifecycle handling clears stale state when this render hook is skipped.
         FrameCaptureDiagnostics.observeCompletedRender(client);
         FrameCaptureReadback.captureCompletedRender(client);
         if (!client.noRender) {
