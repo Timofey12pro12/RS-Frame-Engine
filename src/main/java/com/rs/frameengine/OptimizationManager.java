@@ -28,16 +28,21 @@ public final class OptimizationManager {
 
     public static String apply(Minecraft client) {
         List<String> changes = new ArrayList<>();
-        if (!EngineConfig.isCompactHud()) {
-            EngineConfig.setCompactHud(true);
-            changes.add("RS Frame Engine: включён компактный HUD");
-        }
         Path backupDir = FabricLoader.getInstance().getConfigDir()
                 .resolve("rs-frame-engine").resolve("backups");
         String stamp = LocalDateTime.now().format(STAMP);
 
         try {
             Files.createDirectories(backupDir);
+            Path engineConfig = FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine.properties");
+            if (Files.exists(engineConfig)) {
+                Files.copy(engineConfig, backupDir.resolve("rs-frame-engine-" + stamp + ".properties"),
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (!EngineConfig.isCompactHud()) {
+                EngineConfig.setCompactHud(true);
+                changes.add("RS Frame Engine: включён компактный HUD");
+            }
             Path vanillaOptions = FabricLoader.getInstance().getGameDir().resolve("options.txt");
             if (Files.exists(vanillaOptions)) {
                 Files.copy(vanillaOptions, backupDir.resolve("options-" + stamp + ".txt"),
