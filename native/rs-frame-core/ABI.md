@@ -65,7 +65,7 @@ facade is not connected to the GPU readback or render loop.
 - Typed motion pointers must satisfy their Rust/C alignment requirements.
 - Input buffers must not overlap output buffers. The three motion output arrays must not overlap each other or either input. Motion input arrays must not overlap the reconstruction output.
 - The caller is responsible for allocation capacity; the ABI can validate arithmetic and declared counts, but cannot discover the actual allocation size behind a raw pointer.
-- Functions are synchronous and have no internal worker pool, cancellation, GPU interop, or global mutable state.
+- Functions are synchronous and have no internal worker pool, cancellation, GPU interop, or global mutable state. The Java `FrameAnalysisWorker` is a separate caller-side scaffold: it owns its direct buffers, permits one active job, drops submissions while busy instead of queueing stale frames, and caps its workspace at 24 MiB. It does not change the native ABI or retain pointers after a call returns.
 - Callers may run independent invocations concurrently only when their buffers do not alias and the platform's memory limits are respected.
 - The functions do not own or retain pointers after returning.
 
