@@ -40,7 +40,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 - Rolling average frametime, approximate 1% low, jitter and long-frame count.
 - Asynchronous OpenGL timestamp-query ring for GPU main-world-pass duration; unfinished results are never synchronously waited on. This is a scoped pass-time measurement, not GPU utilization. Benchmark CSV now stores baseline and verification GPU-main-pass samples separately, using the phase captured when each query starts; these values are diagnostic only and do not drive automatic settings changes.
 - Opt-in asynchronous Minecraft RGBA8 texture readback prototype with three GPU slots and two reusable CPU frame buffers. It can retain a pair of source frames but does not generate or present an intermediate frame; driver behavior and performance are not device-validated.
-- Standalone Rust CPU reference core: grayscale block-motion estimation and experimental RGBA8 midpoint reconstruction with bilinear motion-field interpolation and high-error fallback. It is not yet connected to the captured frame pair or a real-time presentation backend.
+- Rust native core ABI v3 adds stride-aware RGBA8-to-luma conversion and global scene-change metrics ahead of block-motion estimation. The primitives have source tests but are not connected to Java capture buffers/JNI. The exhaustive block matcher and experimental midpoint reconstruction remain CPU references, not a real-time mobile backend.
 - Black/red RS performance panel; size, opacity and position can be configured and persisted.
 
 ## Planned features
