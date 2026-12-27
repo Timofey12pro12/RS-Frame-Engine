@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define RSFE_CORE_ABI_VERSION 2u
+
 #ifdef __cplusplus
 extern "C" {
 #endif
