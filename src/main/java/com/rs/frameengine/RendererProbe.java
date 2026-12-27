@@ -42,14 +42,8 @@ public final class RendererProbe {
             lastAttemptNanos = now;
 
             if (contextChanged) {
-                // Renderer/context replacement: discard capability flags from the
-                // old context and probe the new one rather than reporting stale data.
-                captured = false;
-                capabilitiesCaptured = false;
-                gpuTimerQueryAvailable = false;
-                pixelPackBufferAvailable = false;
-                syncObjectsAvailable = false;
-                displayName = "Определяется...";
+                // Never carry capabilities across GL contexts.
+                clearContextState("Определяется...");
             }
 
             String renderer = GL11.glGetString(GL11.GL_RENDERER);
@@ -79,15 +73,22 @@ public final class RendererProbe {
                     pixelPackBufferAvailable, syncObjectsAvailable
             );
         } catch (RuntimeException exception) {
-            // A missing/currently unavailable GL context must not break HUD rendering.
-            // Throttle failed attempts too: otherwise a HUD callback without a
-            // current GL context would throw and log on every rendered UI frame.
+            // A missing/currently unavailable GL context must not leave capability
+            // flags from a previous context looking valid. Retry at a bounded rate.
             lastAttemptNanos = now;
-            displayName = "Unknown";
-            // Keep retrying at a low rate: some launchers create the GL context after
-            // the first HUD callback or temporarily replace it during renderer startup.
+            clearContextState("Unknown");
             RSFrameEngineClient.LOGGER.debug("Renderer identity probe temporarily unavailable", exception);
         }
+    }
+
+    private static void clearContextState(String label) {
+        captured = false;
+        capabilitiesCaptured = false;
+        gpuTimerQueryAvailable = false;
+        pixelPackBufferAvailable = false;
+        syncObjectsAvailable = false;
+        ownerCapabilities = null;
+        displayName = label;
     }
 
     private static Set<String> readExtensions(GLCapabilities capabilities) {
