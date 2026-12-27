@@ -104,8 +104,7 @@ public final class FrameOverlay {
             case COMPLETE -> {
                 first = BenchmarkRecorder.wasStoppedEarly()
                         ? "Тест остановлен досрочно." : "Готово! Настройки оптимизированы.";
-                second = BenchmarkRecorder.wasStoppedEarly()
-                        ? "Автоматическая настройка не запускалась." : "Отчёт сохранён в папке Benchmark.";
+                second = BenchmarkRecorder.getCompletionStatus();
             }
             default -> {
                 first = "Подготовка...";
