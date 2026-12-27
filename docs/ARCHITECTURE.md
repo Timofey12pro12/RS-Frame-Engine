@@ -1,5 +1,7 @@
 # RS Frame Engine — architecture
 
+The Rust reference core now includes a midpoint reconstruction routine that consumes the block-motion vectors, interpolates them across block centres, warps both RGBA frames toward the midpoint, and falls back to cross-dissolve when motion error is high or a warped sample leaves the image. This remains a CPU correctness reference: it is not occlusion-aware, can ghost at motion boundaries, is not connected to a renderer, and must not run synchronously at full resolution on the mobile render thread.
+
 ## Target platform
 
 - Minecraft Java 1.21.11
