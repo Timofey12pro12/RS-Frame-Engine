@@ -28,9 +28,11 @@ These extension strings can help identify the renderer from a native GL context 
 4. Treat a true MobileGlues frame-generation adapter as a separate native integration project. It needs a documented extension/API or a maintained renderer-side patch that can access the rendered frame, motion data, and presentation surface safely.
 5. Until that exists, RS Frame Engine remains a Fabric-side diagnostics and benchmark mod. Generated FPS and output FPS stay unavailable.
 
-## Practical next milestone
+## Probe status and next milestone
 
-Build a renderer capability probe that reports the active Minecraft renderer only when it can be identified reliably, and otherwise says `Unknown`. Keep this probe informational: it must not change renderer settings or claim frame-generation support merely because MobileGlues is detected.
+An initial Fabric-side probe is now implemented in `RendererProbe.java`. It reads `GL_RENDERER`, `GL_VENDOR`, `GL_VERSION`, and checks `GL_MG_mobileglues` when the active context supports indexed extension queries. It runs once from the HUD render callback and displays the renderer name in the F9 settings screen. If the extension is hidden, the probe falls back to the renderer string; it does not infer frame-generation support.
+
+The probe is source-reviewed only. It has not been compiled or tested on the target phone. The next milestone is to compile once the project reaches a coherent test checkpoint, then confirm the reported renderer and extension behavior on MobileGlues and on a non-MobileGlues renderer.
 
 ## Sources inspected
 
