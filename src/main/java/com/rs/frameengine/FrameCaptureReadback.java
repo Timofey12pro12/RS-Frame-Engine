@@ -373,20 +373,23 @@ public final class FrameCaptureReadback {
                 || previousDestination.capacity() < frameBytes || latestDestination.capacity() < frameBytes) {
             return false;
         }
-        ByteBuffer previousSource = cpuFrames[previousFrameIndex].asReadOnlyBuffer();
-        ByteBuffer latestSource = cpuFrames[latestFrameIndex].asReadOnlyBuffer();
+        ByteBuffer previousSource = cpuFrames[previousFrameIndex];
+        ByteBuffer latestSource = cpuFrames[latestFrameIndex];
         previousSource.position(0);
         latestSource.position(0);
         previousSource.limit((int) frameBytes);
         latestSource.limit((int) frameBytes);
-        ByteBuffer previousOut = previousDestination.duplicate();
-        ByteBuffer latestOut = latestDestination.duplicate();
-        previousOut.clear();
-        latestOut.clear();
-        previousOut.limit((int) frameBytes);
-        latestOut.limit((int) frameBytes);
-        previousOut.put(previousSource);
-        latestOut.put(latestSource);
+        previousDestination.clear();
+        latestDestination.clear();
+        previousDestination.limit((int) frameBytes);
+        latestDestination.limit((int) frameBytes);
+        try {
+            previousDestination.put(previousSource);
+            latestDestination.put(latestSource);
+        } finally {
+            previousSource.position(0);
+            latestSource.position(0);
+        }
         return true;
     }
 
