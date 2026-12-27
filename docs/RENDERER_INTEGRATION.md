@@ -64,7 +64,7 @@ Therefore, the mod must not treat `END_MAIN`, `AFTER_ENTITIES`, or a HUD callbac
 
 An initial Fabric-side probe is now implemented in `RendererProbe.java`. It reads `GL_RENDERER`, `GL_VENDOR`, `GL_VERSION`, and checks `GL_MG_mobileglues` when the active context supports indexed extension queries. It runs once from the HUD render callback and displays the renderer name in the F9 settings screen. If the extension is hidden, the probe falls back to the renderer string; it does not infer frame-generation support.
 
-The probe is source-reviewed only. It has not been compiled or tested on the target phone. The next milestone is to compile once the project reaches a coherent test checkpoint, then confirm the reported renderer and extension behavior on MobileGlues and on a non-MobileGlues renderer.
+The probe checks the thread-local LWJGL capability object at a bounded 10 Hz to notice context replacement without querying GL strings every HUD frame; full renderer/extension probing is throttled to at most once per second, and failed no-context attempts are throttled too. This is source-reviewed only. It has not been compiled or tested on the target phone. The next milestone is to compile once the project reaches a coherent test checkpoint, then confirm the reported renderer and extension behavior on MobileGlues and on a non-MobileGlues renderer.
 
 ## Sources inspected
 
