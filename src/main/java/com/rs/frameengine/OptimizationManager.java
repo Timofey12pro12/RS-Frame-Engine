@@ -208,7 +208,9 @@ public final class OptimizationManager {
             }
             client.options.save();
 
-            boolean runtimeRestored = restoreRuntimeSodium(journal);
+            boolean reloadWasScheduled = startupRecoveryInProgress
+                    && Boolean.parseBoolean(journal.getProperty("sodium.reloadRequired", "false"));
+            boolean runtimeRestored = reloadWasScheduled || restoreRuntimeSodium(journal);
             boolean configExisted = snapshotAvailable
                     ? sodiumConfigExisted
                     : Boolean.parseBoolean(journal.getProperty("sodium.configExisted", "false"));
@@ -225,7 +227,9 @@ public final class OptimizationManager {
                 }
                 if (hasRuntimeSnapshot && runtimeRestored) {
                     // The runtime adapter saved only the booleans it changed; keep unrelated user edits.
-                    restored.add("изменённые параметры Sodium восстановлены");
+                    restored.add(reloadWasScheduled
+                            ? "исходные параметры Sodium загружены при повторном запуске"
+                            : "изменённые параметры Sodium восстановлены");
                 } else if (hasRuntimeSnapshot) {
                     // Runtime fields could not be restored in this process. Merge only the
                     // known RS-modified keys back into the config and keep the journal for restart.
@@ -240,9 +244,17 @@ public final class OptimizationManager {
                 Files.deleteIfExists(SODIUM_FILE);
                 restored.add("новый конфиг Sodium удалён");
             }
-            if (runtimeRestored) restored.add("активные параметры Sodium");
+            if (runtimeRestored && !reloadWasScheduled) restored.add("активные параметры Sodium");
 
             boolean runtimeNeedsRestart = hasRuntimeSnapshot && !runtimeRestored;
+            if (runtimeNeedsRestart && startupRecoveryInProgress) {
+                // Sodium was initialized before this mod's client entrypoint. The config
+                // is restored on disk, but live options need one more launch to reload it.
+                journal.setProperty("sodium.reloadRequired", "true");
+                writePropertiesAtomically(PENDING_FILE, journal);
+                return "Откат не завершён полностью: исходный конфиг восстановлен на диске; "
+                        + "перезапусти игру ещё раз для загрузки исходных параметров. Журнал сохранён.";
+            }
             if (runtimeNeedsRestart && !startupRecoveryInProgress) {
                 // The exact original config is already on disk, but this process may still
                 // hold modified Sodium fields. Keep the journal until the next launch reloads it.
@@ -313,7 +325,7 @@ public final class OptimizationManager {
     private static void restoreSodiumJsonBackup(Path backup) throws IOException {
         if (startupRecoveryInProgress) {
             // No user edits can occur between a process crash and this startup recovery.
-            Files.write(SODIUM_FILE, Files.readAllBytes(backup));
+            writeBytesAtomically(SODIUM_FILE, Files.readAllBytes(backup));
             return;
         }
         if (!Files.isRegularFile(SODIUM_FILE)) {
