@@ -88,15 +88,19 @@ pub unsafe extern "C" fn rsfe_estimate_motion_u8(
 
             for dy in -(search_radius as isize)..=(search_radius as isize) {
                 for dx in -(search_radius as isize)..=(search_radius as isize) {
-                    let sx = x0 as isize + dx;
-                    let sy = y0 as isize + dy;
-                    if sx < 0 || sy < 0 || sx as usize + bw > width || sy as usize + bh > height {
+                    // Use checked signed offsets instead of casting large
+                    // coordinates to isize and adding the search delta. This
+                    // keeps the edge arithmetic defined even near address limits.
+                    let Some(sx) = x0.checked_add_signed(dx) else { continue; };
+                    let Some(sy) = y0.checked_add_signed(dy) else { continue; };
+                    if sx.checked_add(bw).is_none_or(|end| end > width)
+                        || sy.checked_add(bh).is_none_or(|end| end > height) {
                         continue;
                     }
                     let mut sad = 0u64;
                     for row in 0..bh {
                         let a_start = (y0 + row) * stride + x0;
-                        let b_start = (sy as usize + row) * stride + sx as usize;
+                        let b_start = (sy + row) * stride + sx;
                         for col in 0..bw {
                             sad += prev[a_start + col].abs_diff(curr[b_start + col]) as u64;
                         }
@@ -108,6 +112,8 @@ pub unsafe extern "C" fn rsfe_estimate_motion_u8(
                     }
                 }
             }
+            // The estimator's convention is destination minus source:
+            // positive values mean the matched content moved right/down.
             dx_out[index] = best_dx;
             dy_out[index] = best_dy;
             sad_out[index] = if best_sad == u64::MAX {
