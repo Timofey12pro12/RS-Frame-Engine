@@ -17,35 +17,65 @@ public final class EngineSettingsScreen extends Screen {
     @Override
     protected void init() {
         int center = this.width / 2;
-        int y = this.height / 2 - 48;
-        int buttonWidth = Math.min(220, this.width - 32);
+        int buttonWidth = Math.min(220, this.width - 24);
         int left = center - buttonWidth / 2;
+        int half = (buttonWidth - 6) / 2;
+        int y = Math.max(22, this.height / 2 - 104);
 
         addRenderableWidget(Button.builder(overlayLabel(), button -> {
             EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
             button.setMessage(overlayLabel());
         }).bounds(left, y, buttonWidth, 20).build());
 
-        addRenderableWidget(Button.builder(scaleLabel(), button -> {
+        addRenderableWidget(Button.builder(Component.literal("−  Размер"), button -> {
+            EngineConfig.changeScale(-25);
+            refreshLabels();
+        }).bounds(left, y + 25, half, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Размер  +"), button -> {
             EngineConfig.changeScale(25);
-            button.setMessage(scaleLabel());
-        }).bounds(left, y + 25, buttonWidth, 20).build());
+            refreshLabels();
+        }).bounds(left + half + 6, y + 25, half, 20).build());
 
+        addRenderableWidget(Button.builder(Component.literal("−  Прозрачность"), button -> {
+            EngineConfig.changeOpacity(-10);
+            refreshLabels();
+        }).bounds(left, y + 50, half, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Прозрачность  +"), button -> {
+            EngineConfig.changeOpacity(10);
+            refreshLabels();
+        }).bounds(left + half + 6, y + 50, half, 20).build());
+
+        addRenderableWidget(Button.builder(Component.literal("←"), button -> EngineConfig.movePosition(-5, 0))
+                .bounds(center - 48, y + 78, 28, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("↑"), button -> EngineConfig.movePosition(0, -5))
+                .bounds(center - 14, y + 78, 28, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("↓"), button -> EngineConfig.movePosition(0, 5))
+                .bounds(center + 20, y + 78, 28, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("→"), button -> EngineConfig.movePosition(5, 0))
+                .bounds(center + 54, y + 78, 28, 20).build());
+
+        addRenderableWidget(Button.builder(Component.literal("По центру"), button -> EngineConfig.centerPosition())
+                .bounds(left, y + 104, half, 20).build());
         addRenderableWidget(Button.builder(positionLabel(), button -> {
             EngineConfig.nextPosition();
-            button.setMessage(positionLabel());
-        }).bounds(left, y + 50, buttonWidth, 20).build());
+            refreshLabels();
+        }).bounds(left + half + 6, y + 104, half, 20).build());
 
+        addRenderableableDoneButton(left, buttonWidth, y + 132);
+    }
+
+    private void addRenderableableDoneButton(int left, int width, int y) {
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
-                .bounds(left, y + 82, buttonWidth, 20).build());
+                .bounds(left, y, width, 20).build());
+    }
+
+    private void refreshLabels() {
+        // Rebuild the screen so values shown in the labels stay in sync.
+        if (this.minecraft != null) this.minecraft.setScreen(new EngineSettingsScreen(parent));
     }
 
     private static Component overlayLabel() {
         return Component.literal("FPS Overlay: " + (EngineConfig.isOverlayEnabled() ? "ВКЛ" : "ВЫКЛ"));
-    }
-
-    private static Component scaleLabel() {
-        return Component.literal("Размер HUD: " + EngineConfig.getScalePercent() + "%");
     }
 
     private static Component positionLabel() {
@@ -55,8 +85,15 @@ public final class EngineSettingsScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         renderBackground(graphics, mouseX, mouseY, delta);
-        graphics.drawCenteredString(this.font, "RS FRAME ENGINE", this.width / 2, this.height / 2 - 78, 0xFFFF4444);
-        graphics.drawCenteredString(this.font, "Настройки производительности", this.width / 2, this.height / 2 - 64, 0xFFFFFFFF);
+        int center = this.width / 2;
+        int y = Math.max(22, this.height / 2 - 104);
+        graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, y - 18, 0xFFFF4444);
+        graphics.drawCenteredString(this.font,
+                "Размер: " + EngineConfig.getScalePercent() + "%  •  Прозрачность: " + EngineConfig.getOpacityPercent() + "%",
+                center, y + 72, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.font,
+                "Позиция X: " + EngineConfig.getPositionX() + "%  Y: " + EngineConfig.getPositionY() + "%",
+                center, y + 124, 0xFFCCCCCC);
         super.render(graphics, mouseX, mouseY, delta);
     }
 
