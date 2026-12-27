@@ -254,26 +254,21 @@ pub unsafe extern "C" fn rsfe_estimate_motion_fast_u8(
 
             let mut scale = step;
             while scale > 0 {
-                let mut improved = true;
-                while improved {
-                    improved = false;
-                    for (offset_x, offset_y) in directions {
-                        let candidate_dx = best_dx + offset_x * scale as isize;
-                        let candidate_dy = best_dy + offset_y * scale as isize;
-                        if candidate_dx.abs() > search_radius as isize
-                            || candidate_dy.abs() > search_radius as isize { continue; }
-                        let Some(sx) = x0.checked_add_signed(candidate_dx) else { continue; };
-                        let Some(sy) = y0.checked_add_signed(candidate_dy) else { continue; };
-                        if sx > width - bw || sy > height - bh { continue; }
-                        let candidate_sad = block_sad(
-                            prev, curr, stride, x0, y0, sx, sy, bw, bh, best_sad
-                        );
-                        if candidate_sad < best_sad {
-                            best_sad = candidate_sad;
-                            best_dx = candidate_dx;
-                            best_dy = candidate_dy;
-                            improved = true;
-                        }
+                for (offset_x, offset_y) in directions {
+                    let candidate_dx = best_dx + offset_x * scale as isize;
+                    let candidate_dy = best_dy + offset_y * scale as isize;
+                    if candidate_dx.abs() > search_radius as isize
+                        || candidate_dy.abs() > search_radius as isize { continue; }
+                    let Some(sx) = x0.checked_add_signed(candidate_dx) else { continue; };
+                    let Some(sy) = y0.checked_add_signed(candidate_dy) else { continue; };
+                    if sx > width - bw || sy > height - bh { continue; }
+                    let candidate_sad = block_sad(
+                        prev, curr, stride, x0, y0, sx, sy, bw, bh, best_sad
+                    );
+                    if candidate_sad < best_sad {
+                        best_sad = candidate_sad;
+                        best_dx = candidate_dx;
+                        best_dy = candidate_dy;
                     }
                 }
                 scale /= 2;
