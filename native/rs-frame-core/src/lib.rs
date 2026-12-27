@@ -194,6 +194,124 @@ pub unsafe extern "C" fn rsfe_estimate_motion_u8(
 
 
 
+
+/// Fast bounded block-motion estimate using a coarse-to-fine 8-neighbour search.
+///
+/// This is an approximate alternative to the exhaustive reference estimator.
+/// It evaluates at most eight candidates per search scale and never searches
+/// outside search_radius. It can miss motion in repetitive textures or local
+/// minima; callers should use SAD and scene-change metrics to reject weak fields.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_estimate_motion_fast_u8(
+    previous: *const u8,
+    current: *const u8,
+    width: usize,
+    height: usize,
+    stride: usize,
+    block_size: usize,
+    search_radius: usize,
+    out_dx: *mut i16,
+    out_dy: *mut i16,
+    out_sad: *mut u32,
+) -> i32 {
+    if previous.is_null() || current.is_null() || out_dx.is_null()
+        || out_dy.is_null() || out_sad.is_null() { return -1; }
+    if width == 0 || height == 0 || stride < width
+        || width > isize::MAX as usize || height > isize::MAX as usize
+        || stride > isize::MAX as usize
+        || !(4..=32).contains(&block_size) || search_radius > 32 { return -2; }
+    let Some(required_len) = stride.checked_mul(height) else { return -2; };
+    if required_len > isize::MAX as usize { return -2; }
+    let prev = slice::from_raw_parts(previous, required_len);
+    let curr = slice::from_raw_parts(current, required_len);
+    let blocks_x = width.div_ceil(block_size);
+    let blocks_y = height.div_ceil(block_size);
+    let Some(block_count) = blocks_x.checked_mul(blocks_y) else { return -2; };
+    let Some(vector_bytes) = block_count.checked_mul(core::mem::size_of::<i16>()) else { return -2; };
+    let Some(sad_bytes) = block_count.checked_mul(core::mem::size_of::<u32>()) else { return -2; };
+    if vector_bytes > isize::MAX as usize || sad_bytes > isize::MAX as usize { return -2; }
+    let dx_out = slice::from_raw_parts_mut(out_dx, block_count);
+    let dy_out = slice::from_raw_parts_mut(out_dy, block_count);
+    let sad_out = slice::from_raw_parts_mut(out_sad, block_count);
+
+    let mut step = 1usize;
+    while step.saturating_mul(2) <= search_radius { step *= 2; }
+    let directions: [(isize, isize); 8] = [
+        (-1, -1), (0, -1), (1, -1), (-1, 0),
+        (1, 0), (-1, 1), (0, 1), (1, 1),
+    ];
+
+    let mut index = 0usize;
+    for by in 0..blocks_y {
+        for bx in 0..blocks_x {
+            let x0 = bx * block_size;
+            let y0 = by * block_size;
+            let bw = block_size.min(width - x0);
+            let bh = block_size.min(height - y0);
+            let mut best_dx = 0isize;
+            let mut best_dy = 0isize;
+            let mut best_sad = block_sad(prev, curr, stride, x0, y0, x0, y0, bw, bh, u64::MAX);
+
+            let mut scale = step;
+            while scale > 0 {
+                let mut improved = true;
+                while improved {
+                    improved = false;
+                    for (offset_x, offset_y) in directions {
+                        let candidate_dx = best_dx + offset_x * scale as isize;
+                        let candidate_dy = best_dy + offset_y * scale as isize;
+                        if candidate_dx.abs() > search_radius as isize
+                            || candidate_dy.abs() > search_radius as isize { continue; }
+                        let Some(sx) = x0.checked_add_signed(candidate_dx) else { continue; };
+                        let Some(sy) = y0.checked_add_signed(candidate_dy) else { continue; };
+                        if sx > width - bw || sy > height - bh { continue; }
+                        let candidate_sad = block_sad(
+                            prev, curr, stride, x0, y0, sx, sy, bw, bh, best_sad
+                        );
+                        if candidate_sad < best_sad {
+                            best_sad = candidate_sad;
+                            best_dx = candidate_dx;
+                            best_dy = candidate_dy;
+                            improved = true;
+                        }
+                    }
+                }
+                scale /= 2;
+            }
+
+            dx_out[index] = best_dx as i16;
+            dy_out[index] = best_dy as i16;
+            sad_out[index] = (best_sad / (bw * bh) as u64).min(u32::MAX as u64) as u32;
+            index += 1;
+        }
+    }
+    0
+}
+
+fn block_sad(
+    previous: &[u8],
+    current: &[u8],
+    stride: usize,
+    previous_x: usize,
+    previous_y: usize,
+    current_x: usize,
+    current_y: usize,
+    block_width: usize,
+    block_height: usize,
+    cutoff: u64,
+) -> u64 {
+    let mut sad = 0u64;
+    'rows: for row in 0..block_height {
+        let previous_start = (previous_y + row) * stride + previous_x;
+        let current_start = (current_y + row) * stride + current_x;
+        for column in 0..block_width {
+            sad += previous[previous_start + column].abs_diff(current[current_start + column]) as u64;
+            if sad >= cutoff { break 'rows; }
+        }
+    }
+    sad
+}
+
 /// Reconstruct an RGBA8 midpoint using a block motion field.
 ///
 /// Motion vectors use the same convention as rsfe_estimate_motion_u8:
@@ -531,6 +649,51 @@ mod tests {
         assert_eq!(dy[0], 0);
         assert_eq!(sad[0], 0);
     }
+    #[test]
+    fn fast_motion_search_finds_small_horizontal_translation() {
+        let width = 16usize;
+        let height = 8usize;
+        let mut previous = [0u8; 128];
+        let mut current = [0u8; 128];
+        for y in 0..height {
+            for x in 0..width {
+                previous[y * width + x] = ((x * 31 + y * 17 + x * y * 3) % 251) as u8;
+                current[y * width + x] = if x == 0 { 0 } else { previous[y * width + x - 1] };
+            }
+        }
+        let mut dx = [0i16; 2];
+        let mut dy = [0i16; 2];
+        let mut sad = [u32::MAX; 2];
+        let status = unsafe {
+            rsfe_estimate_motion_fast_u8(
+                previous.as_ptr(), current.as_ptr(), width, height, width, 4, 2,
+                dx.as_mut_ptr(), dy.as_mut_ptr(), sad.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(dx, [1, 1]);
+        assert_eq!(dy, [0, 0]);
+        assert_eq!(sad, [0, 0]);
+    }
+
+    #[test]
+    fn fast_motion_search_zero_radius_returns_zero_vectors() {
+        let frame = [42u8; 64];
+        let mut dx = [7i16; 4];
+        let mut dy = [7i16; 4];
+        let mut sad = [u32::MAX; 4];
+        let status = unsafe {
+            rsfe_estimate_motion_fast_u8(
+                frame.as_ptr(), frame.as_ptr(), 8, 8, 8, 4, 0,
+                dx.as_mut_ptr(), dy.as_mut_ptr(), sad.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(dx, [0; 4]);
+        assert_eq!(dy, [0; 4]);
+        assert_eq!(sad, [0; 4]);
+    }
+
     #[test]
     fn motion_estimator_respects_padded_grayscale_rows() {
         let width = 4usize;
