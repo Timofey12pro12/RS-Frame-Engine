@@ -24,7 +24,7 @@
 | Sodium adapter | Recognized JSON boolean settings, config backup and guarded writes | Initial implementation, uncompiled |
 | Other mod adapters | Iris, FerriteCore and particle optimizer integrations | Planned |
 | Before/after analyzer | Baseline and verification average callback-FPS comparison | Initial implementation, uncompiled |
-| Restore manager | One-step in-game restore from backups | Planned |
+| Restore manager | Durable transaction journal, rollback, and next-launch recovery | Implemented in source, uncompiled |
 | Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
 
@@ -54,9 +54,9 @@ The first pass is deliberately conservative:
 - Sodium's loaded options object is updated through a version-checked reflective adapter when its public runtime API is available; recognized existing booleans are enabled and saved. A guarded JSON fallback is used only when the runtime API is unavailable, and may require a restart.
 - Unknown JSON formats, missing keys and arbitrary third-party mod configurations are not modified.
 
-Before applying settings, the optimizer copies the current `options.txt`, RS Frame Engine properties and Sodium configuration (when present) into `config/rs-frame-engine/backups/`. Benchmark CSV reports are written to `config/rs-frame-engine/benchmarks/`.
+Before applying settings, the optimizer copies the current `options.txt`, RS Frame Engine properties and Sodium configuration (when present) into `config/rs-frame-engine/backups/`. It then atomically writes `config/rs-frame-engine/pending-rollback.properties` before changing live values. The journal records the original Minecraft render distance, simulation distance, entity distance scaling, compact-HUD setting, Sodium-config existence/backup name and original values for any recognized live Sodium booleans modified. Benchmark CSV reports are written to `config/rs-frame-engine/benchmarks/`.
 
-The flow now records a baseline average callback FPS, applies optimization, then records a second pass repeating all three movement scenarios and reports the percentage difference. This is a simple comparison, not a controlled scientific test: world activity, camera direction, chunk loading and thermal state can vary. It does not yet automatically roll back a regression or expose a one-click restore control. Additional mod adapters must be version-aware and must preserve backups. No arbitrary config file should be edited by guessing its schema.
+The flow records a baseline average callback FPS, applies optimization, then records a second pass repeating all three movement scenarios and reports the percentage difference. If the second pass is over 5% slower, the comparison has insufficient data, the player manually stops during verification, or the world closes during verification, the engine attempts to restore the captured values. When verification passes, the transaction is committed and the journal is removed. If Minecraft crashes, is force-stopped or the device reboots before commit, the client checks the pending journal on its next launch and attempts recovery before another Benchmark is allowed. A failed recovery leaves the journal in place and blocks new Benchmark runs. This is a simple heuristic comparison, not a controlled scientific test: world activity, camera direction, chunk loading, thermal state and unrelated background load can vary. Additional mod adapters must be version-aware and preserve backups. No arbitrary config file should be edited by guessing its schema.
 
 ## Telemetry and engineering constraints
 
