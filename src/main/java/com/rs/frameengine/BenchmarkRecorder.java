@@ -54,6 +54,7 @@ public final class BenchmarkRecorder {
     private static long captureMapCopySamplesAtBenchmarkStart;
     private static long captureMapCopyTotalNanosAtBenchmarkStart;
     private static long captureReservedBytesAtBenchmarkStart;
+    private static int captureRateLimitAtBenchmarkStart;
 
     private static Stage stage = Stage.COMPLETE;
     private static boolean active;
@@ -114,6 +115,7 @@ public final class BenchmarkRecorder {
         captureMapCopySamplesAtBenchmarkStart = FrameCaptureReadback.getMapCopySamples();
         captureMapCopyTotalNanosAtBenchmarkStart = FrameCaptureReadback.getMapCopyTotalNanos();
         captureReservedBytesAtBenchmarkStart = FrameCaptureReadback.getAllocatedBufferBytes();
+        captureRateLimitAtBenchmarkStart = FrameCaptureReadback.getAdaptiveCaptureRateLimitFps();
         finishPending = false;
         active = true;
         stage = Stage.INTRO;
@@ -568,6 +570,8 @@ public final class BenchmarkRecorder {
                     .append("capture_enabled_at_report,").append(EngineConfig.isFrameCaptureEnabled()).append('\n')
                     .append("capture_reserved_bytes_at_benchmark_start,").append(captureReservedBytesAtBenchmarkStart).append('\n')
                     .append("capture_reserved_bytes_at_report,").append(FrameCaptureReadback.getAllocatedBufferBytes()).append('\n')
+                    .append("capture_rate_limit_fps_at_benchmark_start,").append(captureRateLimitAtBenchmarkStart).append('\n')
+                    .append("capture_rate_limit_fps_at_report,").append(FrameCaptureReadback.getAdaptiveCaptureRateLimitFps()).append('\n')
                     .append("capture_submitted_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getSubmittedFrames() - captureSubmittedAtBenchmarkStart)).append('\n')
                     .append("capture_completed_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getCompletedFrames() - captureCompletedAtBenchmarkStart)).append('\n')
                     .append("capture_dropped_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getDroppedFrames() - captureDroppedAtBenchmarkStart)).append('\n')
