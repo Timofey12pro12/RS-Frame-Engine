@@ -45,6 +45,10 @@ public final class RSFrameEngineClient implements ClientModInitializer {
                 BenchmarkRecorder.toggle();
             }
             while (EngineKeybindings.TOGGLE_CAPTURE.consumeClick()) {
+                if (BenchmarkRecorder.isActive()) {
+                    LOGGER.warn("GPU readback cannot be toggled during Benchmark; keep the capture load constant.");
+                    continue;
+                }
                 boolean enabled = !EngineConfig.isFrameCaptureEnabled();
                 EngineConfig.setFrameCaptureEnabled(enabled);
                 LOGGER.info("RS Frame Engine GPU readback: {}", enabled ? "enabled" : "disabled");
