@@ -20,6 +20,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 ## Current implementation
 
 - Fabric client entrypoint and HUD overlay registered through Fabric's current HudElementRegistry API.
+- A client Mixin observes `GameRenderer.render` returning after world + GUI composition; render-pass FPS and Benchmark intervals use this boundary, not the earlier HUD callback or physical display-present timing.
 - Informational OpenGL renderer probe; MobileGlues extension detection when exposed. It also reports pixel-pack-buffer and sync-object prerequisites for a possible asynchronous readback path, but does not allocate buffers or capture frames.
 - F9 opens RS Frame Engine settings.
 - The optimizer enables RS Frame Engine's compact HUD profile after the movement test; this reduces the number of HUD rows drawn.
