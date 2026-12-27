@@ -8,7 +8,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Reads renderer identity from the active GL context once.
+ * Reads renderer identity and capability prerequisites for each active GL context.
  * This is informational only; it does not modify renderer state.
  */
 public final class RendererProbe {
