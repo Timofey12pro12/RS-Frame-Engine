@@ -36,6 +36,9 @@ public final class BenchmarkRecorder {
     private static final List<Long> baselineSamples = new ArrayList<>();
     private static final List<Long> verificationSamples = new ArrayList<>();
     private static final List<Long> failedSamples = new ArrayList<>();
+    private static final List<Double> baselineGpuMainMs = new ArrayList<>();
+    private static final List<Double> verificationGpuMainMs = new ArrayList<>();
+    private static final List<Double> otherGpuMainMs = new ArrayList<>();
     private static final List<ActivitySample> activitySamples = new ArrayList<>();
     private record ActivitySample(String phase, String stage, double travelBlocks, double netDistanceBlocks,
                                    double yawDegrees, double pitchDegrees, int jumps,
@@ -88,6 +91,9 @@ public final class BenchmarkRecorder {
         baselineSamples.clear();
         verificationSamples.clear();
         failedSamples.clear();
+        baselineGpuMainMs.clear();
+        verificationGpuMainMs.clear();
+        otherGpuMainMs.clear();
         activitySamples.clear();
         baselineOnePercentLow = 0.0;
         verificationOnePercentLow = 0.0;
@@ -531,6 +537,12 @@ public final class BenchmarkRecorder {
                     .append("java_heap_max_mb,").append(heapMaxMb).append('\n')
                     .append("renderer,").append(csvValue(RendererProbe.getDisplayName())).append('\n')
                     .append("gpu_timer_query_available,").append(RendererProbe.isGpuTimerQueryAvailable()).append('\n')
+                    .append("gpu_main_pass_measurement_source,").append("fabric_start_main_end_main_timestamp_queries").append('\n')
+                    .append("baseline_gpu_main_samples,").append(baselineGpuMainMs.size()).append('\n')
+                    .append("verification_gpu_main_samples,").append(verificationGpuMainMs.size()).append('\n')
+                    .append("other_gpu_main_samples,").append(otherGpuMainMs.size()).append('\n')
+                    .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
+                    .append("verification_gpu_main_average_ms,").append(formatAverage(verificationGpuMainMs)).append('\n')
                     .append("optimization_committed,").append(optimizationReport.contains("Транзакция оптимизации подтверждена")).append('\n')
                     .append("rollback_pending,").append(OptimizationManager.hasPendingRollback()).append('\n')
                     .append("baseline_frame_intervals,").append(baselineSamples.size()).append('\n')
@@ -556,6 +568,10 @@ public final class BenchmarkRecorder {
                     .append("\nphase,frame_index,frame_interval_ns,frame_interval_ms\n");
             appendSamples(csv, "baseline", baselineSamples);
             appendSamples(csv, "verification", verificationSamples);
+            csv.append("\\ngpu_phase,sample_index,gpu_main_pass_ms\\n");
+            appendGpuSamples(csv, "baseline", baselineGpuMainMs);
+            appendGpuSamples(csv, "verification", verificationGpuMainMs);
+            appendGpuSamples(csv, "other_or_outside_benchmark", otherGpuMainMs);
             if (stoppedEarly && verificationSamples.isEmpty() && baselineSamples.isEmpty()) {
                 appendSamples(csv, "interrupted", samples);
             }
@@ -592,6 +608,39 @@ public final class BenchmarkRecorder {
 
     private static String csvValue(String value) {
         return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
+
+    private static void appendGpuSamples(StringBuilder csv, String phase, List<Double> values) {
+        for (int i = 0; i < values.size(); i++) {
+            csv.append(phase).append(',').append(i + 1).append(',')
+                    .append(String.format(Locale.ROOT, "%.4f", values.get(i))).append('\\n');
+        }
+    }
+
+    private static String formatAverage(List<Double> values) {
+        if (values.isEmpty()) return "n/a";
+        double total = 0.0;
+        for (double value : values) total += value;
+        return String.format(Locale.ROOT, "%.4f", total / values.size());
+    }
+
+    /** GPU timestamp result is attributed to the phase captured when its query began. */
+    public static String getGpuMeasurementPhase() {
+        if (!active) return "other";
+        return switch (stage) {
+            case RUN_JUMP, CAMERA_TURNS, WALK -> "baseline";
+            case VERIFY_RUN_JUMP, VERIFY_CAMERA_TURNS, VERIFY_WALK -> "verification";
+            default -> "other";
+        };
+    }
+
+    public static void recordGpuMainPass(String phase, double milliseconds) {
+        if (!Double.isFinite(milliseconds) || milliseconds <= 0.0) return;
+        switch (phase) {
+            case "baseline" -> baselineGpuMainMs.add(milliseconds);
+            case "verification" -> verificationGpuMainMs.add(milliseconds);
+            default -> otherGpuMainMs.add(milliseconds);
+        }
     }
 
     private static void appendSamples(StringBuilder csv, String phase, List<Long> values) {
