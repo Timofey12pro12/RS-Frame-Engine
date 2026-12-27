@@ -27,8 +27,8 @@ Advanced Android Minecraft performance and frame-generation engine.
 - After all movement stages, the optimizer applies conservative vanilla settings: render distance up to 5 chunks, simulation distance up to 5 chunks, and entity distance scaling up to 75%, only reducing values that are currently higher.
 - Sodium adapter first attempts the loaded Sodium runtime options API (without a compile-time Sodium dependency), saves recognized settings and requests a renderer refresh; if that API is unavailable, it uses a guarded JSON fallback and reports that a restart may be required. Unknown formats and unknown mod configs are left untouched.
 - Before edits, original `options.txt`, Sodium configuration and RS Frame Engine settings are copied into `config/rs-frame-engine/backups/` when present.
-- Benchmark CSV reports are saved under `config/rs-frame-engine/benchmarks/`, with baseline and verification frame intervals stored separately, average FPS and approximate 1% low for each pass, plus verification jitter, p95/p99, hitch count and the optimization report.
-- Real FPS is estimated from Minecraft's HUD render callback, even when the performance overlay is hidden.
+- Benchmark CSV reports are saved under `config/rs-frame-engine/benchmarks/`, with baseline and verification frame intervals stored separately, average FPS and approximate 1% low for each pass, per-action movement metrics, OS/architecture/Java version, JVM heap and renderer identity, plus verification jitter, p95/p99, hitch count and the optimization report.
+- HUD-callback FPS is measured at Minecraft's HUD render callback, even when the performance overlay is hidden. It is not a physical display-present FPS counter.
 - Rolling average frametime, approximate 1% low, jitter and long-frame count.
 - Black/red RS performance panel; size, opacity and position can be configured and persisted.
 
