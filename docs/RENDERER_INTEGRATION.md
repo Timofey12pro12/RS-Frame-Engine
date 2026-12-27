@@ -60,18 +60,19 @@ The inspected `presentSurface(...)` implementation is the decisive boundary for 
 - With FSR1 enabled, it calls `ApplyFSR()` and then the backend swap.
 - Damage swaps with FSR1 enabled are redirected through the same full-swap path.
 
-A standalone Fabric mod cannot call this private native function or safely insert a second presentation from the `GameRenderer.render` return hook. The current worker's CPU midpoint buffer is not automatically a display frame. Treating a texture upload or a second Java-side swap as sufficient would be unsafe: it could overwrite the current frame, bypass FSR, corrupt GL state, or desynchronize the renderer's swap/pacing behavior.
+A standalone Fabric mod must not call this private native function, interpose EGL symbols, or perform a second Java-side swap. However, the uploaded PureScale 1.4.0 Fabric mod demonstrates a different route: it synthesizes the intermediate image inside Minecraft's own render pipeline, writes that image into the main Minecraft render target, then lets the normal outer renderer/presentation path display it. This means a native MobileGlues adapter is not a prerequisite for the first in-engine implementation.
 
-Stage 2 therefore requires a maintained MobileGlues-side adapter, not another Fabric Mixin. The adapter contract must:
+PureScale's mixin uses the HEAD of the level-render method as a cancellable point. If an intermediate frame is ready, it draws that frame and cancels the real world render for that slot. At the RETURN boundary of the same level-render method, it completes the real-frame work and rolls the current/previous GPU snapshots. Its MobileGL compatibility path uses color-only interpolation and GPU render passes; it does not depend on CPU readback or depth reprojection. The exact method descriptor and mappings must be verified against this repository's Minecraft 1.21.11 mappings before adding the RS mixin.
 
-1. Expose a versioned native registration/API that the renderer owns; do not interpose or recursively call EGL symbols from the mod.
-2. Run only on the owning GL context thread and expose the active surface dimensions, context generation, and FSR mode.
-3. Preserve the current rendered frame while producing and presenting the intermediate output; then present the original current frame in the correct order.
-4. Integrate with both FSR-disabled and FSR-enabled branches. In FSR mode, each submitted image must pass through the renderer's intended upscale path exactly once.
-5. Restore all modified GL state, handle surface/context recreation, and respect swap interval and damage-swap semantics.
-6. Report a frame as generated only after the backend confirms a successful presentation submission; failed or dropped frames must not increment output FPS.
+The Stage 2 implementation should therefore proceed in this order:
 
-The existing Fabric worker is currently a CPU-side reconstruction experiment and is not the final real-time backend. A renderer-owned GPU path (or a measured, sufficiently fast upload path) must replace it before claiming usable frame generation. The exact MobileGlues version bundled by the user's launcher must also be identified and matched to the adapter source revision.
+1. Add two renderer-owned GPU color targets sized to the actual main world target and copy the completed real frame into the rolling pair using Minecraft's CommandEncoder texture-copy API.
+2. Add a fullscreen-triangle RenderPipeline with two color samplers and a small uniform buffer. The mobile-safe first backend is color-only interpolation with cut/disagreement fallback. Keep the CPU readback worker out of the generated-frame hot path.
+3. Add a cancellable HEAD injection at the verified level-render method. When a generated slot is due and the pair is valid, draw the synthesized image into the main world target and cancel only that world-render invocation; allow Minecraft's later GUI composition and normal frame presentation to continue. On a real slot, render the world normally and rotate the snapshot pair only after the real color target is complete.
+4. Reset the pair on world changes, target resize/recreation, camera cuts, renderer/context changes, and long frame gaps. Never reuse stale textures after a generation change.
+5. Count generated output only when the GPU interpolation pass completed successfully and the normal Minecraft frame continues to presentation. Track real renders, generated slots, failed passes, skipped slots, and render cost separately.
+
+The uploaded PureScale build contains additional depth-aware reprojection, motion-vector, entity-motion, hand-layer, overscan, frame-pacing and artifact-rejection paths. These are later quality improvements, not prerequisites for a conservative color-only mobile backend. The exact MobileGlues version still needs to be identified, but the normal RenderTarget route avoids assuming a private EGL hook.
 
 ## Integration decision
 
