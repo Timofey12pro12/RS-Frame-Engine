@@ -420,4 +420,87 @@ mod tests {
         assert_eq!(dy[0], 0);
         assert_eq!(sad[0], 0);
     }
+    #[test]
+    fn non_finite_blend_weight_defaults_to_midpoint() {
+        let a = [0u8, 10, 20, 255];
+        let b = [100u8, 110, 120, 255];
+        let mut output = [0u8; 4];
+        let status = unsafe {
+            rsfe_blend_rgba8(a.as_ptr(), b.as_ptr(), output.as_mut_ptr(), 1, f32::NAN)
+        };
+        assert_eq!(status, 0);
+        assert_eq!(output, [50, 60, 70, 255]);
+    }
+
+    #[test]
+    fn midpoint_reconstruction_tracks_uniform_horizontal_motion() {
+        let width = 8usize;
+        let height = 4usize;
+        let stride = width * 4;
+        let mut frame_a = vec![0u8; stride * height];
+        let mut frame_b = vec![0u8; stride * height];
+        for y in 0..height {
+            for x in 0..width {
+                let value_a = (x * 20) as u8;
+                let value_b = (x.saturating_sub(1) * 20) as u8;
+                let offset = y * stride + x * 4;
+                frame_a[offset..offset + 4].copy_from_slice(&[value_a, value_a, value_a, 255]);
+                frame_b[offset..offset + 4].copy_from_slice(&[value_b, value_b, value_b, 255]);
+            }
+        }
+        // Two 4x4 blocks; the content moved one pixel to the right.
+        let dx = [1i16, 1i16];
+        let dy = [0i16, 0i16];
+        let sad = [0u32, 0u32];
+        let mut output = vec![0u8; stride * height];
+        let status = unsafe {
+            rsfe_interpolate_midpoint_rgba8(
+                frame_a.as_ptr(), frame_b.as_ptr(), width, height, stride, 4,
+                dx.as_ptr(), dy.as_ptr(), sad.as_ptr(), 2, 0, output.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        // At x=3, midpoint warping samples x=2.5 in A and x=3.5 in B.
+        // Both represent the same moving-scene intensity (50).
+        assert_eq!(&output[3 * 4..3 * 4 + 3], &[50, 50, 50]);
+    }
+
+    #[test]
+    fn midpoint_reconstruction_preserves_row_padding() {
+        let frame_a = [10u8, 20, 30, 255, 91, 92, 93, 94,
+                       40, 50, 60, 255, 81, 82, 83, 84];
+        let frame_b = frame_a;
+        let dx = [0i16];
+        let dy = [0i16];
+        let sad = [0u32];
+        let mut output = [0xEEu8; 16];
+        let status = unsafe {
+            rsfe_interpolate_midpoint_rgba8(
+                frame_a.as_ptr(), frame_b.as_ptr(), 1, 2, 8, 4,
+                dx.as_ptr(), dy.as_ptr(), sad.as_ptr(), 1, 0,
+                output.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(&output[0..4], &[10, 20, 30, 255]);
+        assert_eq!(&output[8..12], &[40, 50, 60, 255]);
+        assert_eq!(&output[4..8], &[0xEE; 4]);
+        assert_eq!(&output[12..16], &[0xEE; 4]);
+    }
+
+    #[test]
+    fn rejects_zero_dimensions_before_dereferencing() {
+        let pointer = 1usize as *const u8;
+        let motion = 1usize as *const i16;
+        let sad = 1usize as *const u32;
+        let output = 1usize as *mut u8;
+        let status = unsafe {
+            rsfe_interpolate_midpoint_rgba8(
+                pointer, pointer, 0, 1, 4, 4,
+                motion, motion, sad, 1, 8, output
+            )
+        };
+        assert_eq!(status, -2);
+    }
+
 }
