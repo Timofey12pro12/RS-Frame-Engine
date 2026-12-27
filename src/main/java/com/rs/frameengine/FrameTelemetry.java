@@ -33,6 +33,7 @@ public final class FrameTelemetry {
             long frameTime = now - lastFrameNanos;
             if (frameTime > 0L) {
                 FRAME_TIMES_NANOS[sampleIndex] = frameTime;
+                BenchmarkRecorder.recordFrame(frameTime);
                 sampleIndex = (sampleIndex + 1) % SAMPLE_CAPACITY;
                 sampleCount = Math.min(sampleCount + 1, SAMPLE_CAPACITY);
             }
