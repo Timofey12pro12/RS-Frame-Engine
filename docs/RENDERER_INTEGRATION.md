@@ -145,3 +145,8 @@ Benchmark CSV output records whether GPU readback was enabled at the start and r
 ## Frame-pair handoff contract
 
 The readback ring tags every submitted slot with a monotonic sequence and submission timestamp. Completion callbacks older than the latest published sequence are discarded, and a callback checks that the current GPU device still matches the device that owns its buffers before mapping. The two retained CPU frames expose their sequence numbers and source interval. Consumers that need stable ownership should call `copyLatestPair` on the render thread into two preallocated, non-aliasing destination buffers; the method performs no allocation. The read-only frame views remain ring-backed and may be overwritten by later completions, so they must not be retained as immutable snapshots.
+
+
+## Readback CPU cost telemetry
+
+Each completed PBO mapping records the CPU time spent in Minecraft's map call and copying the mapped bytes into the reusable CPU frame ring. The settings screen shows cumulative average and maximum values. Benchmark CSV snapshots the cumulative counters at start and reports the sample count, total CPU time, and Benchmark-local average for the run; the lifetime maximum is included separately and is explicitly labelled as a report-time value. These numbers measure CPU handling time only, not GPU copy duration or display latency.
