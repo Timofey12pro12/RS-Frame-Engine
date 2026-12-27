@@ -20,6 +20,7 @@ pub unsafe extern "C" fn rsfe_blend_rgba8(
 ) -> i32 {
     if frame_a.is_null() || frame_b.is_null() || output.is_null() { return -1; }
     let Some(byte_count) = pixel_count.checked_mul(4) else { return -2; };
+    if byte_count > isize::MAX as usize { return -2; }
     let a = slice::from_raw_parts(frame_a, byte_count);
     let b = slice::from_raw_parts(frame_b, byte_count);
     let out = slice::from_raw_parts_mut(output, byte_count);
@@ -56,14 +57,19 @@ pub unsafe extern "C" fn rsfe_estimate_motion_u8(
     if previous.is_null() || current.is_null() || out_dx.is_null()
         || out_dy.is_null() || out_sad.is_null() { return -1; }
     if width == 0 || height == 0 || stride < width
+        || width > isize::MAX as usize || height > isize::MAX as usize
+        || stride > isize::MAX as usize
         || !(4..=32).contains(&block_size) || search_radius > 32 { return -2; }
     let Some(required_len) = stride.checked_mul(height) else { return -2; };
-    let _ = required_len;
-    let prev = slice::from_raw_parts(previous, stride * height);
-    let curr = slice::from_raw_parts(current, stride * height);
+    if required_len > isize::MAX as usize { return -2; }
+    let prev = slice::from_raw_parts(previous, required_len);
+    let curr = slice::from_raw_parts(current, required_len);
     let blocks_x = width.div_ceil(block_size);
     let blocks_y = height.div_ceil(block_size);
     let Some(block_count) = blocks_x.checked_mul(blocks_y) else { return -2; };
+    let Some(dx_bytes) = block_count.checked_mul(core::mem::size_of::<i16>()) else { return -2; };
+    let Some(sad_bytes) = block_count.checked_mul(core::mem::size_of::<u32>()) else { return -2; };
+    if dx_bytes > isize::MAX as usize || sad_bytes > isize::MAX as usize { return -2; }
     let dx_out = slice::from_raw_parts_mut(out_dx, block_count);
     let dy_out = slice::from_raw_parts_mut(out_dy, block_count);
     let sad_out = slice::from_raw_parts_mut(out_sad, block_count);
@@ -130,6 +136,28 @@ mod tests {
     fn rejects_null_buffers() {
         let status = unsafe { rsfe_blend_rgba8(core::ptr::null(), core::ptr::null(), core::ptr::null_mut(), 1, 0.5) };
         assert_eq!(status, -1);
+    }
+
+    #[test]
+    fn rejects_blend_size_overflow_before_dereferencing() {
+        let pointer = 1usize as *const u8;
+        let output = 1usize as *mut u8;
+        let status = unsafe { rsfe_blend_rgba8(pointer, pointer, output, usize::MAX, 0.5) };
+        assert_eq!(status, -2);
+    }
+
+    #[test]
+    fn rejects_motion_stride_overflow_before_dereferencing() {
+        let pointer = 1usize as *const u8;
+        let output_i16 = 1usize as *mut i16;
+        let output_u32 = 1usize as *mut u32;
+        let status = unsafe {
+            rsfe_estimate_motion_u8(
+                pointer, pointer, 8, 2, usize::MAX, 4, 1,
+                output_i16, output_i16, output_u32
+            )
+        };
+        assert_eq!(status, -2);
     }
 
     #[test]
