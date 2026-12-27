@@ -53,7 +53,7 @@ public final class OptimizationManager {
     private static Object sodiumOptionsObject;
 
     private record RuntimeBooleanSnapshot(
-            Object target, Field field, String fieldName, boolean value) {}
+            Object target, Field field, String group, String fieldName, boolean value) {}
 
     private OptimizationManager() {}
 
@@ -358,12 +358,12 @@ public final class OptimizationManager {
             List<String> changed = new ArrayList<>();
             boolean[] recognized = { false };
 
-            setRuntimeBoolean(performance, "useEntityCulling", changed, recognized, "отсечение сущностей");
-            setRuntimeBoolean(performance, "animateOnlyVisibleTextures", changed, recognized, "анимация видимых текстур");
-            setRuntimeBoolean(performance, "useBlockFaceCulling", changed, recognized, "отсечение невидимых граней");
-            setRuntimeBoolean(performance, "useFogOcclusion", changed, recognized, "отсечение тумана");
-            setRuntimeBoolean(quality, "hiddenFluidCulling", changed, recognized, "отсечение скрытой жидкости");
-            setRuntimeBoolean(quality, "useClosestPointEntitySort", changed, recognized, "сортировка сущностей");
+            setRuntimeBoolean(performance, "performance", "useEntityCulling", changed, recognized, "отсечение сущностей");
+            setRuntimeBoolean(performance, "performance", "animateOnlyVisibleTextures", changed, recognized, "анимация видимых текстур");
+            setRuntimeBoolean(performance, "performance", "useBlockFaceCulling", changed, recognized, "отсечение невидимых граней");
+            setRuntimeBoolean(performance, "performance", "useFogOcclusion", changed, recognized, "отсечение тумана");
+            setRuntimeBoolean(quality, "quality", "hiddenFluidCulling", changed, recognized, "отсечение скрытой жидкости");
+            setRuntimeBoolean(quality, "quality", "useClosestPointEntitySort", changed, recognized, "сортировка сущностей");
 
             if (!recognized[0]) return null;
             if (changed.isEmpty()) return "Sodium: известные параметры уже включены";
@@ -387,7 +387,7 @@ public final class OptimizationManager {
         }
     }
 
-    private static void setRuntimeBoolean(Object target, String fieldName, List<String> changed,
+    private static void setRuntimeBoolean(Object target, String group, String fieldName, List<String> changed,
                                           boolean[] recognized, String label) throws ReflectiveOperationException {
         try {
             Field field = target.getClass().getField(fieldName);
@@ -395,7 +395,7 @@ public final class OptimizationManager {
             recognized[0] = true;
             boolean previous = field.getBoolean(target);
             if (!previous) {
-                RUNTIME_SODIUM_SNAPSHOT.add(new RuntimeBooleanSnapshot(target, field, fieldName, previous));
+                RUNTIME_SODIUM_SNAPSHOT.add(new RuntimeBooleanSnapshot(target, field, group, fieldName, previous));
                 sodiumModified = true;
                 try {
                     writePendingJournal();
@@ -418,7 +418,17 @@ public final class OptimizationManager {
             for (String key : journal.stringPropertyNames()) {
                 if (!key.startsWith("sodium.runtime.")) continue;
                 String name = key.substring("sodium.runtime.".length());
-                snapshots.add(new RuntimeBooleanSnapshot(null, null, name,
+                String group = "";
+                String fieldName = name;
+                int separator = name.indexOf('.');
+                if (separator > 0) {
+                    String prefix = name.substring(0, separator);
+                    if ("performance".equals(prefix) || "quality".equals(prefix)) {
+                        group = prefix;
+                        fieldName = name.substring(separator + 1);
+                    }
+                }
+                snapshots.add(new RuntimeBooleanSnapshot(null, null, group, fieldName,
                         Boolean.parseBoolean(journal.getProperty(key))));
             }
         }
@@ -435,15 +445,31 @@ public final class OptimizationManager {
             Object quality = options.getClass().getField("quality").get(options);
             for (RuntimeBooleanSnapshot item : snapshots) {
                 Field field = item.field();
+                Object target = item.target();
                 if (field == null) {
-                    try { field = performance.getClass().getField(item.fieldName()); }
-                    catch (NoSuchFieldException ignored) {
-                        field = quality.getClass().getField(item.fieldName());
+                    if ("quality".equals(item.group())) {
+                        target = target != null ? target : quality;
+                        field = target.getClass().getField(item.fieldName());
+                    } else if ("performance".equals(item.group())) {
+                        target = target != null ? target : performance;
+                        field = target.getClass().getField(item.fieldName());
+                    } else {
+                        try {
+                            field = performance.getClass().getField(item.fieldName());
+                            target = target != null ? target : performance;
+                        } catch (NoSuchFieldException ignored) {
+                            field = quality.getClass().getField(item.fieldName());
+                            target = target != null ? target : quality;
+                        }
                     }
                 }
-                Object target = item.target() != null ? item.target()
-                        : (field.getDeclaringClass().isInstance(performance) ? performance : quality);
-                field.setBoolean(target, item.value());
+                if (target == null) {
+                    target = "quality".equals(item.group()) ? quality : performance;
+                }
+                // Only undo the exact value written by RS. Preserve a user's later change.
+                if (field.getBoolean(target)) {
+                    field.setBoolean(target, item.value());
+                }
             }
             Class<?> optionsClass = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions");
             optionsClass.getMethod("writeToDisk", optionsClass).invoke(null, options);
@@ -470,7 +496,7 @@ public final class OptimizationManager {
         properties.setProperty("sodium.modified", Boolean.toString(sodiumModified));
         properties.setProperty("sodium.backup", sodiumBackupName);
         for (RuntimeBooleanSnapshot snapshot : RUNTIME_SODIUM_SNAPSHOT) {
-            properties.setProperty("sodium.runtime." + snapshot.fieldName(),
+            properties.setProperty("sodium.runtime." + snapshot.group() + "." + snapshot.fieldName(),
                     Boolean.toString(snapshot.value()));
         }
         writePropertiesAtomically(PENDING_FILE, properties);
