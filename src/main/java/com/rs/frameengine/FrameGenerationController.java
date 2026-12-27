@@ -33,6 +33,7 @@ public final class FrameGenerationController {
     private static final int GENERATED_PER_PAIR = OUTPUT_FACTOR - 1;
     private static final int UNIFORM_BYTES = 32;
     private static final long MAX_FRAME_BYTES = 16L * 1024L * 1024L;
+    private static final long MAX_PAIR_AGE_NS = 250_000_000L;
 
     private static GpuDevice ownerDevice;
     private static TextureTarget frameA;
@@ -46,6 +47,7 @@ public final class FrameGenerationController {
     private static int newerTarget = -1;
     private static int generatedRemaining;
     private static int generatedIndex;
+    private static long lastRealCaptureNs;
     private static long generatedFrames;
     private static long realFrames;
     private static long failedPasses;
@@ -71,6 +73,11 @@ public final class FrameGenerationController {
             return false;
         }
         if (broken || generatedRemaining <= 0 || olderTarget < 0 || newerTarget < 0) return false;
+        if (lastRealCaptureNs == 0L || System.nanoTime() - lastRealCaptureNs > MAX_PAIR_AGE_NS) {
+            resetHistory();
+            status = "GPU-пара устарела • ожидание свежих кадров";
+            return false;
+        }
 
         float alpha = (generatedIndex + 1.0f) / OUTPUT_FACTOR;
         if (!presentGenerated(client, alpha)) {
@@ -136,6 +143,7 @@ public final class FrameGenerationController {
                 status = "первый GPU-кадр сохранён";
             }
             lastRealTarget = destination;
+            lastRealCaptureNs = System.nanoTime();
             realFrames++;
         } catch (RuntimeException exception) {
             broken = true;
@@ -303,6 +311,7 @@ public final class FrameGenerationController {
         newerTarget = -1;
         generatedRemaining = 0;
         generatedIndex = 0;
+        lastRealCaptureNs = 0L;
     }
 
     public static boolean isEnabled() { return EngineConfig.isFrameGenerationEnabled(); }
