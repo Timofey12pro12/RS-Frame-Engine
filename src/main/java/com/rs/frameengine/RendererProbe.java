@@ -26,6 +26,9 @@ public final class RendererProbe {
 
     public static void captureIfNeeded() {
         long now = System.nanoTime();
+        // Bound context checks to 10 Hz while still noticing launcher-driven
+        // context replacement much sooner than the full one-second probe interval.
+        if (now - lastAttemptNanos < 100_000_000L) return;
         try {
             // Reading the thread-local LWJGL capabilities is cheap. Do this before
             // throttling GL string/extension queries so a newly-created context is
