@@ -177,8 +177,11 @@ public final class EngineSettingsScreen extends Screen {
                 panelLeft + 8, panelTop + 30, 0xFFCCCCCC, true);
         graphics.drawString(this.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
                 panelLeft + 8, panelTop + 42, 0xFFCCCCCC, true);
+        graphics.drawString(this.font, "JITTER  " + String.format(java.util.Locale.ROOT, "%.1f", FrameTelemetry.getFrameTimeJitterMs())
+                        + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
+                panelLeft + 8, panelTop + 54, 0xFFCCCCCC, true);
         graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
-                panelLeft + 8, panelTop + 54, 0xFFFF6666, true);
+                panelLeft + 8, panelTop + 66, 0xFFFF6666, true);
 
         graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 12, 0xFFFF4444);
         graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
