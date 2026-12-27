@@ -29,20 +29,20 @@ public final class EngineSettingsScreen extends Screen {
 
         addRenderableWidget(Button.builder(Component.literal("−  Размер"), button -> {
             EngineConfig.changeScale(-25);
-            refreshLabels();
+            refreshScreen();
         }).bounds(left, y + 25, half, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Размер  +"), button -> {
             EngineConfig.changeScale(25);
-            refreshLabels();
+            refreshScreen();
         }).bounds(left + half + 6, y + 25, half, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("−  Прозрачность"), button -> {
             EngineConfig.changeOpacity(-10);
-            refreshLabels();
+            refreshScreen();
         }).bounds(left, y + 50, half, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Прозрачность  +"), button -> {
             EngineConfig.changeOpacity(10);
-            refreshLabels();
+            refreshScreen();
         }).bounds(left + half + 6, y + 50, half, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("←"), button -> EngineConfig.movePosition(-5, 0))
@@ -56,30 +56,25 @@ public final class EngineSettingsScreen extends Screen {
 
         addRenderableWidget(Button.builder(Component.literal("По центру"), button -> EngineConfig.centerPosition())
                 .bounds(left, y + 104, half, 20).build());
-        addRenderableWidget(Button.builder(positionLabel(), button -> {
+        addRenderableWidget(Button.builder(Component.literal("Следующий пресет"), button -> {
             EngineConfig.nextPosition();
-            refreshLabels();
+            refreshScreen();
         }).bounds(left + half + 6, y + 104, half, 20).build());
 
-        addRenderableableDoneButton(left, buttonWidth, y + 132);
+        addDoneButton(left, buttonWidth, y + 132);
     }
 
-    private void addRenderableableDoneButton(int left, int width, int y) {
+    private void addDoneButton(int left, int width, int y) {
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
                 .bounds(left, y, width, 20).build());
     }
 
-    private void refreshLabels() {
-        // Rebuild the screen so values shown in the labels stay in sync.
+    private void refreshScreen() {
         if (this.minecraft != null) this.minecraft.setScreen(new EngineSettingsScreen(parent));
     }
 
     private static Component overlayLabel() {
         return Component.literal("FPS Overlay: " + (EngineConfig.isOverlayEnabled() ? "ВКЛ" : "ВЫКЛ"));
-    }
-
-    private static Component positionLabel() {
-        return Component.literal("Позиция: " + EngineConfig.getPosition().name());
     }
 
     @Override
