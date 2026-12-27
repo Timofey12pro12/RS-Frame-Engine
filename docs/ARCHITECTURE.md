@@ -20,7 +20,8 @@ The Rust reference core now includes a midpoint reconstruction routine that cons
 | RS performance HUD | Performance panel and guided assistant card | Initial implementation, uncompiled |
 | F9 settings screen | HUD enable/disable, scale, opacity and position | Initial implementation, uncompiled |
 | Config persistence | Store HUD preferences | Implemented in source |
-| Renderer probe | Read active GL renderer and exposed MobileGlues extension | Initial implementation |
+| Renderer probe | Read active GL renderer and exposed MobileGlues extension / timer-query capability | Initial implementation |
+| GPU timer ring | Four-slot asynchronous timestamp queries around START_MAIN / END_MAIN; reports GPU main-pass milliseconds only | Implemented in source; uncompiled, unverified on target renderer |
 | Benchmark flow | One button; intro, three movement prompts, sample collection, optimization and completion | Initial implementation, uncompiled |
 | Vanilla optimizer | Conservative render distance, simulation distance and entity-distance adjustment | Initial implementation, uncompiled |
 | Sodium adapter | Recognized JSON boolean settings, config backup and guarded writes | Initial implementation, uncompiled |
@@ -67,7 +68,7 @@ Sodium rollback uses a durable journal and compare-and-restore semantics: vanill
 1. Never fabricate generated FPS. Count a generated frame only after the backend submits it for presentation.
 2. Frame generation cannot create missing game simulation updates. At very low real FPS, input latency and prediction errors remain fundamental constraints.
 3. Benchmark intervals come from Minecraft HUD render callbacks, not physical display-present timestamps; the display label is `HUD FPS`, never physical display FPS.
-4. Do not infer GPU utilization or thermal state from FPS alone.
+4. Do not infer GPU utilization or thermal state from FPS alone. The asynchronous timer ring measures only the GPU main-world-pass interval between Fabric START_MAIN and END_MAIN; it does not measure whole-frame GPU load, presentation latency, or utilization.
 5. Start with telemetry and a stable HUD. Add reconstruction only after identifying a safe frame capture/injection point in the target renderer.
 6. Generation defaults to OFF until a real backend exists and is validated.
 
