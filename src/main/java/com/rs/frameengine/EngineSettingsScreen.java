@@ -227,10 +227,20 @@ public final class EngineSettingsScreen extends Screen {
         graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus,
                 center, 96, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "MC TARGET: смена #" + FrameCaptureDiagnostics.getTargetGeneration()
-                        + " • кадров " + FrameCaptureDiagnostics.getObservedFrameCount()
-                        + " • GPU readback: " + FrameCaptureReadback.getCompletedFrames()
-                        + " • drop: " + FrameCaptureReadback.getDroppedFrames(),
+                        + " • наблюдений " + FrameCaptureDiagnostics.getObservedFrameCount(),
                 center, 152, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "READBACK: " + FrameCaptureReadback.getCompletedFrames()
+                        + " готово • " + FrameCaptureReadback.getDroppedFrames() + " пропущено • "
+                        + FrameCaptureReadback.getFailedFrames() + " ошибок",
+                center, 166, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "PAIR: " + (FrameCaptureReadback.hasFramePair()
+                        ? FrameCaptureReadback.getPreviousFrameSequence() + " → "
+                                + FrameCaptureReadback.getLatestFrameSequence() + " • "
+                                + Math.round(FrameCaptureReadback.getFramePairIntervalMs()) + " ms"
+                        : "ожидание двух кадров"),
+                center, 180, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "F8 — переключить GPU Readback",
+                center, 194, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
                 center, 110, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font,
