@@ -568,15 +568,17 @@ public final class BenchmarkRecorder {
         if (optimizationReport.contains("Откат не завершён")) {
             return "Откат не завершён. Журнал восстановления сохранён; проверь конфиг перед следующим Benchmark.";
         }
+        if (optimizationReport.contains("Ошибка оптимизации")) {
+            return optimizationReport.contains("Откат не завершён")
+                    ? "Оптимизация не завершена; откат не завершён, журнал сохранён для восстановления."
+                    : "Оптимизация не завершена; выполнена попытка возврата исходных настроек.";
+        }
         if (stoppedEarly && optimizationReport.contains("Откат выполнен")) {
             return "Тест остановлен; исходные настройки восстановлены.";
         }
         if (stoppedEarly) return "Тест остановлен до применения оптимизации.";
         if (optimizationReport.contains("регрессия производительности")) {
             return "Настройки возвращены: средний FPS или 1% low ухудшились сверх порога.";
-        }
-        if (optimizationReport.contains("Ошибка оптимизации")) {
-            return "Оптимизация завершилась ошибкой; выполнена попытка восстановления.";
         }
         return "Контрольный замер завершён.";
     }
