@@ -70,4 +70,4 @@ No APK/JAR build has been run for these changes.
 
 ## Rust native prototype
 
-A separate Rust crate now exists at `native/rs-frame-core`. It exposes a C ABI RGBA8 cross-dissolve primitive for native-boundary experiments. It is not motion-compensated interpolation, does not capture Minecraft frames, and is not connected to the game or display pipeline. No Rust or Java build has been run.
+A separate Rust crate now exists at `native/rs-frame-core`. It exposes C ABI RGBA8 cross-dissolve and grayscale block-matching motion-estimation reference primitives for native-boundary experiments. It is not motion-compensated interpolation, does not capture Minecraft frames, and is not connected to the game or display pipeline. No Rust or Java build has been run.
