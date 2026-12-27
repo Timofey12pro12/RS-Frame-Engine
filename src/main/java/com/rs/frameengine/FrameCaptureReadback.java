@@ -25,7 +25,7 @@ public final class FrameCaptureReadback {
     private static final long MAX_FRAME_BYTES = 12L * 1024L * 1024L;
     // Three GPU readback buffers plus two reusable CPU frames.
     private static final long MAX_TOTAL_BUFFER_BYTES = 48L * 1024L * 1024L;
-    private static final long MIN_CAPTURE_INTERVAL_NANOS = 66_666_667L; // 15 FPS ceiling
+    private static final long BASE_CAPTURE_INTERVAL_NANOS = 66_666_667L; // 15 FPS ceiling
 
     private static final Slot[] SLOTS = { new Slot(), new Slot(), new Slot() };
 
