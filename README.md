@@ -2,7 +2,7 @@
 
 Advanced Android Minecraft performance and frame-generation engine.
 
-> **Status: early development (0.1.0-dev).** The HUD, guided Benchmark assistant, conservative Minecraft/Sodium optimizer, and opt-in Minecraft GPU texture-readback prototype are present in source. Native preprocessing and motion-analysis primitives are developed separately; an ABI-checked Java facade, JNI C bridge, and Android CMake scaffold now exist as source, but they are not built, packaged, or connected to capture/rendering. Generated-frame presentation and real frame generation are not implemented.
+> **Status: early development (0.1.0-dev).** The HUD, guided Benchmark assistant, conservative Minecraft/Sodium optimizer, and opt-in Minecraft GPU texture-readback prototype are present in source. Native preprocessing and motion-analysis primitives are developed separately. An ABI-checked Java facade, JNI C bridge, Android CMake scaffold, and opt-in worker-to-readback source integration now exist; the native libraries are not built or packaged, and launcher class-loader visibility is unverified. Generated-frame presentation and real frame generation are not implemented.
 
 ### GPU timer-query capability
 
@@ -84,4 +84,4 @@ No APK/JAR build has been run for these changes.
 
 ## Rust native prototype
 
-A separate Rust crate now exists at `native/rs-frame-core`. ABI v4 exposes RGBA-to-luma conversion, box downsampling, scene-change metrics, exhaustive and approximate block-motion estimation, bidirectional confidence validation, confidence-mask application, and experimental CPU midpoint reconstruction. A checked JNI bridge and Java facade expose these operations in source, but neither native library is built or packaged and no capture data reaches them. The CPU reconstruction is not a real-time mobile renderer and no intermediate frame is presented. No Rust, CMake, or Java build has been run.
+A separate Rust crate now exists at `native/rs-frame-core`. ABI v4 exposes RGBA-to-luma conversion, box downsampling, scene-change metrics, exhaustive and approximate block-motion estimation, bidirectional confidence validation, confidence-mask application, and experimental CPU midpoint reconstruction. A checked JNI bridge and Java facade expose these operations in source. The opt-in worker now passes readback frame pairs into the facade when JNI is available, but neither native library is built or packaged and the host launcher integration remains unverified. The CPU reconstruction is not a real-time mobile renderer and no intermediate frame is presented. No Rust, CMake, or Java build has been run.
