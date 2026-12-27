@@ -18,6 +18,8 @@ Advanced Android Minecraft frame-generation and performance engine.
 - Fabric client entrypoint.
 - HUD overlay registered through Fabric's current HudElementRegistry API.
 - Informational OpenGL renderer probe, with MobileGlues extension detection when the extension is exposed; no renderer state is changed.
+- Guided 20-second AutoBenchmark scenarios (running+jumping, camera turns, slow walking), started/stopped with F8 or from F9 settings.
+- Per-frame benchmark CSV reports saved under `config/rs-frame-engine/benchmarks/`, including average FPS, approximate 1% low, p95/p99 frametime, min/max and hitch count.
 - Real FPS estimate measured from the client HUD render loop, including while the overlay is hidden.
 - Rolling average frametime and an approximate 1% low based on the slowest samples in a 120-frame window.
 - Frame-pacing telemetry: standard-deviation jitter and count of long frames (50 ms or more) in the same rolling window.
@@ -35,7 +37,7 @@ Advanced Android Minecraft frame-generation and performance engine.
 - Finer scaling controls, true font scaling and additional HUD themes.
 - Real / generated / presented-output FPS counters.
 - Frametime graph, adaptive pacing analysis and motion-stability controller.
-- Guided AutoBenchmark: running+jumping, fast camera turns, and slow walking.
+- AutoBenchmark comparison across multiple runs, warm-up control and thermal-state correlation.
 - Device-aware profiles for Mali, Adreno, and other GPU families.
 - Optional adapters for Sodium, Iris, FerriteCore, and particle optimizers.
 - Config backups, explicit permission before changing other mods, and one-step rollback.
@@ -44,7 +46,7 @@ Advanced Android Minecraft frame-generation and performance engine.
 
 Generated FPS must be measured from frames actually submitted for presentation. The overlay must never invent a generated-FPS value. Frame generation cannot replace missing game simulation updates, so extremely low real FPS will still have input-latency and prediction limits.
 
-The current HUD settings screen is an early implementation. Its scale control changes panel geometry and spacing; font glyphs are not yet transformed. Frametime statistics use a rolling 120-frame sample window and are not yet device-validated. Jitter is the standard deviation of sampled frame intervals; a hitch is counted at 50 ms or longer. These are diagnostic indicators, not an automatic frame limiter or a claim of display-present timing. No performance claims are made until tested on actual devices.
+The current HUD settings screen is an early implementation. Its scale control changes panel geometry and spacing; font glyphs are not yet transformed. Frametime statistics use a rolling 120-frame sample window and are not yet device-validated. AutoBenchmark samples intervals from Minecraft's HUD render callback, not physical display presentation timestamps; it is a repeatable diagnostic aid, not a calibrated hardware benchmark. Run each scenario under comparable world, view-distance, shader, and thermal conditions. Jitter is the standard deviation of sampled frame intervals; a hitch is counted at 50 ms or longer. These are diagnostic indicators, not an automatic frame limiter or a claim of display-present timing. No performance claims are made until tested on actual devices.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries and milestones, and [docs/RENDERER_INTEGRATION.md](docs/RENDERER_INTEGRATION.md) for MobileGlues integration findings.
 
@@ -61,7 +63,7 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 2. **HUD controls** — F9 screen, enable/disable, 2D position controls, draggable preview, preset positions, scaling, opacity and persistence.
 3. **Frame pacing telemetry** — rolling jitter and long-frame counters; passive diagnostics only.
 4. **HUD refinement** — precise scale, font scaling, style and display metrics.
-5. **Benchmark** — guided movement scenarios and frame-time analysis.
+5. **Benchmark** — initial 20-second guided scenarios and CSV reports; comparison and thermal analysis remain.
 6. **Renderer integration** — identify a supported capture/presentation path for MobileGlues.
 7. **Reconstruction prototype** — motion estimation, frame synthesis and pacing.
 8. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
