@@ -23,7 +23,7 @@
 | Renderer probe | Read active GL renderer and exposed MobileGlues extension without changing state | Initial implementation, uncompiled |
 | Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
-| AutoBenchmark | Guided movement tests and measured tuning | Specification |
+| AutoBenchmark | 20-second movement scenarios, frame interval capture, CSV metrics | Initial implementation, uncompiled |
 | Mobile Optimizer | Device-aware profiles and safe config adapters | Planned |
 | Sodium adapter | Supported API integration | Research required |
 | Iris adapter | Optional shader integration | Research required |
