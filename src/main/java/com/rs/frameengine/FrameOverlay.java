@@ -16,8 +16,6 @@ public final class FrameOverlay {
     public static void render(GuiGraphics graphics) {
         if (!EngineConfig.isOverlayEnabled() || !FrameTelemetry.isInWorld()) return;
 
-        FrameTelemetry.onHudFrame();
-
         Minecraft client = Minecraft.getInstance();
         int scale = EngineConfig.getScalePercent();
         int width = BASE_WIDTH * scale / 100;
