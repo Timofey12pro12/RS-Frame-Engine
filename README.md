@@ -22,12 +22,13 @@ Advanced Android Minecraft performance and frame-generation engine.
 - One **Benchmark** button starts a single guided flow; no separate scenario picker.
 - An on-screen assistant guides the player through baseline and verification runs. It measures player travel, jump/vertical movement and camera rotation, and only accepts a movement stage when its activity threshold is met.
 - If activity is not detected, the assistant requests up to two additional 10-second attempts. An unverified baseline aborts before optimization; an unverified verification stage triggers rollback.
+- Baseline and verification movement amounts are compared: travel and camera-turn measurements must remain within a broad 0.5×–2× range. Otherwise the FPS comparison is rejected and the previous settings are restored.
 - The assistant remains visible during the flow and briefly shows completion.
 - F7 starts the same flow or safely stops it early.
 - After all movement stages, the optimizer applies conservative vanilla settings: render distance up to 5 chunks, simulation distance up to 5 chunks, and entity distance scaling up to 75%, only reducing values that are currently higher.
 - Sodium adapter first attempts the loaded Sodium runtime options API (without a compile-time Sodium dependency), saves recognized settings and requests a renderer refresh; if that API is unavailable, it uses a guarded JSON fallback and reports that a restart may be required. Unknown formats and unknown mod configs are left untouched.
 - Before edits, original `options.txt`, Sodium configuration and RS Frame Engine settings are copied into `config/rs-frame-engine/backups/` when present.
-- Benchmark CSV reports are saved under `config/rs-frame-engine/benchmarks/`, with baseline and verification frame intervals stored separately, average FPS and approximate 1% low for each pass, per-action movement metrics, OS/architecture/Java version, JVM heap and renderer identity, plus verification jitter, p95/p99, hitch count and the optimization report.
+- Benchmark CSV reports are saved under `config/rs-frame-engine/benchmarks/`, including even incomplete/aborted runs. They contain separate baseline, verification and failed/interrupted frame intervals; average FPS and approximate 1% low for each pass; per-action movement metrics and retry counts; OS/architecture/Java version; JVM heap and renderer identity; plus verification jitter, p95/p99, hitch count and the optimization report.
 - HUD-callback FPS is measured at Minecraft's HUD render callback, even when the performance overlay is hidden. It is not a physical display-present FPS counter.
 - Rolling average frametime, approximate 1% low, jitter and long-frame count.
 - Black/red RS performance panel; size, opacity and position can be configured and persisted.
