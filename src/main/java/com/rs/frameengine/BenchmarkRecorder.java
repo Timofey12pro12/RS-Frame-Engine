@@ -43,7 +43,7 @@ public final class BenchmarkRecorder {
     private static final List<ActivitySample> activitySamples = new ArrayList<>();
     private record ActivitySample(String phase, String stage, double travelBlocks, double netDistanceBlocks,
                                    double yawDegrees, double pitchDegrees, int jumps,
-                                   double verticalRangeBlocks, int retries) {}
+                                   double verticalRangeBlocks, int frameIntervals, int retries) {}
     private static double baselineOnePercentLow;
     private static double verificationOnePercentLow;
 
@@ -327,7 +327,7 @@ public final class BenchmarkRecorder {
         double netDistance = Math.hypot(lastPlayerX - stageStartX, lastPlayerZ - stageStartZ);
         activitySamples.add(new ActivitySample("interrupted", stage.name(), stageTravelBlocks, netDistance,
                 stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
-                stageMaxY - stageMinY, stageRetries));
+                stageMaxY - stageMinY, stageSamples.size(), stageRetries));
     }
 
     private static boolean completeMovementStage(Minecraft client) {
@@ -346,7 +346,7 @@ public final class BenchmarkRecorder {
             String phase = stage.name().startsWith("VERIFY_") ? "verification" : "baseline";
             activitySamples.add(new ActivitySample(phase, stage.name(), stageTravelBlocks, netDistance,
                     stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
-                    stageMaxY - stageMinY, stageRetries));
+                    stageMaxY - stageMinY, stageSamples.size(), stageRetries));
             samples.addAll(stageSamples);
             stageSamples.clear();
             stageRetryHint = "";
@@ -357,7 +357,7 @@ public final class BenchmarkRecorder {
             failedSamples.addAll(stageSamples);
             activitySamples.add(new ActivitySample("retry", stage.name(), stageTravelBlocks, netDistance,
                     stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
-                    stageMaxY - stageMinY, stageRetries + 1));
+                    stageMaxY - stageMinY, stageSamples.size(), stageRetries + 1));
             stageRetries++;
             stageStartedAtNanos = System.nanoTime();
             currentStageDurationNanos = RETRY_STAGE_NANOS;
@@ -387,7 +387,7 @@ public final class BenchmarkRecorder {
         failedSamples.addAll(stageSamples);
         activitySamples.add(new ActivitySample("failed", stage.name(), stageTravelBlocks, netDistance,
                 stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
-                stageMaxY - stageMinY, stageRetries));
+                stageMaxY - stageMinY, stageSamples.size(), stageRetries));
         stageSamples.clear();
         if (verification && OptimizationManager.hasPendingRollback()) {
             optimizationReport += "; проверка активности не пройдена: " + OptimizationManager.rollback(client);
@@ -415,6 +415,9 @@ public final class BenchmarkRecorder {
             ActivitySample verification = findActivitySample("verification", "VERIFY_" + stageName);
             if (baseline == null || verification == null) {
                 return "нет парных данных для " + stageName;
+            }
+            if (baseline.frameIntervals() < 10 || verification.frameIntervals() < 10) {
+                return stageName + ": менее 10 кадровых интервалов в одном из проходов";
             }
 
             double baselineMetric = "CAMERA_TURNS".equals(stageName)
@@ -579,7 +582,7 @@ public final class BenchmarkRecorder {
                 appendSamples(csv, "interrupted", samples);
             }
             appendSamples(csv, "failed_or_interrupted", failedSamples);
-            csv.append("\naction_phase,stage,travel_blocks,net_distance_blocks,yaw_degrees,pitch_degrees,jump_events,vertical_range_blocks,retries\n");
+            csv.append("\naction_phase,stage,travel_blocks,net_distance_blocks,yaw_degrees,pitch_degrees,jump_events,vertical_range_blocks,frame_intervals,retries\n");
             for (ActivitySample activity : activitySamples) {
                 csv.append(activity.phase()).append(',')
                         .append(activity.stage()).append(',')
@@ -589,6 +592,7 @@ public final class BenchmarkRecorder {
                         .append(String.format(Locale.ROOT, "%.1f", activity.pitchDegrees())).append(',')
                         .append(activity.jumps()).append(',')
                         .append(String.format(Locale.ROOT, "%.3f", activity.verticalRangeBlocks())).append(',')
+                        .append(activity.frameIntervals()).append(',')
                         .append(activity.retries()).append('\n');
             }
             temporary = file.resolveSibling(file.getFileName().toString() + ".tmp");
