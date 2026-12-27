@@ -16,7 +16,7 @@ public final class FrameAnalysisWorker {
     private static final int DOWNSAMPLE_FACTOR = 2;
     private static final int MOTION_BLOCK_SIZE = 8;
     private static final int MOTION_SEARCH_RADIUS = 8;
-    private static final int MAX_ANALYSIS_BYTES = 24 * 1024 * 1024;
+    private static final int MAX_ANALYSIS_BYTES = 32 * 1024 * 1024;
 
     private static final Object LOCK = new Object();
     private static Thread workerThread;
@@ -25,6 +25,7 @@ public final class FrameAnalysisWorker {
     private static boolean hasPendingFrame;
     private static ByteBuffer previousRgba;
     private static ByteBuffer latestRgba;
+    private static ByteBuffer midpointRgba;
     private static ByteBuffer previousLuma;
     private static ByteBuffer latestLuma;
     private static ByteBuffer previousSmall;
@@ -54,6 +55,8 @@ public final class FrameAnalysisWorker {
     private static int lastSceneChangedPermille;
     private static int lastValidBlocks;
     private static int lastTotalBlocks;
+    private static long lastMidpointSequence;
+    private static boolean midpointReady;
     private static String status = "OFF";
     private static final int[] SCENE_METRICS = new int[2];
 
@@ -127,9 +130,10 @@ public final class FrameAnalysisWorker {
         int blocksX = (newSmallWidth + MOTION_BLOCK_SIZE - 1) / MOTION_BLOCK_SIZE;
         int blocksY = (newSmallHeight + MOTION_BLOCK_SIZE - 1) / MOTION_BLOCK_SIZE;
         long newMotionCount = (long) blocksX * blocksY;
-        // Forward + backward dx/dy/SAD plus one byte of validity per block.
+        // Three RGBA frames (pair + reconstructed midpoint), two luma planes,
+        // two downsampled planes, forward/backward motion and validity mask.
         long workspaceBytes = newMotionCount * 17L;
-        long totalBytes = rgbaBytes * 2L + lumaBytes * 2L + smallBytes * 2L + workspaceBytes;
+        long totalBytes = rgbaBytes * 3L + lumaBytes * 2L + smallBytes * 2L + workspaceBytes;
         if (newWidth <= 0 || newHeight <= 0 || rgbaStrideLong > Integer.MAX_VALUE
                 || newMotionCount <= 0 || newMotionCount > Integer.MAX_VALUE
                 || totalBytes > MAX_ANALYSIS_BYTES || rgbaBytes > Integer.MAX_VALUE
@@ -144,6 +148,7 @@ public final class FrameAnalysisWorker {
             int count = (int) newMotionCount;
             previousRgba = direct((int) rgbaBytes);
             latestRgba = direct((int) rgbaBytes);
+            midpointRgba = direct((int) rgbaBytes);
             previousLuma = direct((int) lumaBytes);
             latestLuma = direct((int) lumaBytes);
             previousSmall = direct((int) smallBytes);
@@ -208,7 +213,9 @@ public final class FrameAnalysisWorker {
                 lastDurationNanos = elapsed;
                 if (result == NativeFrameCore.STATUS_OK) {
                     completed++;
-                    status = "анализ завершён; кадр не выводится";
+                    midpointReady = true;
+                    lastMidpointSequence = lastSequence;
+                    status = "midpoint реконструирован; вывод не подключён";
                 } else {
                     failed++;
                     status = result == NativeFrameCore.STATUS_UNAVAILABLE
@@ -272,7 +279,18 @@ public final class FrameAnalysisWorker {
             lastValidBlocks = valid;
             lastTotalBlocks = motionCount;
         }
-        return NativeFrameCore.STATUS_OK;
+
+        // Motion was estimated on a 2x downsampled plane with 8px blocks.
+        // Convert vectors and grid spacing back to full-resolution coordinates
+        // before reconstructing against the original RGBA pair.
+        for (int i = 0; i < motionCount; i++) {
+            int offset = i * 2;
+            motionDx.putShort(offset, (short) (motionDx.getShort(offset) * DOWNSAMPLE_FACTOR));
+            motionDy.putShort(offset, (short) (motionDy.getShort(offset) * DOWNSAMPLE_FACTOR));
+        }
+        return NativeFrameCore.interpolateMidpoint(previousRgba, latestRgba,
+                width, height, rgbaStride, MOTION_BLOCK_SIZE * DOWNSAMPLE_FACTOR,
+                motionDx, motionDy, motionSad, motionCount, 4096, midpointRgba);
     }
 
     public static void stop() {
@@ -282,6 +300,9 @@ public final class FrameAnalysisWorker {
     private static void clearBuffersLocked() {
         previousRgba = null;
         latestRgba = null;
+        midpointRgba = null;
+        midpointReady = false;
+        lastMidpointSequence = 0L;
         previousLuma = null;
         latestLuma = null;
         previousSmall = null;
@@ -309,12 +330,14 @@ public final class FrameAnalysisWorker {
     public static int getLastSceneChangedPermille() { synchronized (LOCK) { return lastSceneChangedPermille; } }
     public static int getLastValidBlocks() { synchronized (LOCK) { return lastValidBlocks; } }
     public static int getLastTotalBlocks() { synchronized (LOCK) { return lastTotalBlocks; } }
+    public static boolean hasMidpointFrame() { synchronized (LOCK) { return midpointReady && midpointRgba != null; } }
+    public static long getLastMidpointSequence() { synchronized (LOCK) { return lastMidpointSequence; } }
     public static String getStatus() { synchronized (LOCK) { return status; } }
 
     public static long getWorkspaceBytes() {
         synchronized (LOCK) {
             if (previousRgba == null) return 0L;
-            return (long) previousRgba.capacity() + latestRgba.capacity()
+            return (long) previousRgba.capacity() + latestRgba.capacity() + midpointRgba.capacity()
                     + previousLuma.capacity() + latestLuma.capacity()
                     + previousSmall.capacity() + latestSmall.capacity()
                     + motionDx.capacity() + motionDy.capacity() + motionSad.capacity()
