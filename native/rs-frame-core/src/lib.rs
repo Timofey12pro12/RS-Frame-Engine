@@ -38,7 +38,8 @@ pub unsafe extern "C" fn rsfe_blend_rgba8(
 ///
 /// Both images are tightly packed rows with the supplied stride (stride >= width).
 /// The output arrays must hold ceil(width/block_size) * ceil(height/block_size)
-/// entries. dx/dy are pixel offsets; sad is the mean absolute difference.
+/// entries and must not overlap each other or either input image. dx/dy are
+/// pixel offsets; sad is the mean absolute difference.
 /// Returns 0 on success, -1 for null pointers, -2 for invalid dimensions/limits.
 /// This exhaustive CPU reference is intentionally capped at a 32-pixel search radius.
 #[no_mangle]
