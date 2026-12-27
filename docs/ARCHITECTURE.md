@@ -3,7 +3,8 @@
 ## Target platform
 
 - Minecraft Java 1.21.11
-- Fabric Loader 0.18.1 / Fabric API 0.141.7
+- Fabric Loader 0.20.1
+- Fabric API 0.141.7+1.21.11
 - Java 21
 - First validation device: MediaTek Helio G99 + Mali-G57
 - First renderer integration target: MobileGlues
@@ -12,11 +13,12 @@
 
 | Module | Responsibility | Status |
 |---|---|---|
-| Fabric client entrypoint | Mod lifecycle | Scaffold |
-| Frame telemetry | Count real and submitted generated frames | Foundation only; not wired |
+| Fabric client entrypoint | Mod lifecycle | Implemented |
+| Frame telemetry | Count real HUD render frames | Initial implementation |
+| RS FPS Overlay | Display real FPS and future generated/output counters | Initial fixed-position HUD |
+| Overlay controls | Dragging, scaling, presets, persistence | Planned |
 | Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
-| RS FPS Overlay | Real/generated/output FPS, movable/scalable HUD | Config model only |
 | AutoBenchmark | Guided movement tests and measured tuning | Specification |
 | Mobile Optimizer | Device-aware profiles and safe config adapters | Planned |
 | Sodium adapter | Supported API integration | Research required |
@@ -31,6 +33,10 @@
 5. Start with telemetry and a stable HUD. Add reconstruction only after identifying a safe frame capture/injection point in the target renderer.
 6. Generation defaults to OFF until a real backend exists and is validated.
 
+## Current HUD behavior
+
+The first HUD milestone registers a Fabric HudElement using HudElementRegistry. It measures frames reaching the Minecraft HUD render callback and displays the rolling real-FPS estimate. Generated and output FPS remain marked unavailable because no generation backend exists yet. The current panel is fixed at the upper-left and does not yet have drag/scale controls.
+
 ## Initial benchmark scenarios
 
 - Running with jumps.
@@ -41,10 +47,10 @@ Each scenario is measured separately: average frametime, 1%/0.1% lows, frame-tim
 
 ## Build
 
-Use JDK 21 and Gradle 9.2+ with the selected Loom release.
+Use JDK 21 and the Gradle version supported by the selected Fabric Loom release.
 
 ```bash
 gradle build
 ```
 
-No automatic GitHub Actions workflow is enabled at this stage.
+No automatic GitHub Actions workflow is enabled at this stage. Builds are intentionally deferred until a coherent milestone is ready.
