@@ -65,6 +65,7 @@ public final class FrameAnalysisWorker {
             enabled = value;
             if (!value) {
                 hasPendingFrame = false;
+                if (!busy) clearBuffersLocked();
                 status = "OFF";
             } else if (!NativeFrameCore.isAvailable()) {
                 status = "JNI недоступен; кадры не обрабатываются";
@@ -214,6 +215,10 @@ public final class FrameAnalysisWorker {
                             ? "JNI стал недоступен"
                             : "ошибка нативного анализа: " + result;
                 }
+                if (!enabled) {
+                    clearBuffersLocked();
+                    status = "OFF";
+                }
                 LOCK.notifyAll();
             }
         }
@@ -271,12 +276,7 @@ public final class FrameAnalysisWorker {
     }
 
     public static void stop() {
-        synchronized (LOCK) {
-            enabled = false;
-            hasPendingFrame = false;
-            status = "OFF";
-            LOCK.notifyAll();
-        }
+        setEnabled(false);
     }
 
     private static void clearBuffersLocked() {
