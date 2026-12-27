@@ -169,6 +169,18 @@ public final class BenchmarkRecorder {
                 currentStageDurationNanos = 0L;
                 optimizationReport = OptimizationManager.apply(client);
                 samples.clear();
+                if (optimizationReport.contains("Ошибка оптимизации") || !OptimizationManager.hasPendingRollback()) {
+                    if (OptimizationManager.hasPendingRollback()) {
+                        optimizationReport += "; повторное восстановление: " + OptimizationManager.rollback(client);
+                    }
+                    active = false;
+                    stage = Stage.COMPLETE;
+                    finishPending = false;
+                    stoppedEarly = true;
+                    assistantVisibleUntilNanos = System.nanoTime() + 8_000_000_000L;
+                    lastResult = "Оптимизация не завершена. Контрольный проход отменён.";
+                    return;
+                }
                 advance(Stage.VERIFY_RUN_JUMP, client);
             }
         } else if (stage == Stage.VERIFY_RUN_JUMP && elapsed >= currentStageDurationNanos) {
