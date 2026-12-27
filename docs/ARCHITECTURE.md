@@ -45,8 +45,8 @@ Each movement section is timed. F7 can stop the flow early; an early stop does n
 
 The first pass is deliberately conservative:
 
-- Vanilla render distance is reduced to at most 6 chunks.
-- Simulation distance is reduced to at most 4 chunks.
+- Vanilla render distance is reduced to at most 5 chunks.
+- Simulation distance is reduced to at most 5 chunks.
 - Entity render-distance scaling is reduced to at most 75%.
 - RS Frame Engine switches to compact HUD mode, drawing fewer performance rows.
 - Sodium's loaded options object is updated through a version-checked reflective adapter when its public runtime API is available; recognized existing booleans are enabled and saved. A guarded JSON fallback is used only when the runtime API is unavailable, and may require a restart.
