@@ -4,6 +4,10 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 > **Status: early development (0.1.0-dev).** The HUD, one-button guided Benchmark assistant, and first conservative Minecraft/Sodium optimization pass are present in source. Frame generation itself is not implemented; renderer integration remains research-stage.
 
+### GPU timer-query capability
+
+The settings screen reports whether the active GL context exposes timer-query support. This is only a capability indicator: GPU time and GPU utilization are not measured yet. On MobileGlues, timer-query exposure depends on backend support and the `enableExtTimerQuery` setting. RS Frame Engine does not display fabricated GPU percentages.
+
 ## Initial target
 
 - Minecraft Java 1.21.11
