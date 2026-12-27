@@ -57,5 +57,7 @@ interpret their contents using `ByteOrder.nativeOrder()`.
 - Confidence-mask application to forward SAD values.
 - Experimental CPU midpoint reconstruction.
 
-The bridge is not called by the render loop. The reconstruction routine is
-not real-time mobile frame generation, and no generated frame is presented.
+The opt-in Java worker now calls the midpoint routine after bidirectional
+motion validation and vector scaling. The result is retained in a worker-owned
+RGBA buffer for diagnostics only. The bridge is not called by the render loop;
+no generated frame is presented, and CPU performance on Android is unmeasured.
