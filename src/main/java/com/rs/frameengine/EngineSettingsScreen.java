@@ -217,8 +217,7 @@ public final class EngineSettingsScreen extends Screen {
                 + " • " + FrameCaptureDiagnostics.getTargetWidth() + "×" + FrameCaptureDiagnostics.getTargetHeight();
         graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus
                         + " • до FSR; кадры пока не читаются",
-                center, 96, RendererProbe.isPixelPackBufferAvailable()
-                        && RendererProbe.isSyncObjectsAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
+                center, 96, FrameCaptureDiagnostics.hasObservedPrerequisites() ? 0xFF88CC88 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
                 center, 110, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
         graphics.drawCenteredString(this.font,
