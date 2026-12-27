@@ -16,9 +16,9 @@
 | Fabric client entrypoint | Mod lifecycle | Implemented |
 | Frame telemetry | Count real HUD render frames | Initial implementation |
 | RS FPS Overlay | Display real FPS and future generated/output counters | Initial implementation |
-| F9 settings screen | Toggle HUD, select position preset, coarse panel scale | Implemented, uncompiled |
+| F9 settings screen | Toggle HUD, adjust scale/opacity, nudge position and select presets | Implemented, uncompiled |
 | Config persistence | Store HUD preferences in config directory | Implemented, uncompiled |
-| Overlay controls | Free dragging, fine scaling, style and transparency | Planned |
+| Drag positioning | Direct pointer/touch drag in settings preview | Planned |
 | Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
 | AutoBenchmark | Guided movement tests and measured tuning | Specification |
@@ -37,9 +37,11 @@
 
 ## Current HUD behavior
 
-The mod registers a Fabric HudElement using HudElementRegistry. It estimates real FPS from frames reaching the Minecraft HUD render callback. The F9 key opens a settings screen with HUD enable/disable, seven preset positions, and coarse panel sizing. Preferences are stored in `config/rs-frame-engine.properties`.
+The mod registers a Fabric HudElement using HudElementRegistry. It estimates real FPS from frames reaching the Minecraft HUD render callback. The F9 key opens a settings screen with HUD enable/disable, panel scale (75–150%), background opacity (30–100%), directional position nudges (5% per press), center positioning and seven preset positions. Preferences are stored in `config/rs-frame-engine.properties`.
 
-Generated and output FPS remain marked unavailable because no generation backend exists yet. The current panel is not freely draggable, and its scale control changes panel geometry and spacing rather than transforming font glyphs.
+The panel position is represented as normalized X/Y percentages of the available screen travel, so it remains within the visible screen bounds when the GUI dimensions change. Scale currently changes panel geometry and spacing, not font glyph dimensions.
+
+Generated and output FPS remain marked unavailable because no generation backend exists yet. Direct drag positioning is still planned and has not been device-tested.
 
 ## Initial benchmark scenarios
 
