@@ -6,6 +6,11 @@
 
 #define RSFE_CORE_ABI_VERSION 2u
 
+/* Shared C ABI return codes. */
+#define RSFE_STATUS_OK 0
+#define RSFE_STATUS_NULL_POINTER -1
+#define RSFE_STATUS_INVALID_ARGUMENT -2
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -56,7 +61,7 @@ int32_t rsfe_estimate_motion_u8(
  * overlap. max_sad controls when motion is trusted; unreliable blocks fall
  * back to same-pixel cross-dissolve. Not occlusion-aware or real-time mobile
  * frame generation.
- * Returns 0 on success, -1 for null pointers, -2 for invalid dimensions.
+ * Returns RSFE_STATUS_OK, RSFE_STATUS_NULL_POINTER, or\n * RSFE_STATUS_INVALID_ARGUMENT.
  */
 int32_t rsfe_interpolate_midpoint_rgba8(
     const uint8_t *frame_a,
