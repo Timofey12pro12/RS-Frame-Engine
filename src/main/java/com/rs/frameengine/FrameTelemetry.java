@@ -16,6 +16,8 @@ public final class FrameTelemetry {
 
     private static long lastFrameNanos;
     private static long windowStartNanos;
+    private static boolean worldStateInitialized;
+    private static boolean lastInWorld;
     private static int framesInWindow;
     private static int sampleIndex;
     private static int sampleCount;
@@ -29,9 +31,20 @@ public final class FrameTelemetry {
 
     public static void onHudFrame() {
         long now = System.nanoTime();
-        if (windowStartNanos == 0L) {
+        boolean inWorld = isInWorld();
+        if (!worldStateInitialized || inWorld != lastInWorld) {
+            worldStateInitialized = true;
+            lastInWorld = inWorld;
+            resetWindow(now);
+            return;
+        }
+        if (!inWorld) {
             windowStartNanos = now;
             lastFrameNanos = now;
+            return;
+        }
+        if (windowStartNanos == 0L) {
+            resetWindow(now);
             return;
         }
         if (lastFrameNanos != 0L) {
@@ -53,6 +66,20 @@ public final class FrameTelemetry {
             framesInWindow = 0;
             windowStartNanos = now;
         }
+    }
+
+    private static void resetWindow(long now) {
+        lastFrameNanos = now;
+        windowStartNanos = now;
+        framesInWindow = 0;
+        sampleIndex = 0;
+        sampleCount = 0;
+        hudCallbackFps = 0;
+        onePercentLowFps = 0;
+        hitchCount = 0;
+        averageFrameTimeMs = 0.0;
+        frameTimeJitterMs = 0.0;
+        Arrays.fill(FRAME_TIMES_NANOS, 0L);
     }
 
     private static void updateFrameTimeStatistics() {
