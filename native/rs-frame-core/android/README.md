@@ -12,7 +12,7 @@ For each packaged Android ABI, place the separately built Rust shared library at
 android/prebuilt/<ANDROID_ABI>/librs_frame_core.so
 ```
 
-The CMake target in this directory builds `librs_frame_jni.so` and links it
+`JNI_OnLoad` rejects a core/header ABI mismatch before Java can call any bridge method. The CMake target in this directory builds `librs_frame_jni.so` and links it
 against that imported Rust library. Both shared libraries must be packaged in
 the same Android ABI split so Android's linker can resolve the dependency.
 
