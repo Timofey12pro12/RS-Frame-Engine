@@ -204,7 +204,7 @@ public final class BenchmarkRecorder {
     public static String getAssistantTitle() { return "RS • ПОМОЩНИК ПО ОПТИМИЗАЦИИ"; }
     public static String getAssistantMessage() {
         return switch (stage) {
-            case INTRO -> "Привет! Я помощник по оптимизации. Сейчас проверим Minecraft. Ну что, приступаем?";
+            case INTRO -> "Привет! Я помощник по оптимизации. Сейчас проверим телефон и Minecraft. Ну что, приступаем?";
             case RUN_JUMP -> "Пробегись по миру вприпрыжку! Продолжай двигаться до следующего задания.";
             case CAMERA_TURNS -> "Теперь резко поворачивай камерой в разные стороны.";
             case WALK -> "А теперь спокойно походи по миру. Осталось совсем немного!";
