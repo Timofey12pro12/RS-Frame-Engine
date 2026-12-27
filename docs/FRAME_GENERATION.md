@@ -13,11 +13,11 @@ RS Frame Engine now has a first implementation of that route:
 3. Two GPU-generated images are scheduled between real frames, at alpha 1/3 and 2/3 (intended 3x output cadence).
 4. The shader uses two texture samples and one color blend. It does not read pixels back to the CPU, call JNI, or depend on a private MobileGlues EGL function.
 5. F6 toggles frame generation. It is enabled by default and the setting is saved in `config/rs-frame-engine.properties` as `framegen.enabled`.
-6. Benchmark CSV records whether frame generation was enabled and the deltas of real-frame captures and successful GPU interpolation draws.
+6. Benchmark CSV records whether frame generation was enabled and the deltas of real-frame captures, successful GPU interpolation draws, failed passes, and skipped generated slots.
 
 ## Important quality and performance limits
 
-This is a low-cost color blend, **not optical flow or motion-compensated frame generation**. Moving objects, particles, the crosshair, text, and GUI elements can ghost or appear doubled. Shader packs and MobileGlues post-processing compatibility have not been verified. A successful GPU render pass is counted as a generated draw; that counter does not independently prove that the outer renderer swapped/presented the image or that the physical display showed it.
+This is a low-cost color blend, **not optical flow or motion-compensated frame generation**. Moving objects, particles, the crosshair, text, and GUI elements can ghost or appear doubled. Shader packs and MobileGlues post-processing compatibility have not been verified. A successful GPU render pass is counted as a generated draw; failed passes and discarded slots are tracked separately. Those counters do not independently prove that the outer renderer swapped/presented the image or that the physical display showed it.
 
 The x3 schedule is a target cadence, not a measured FPS result. If the real renderer sustains 20 FPS and the outer render loop presents both generated slots, x3 could theoretically approach 60 output frames per second. It can still fall short because of GPU copy/render cost, frame pacing, vsync, shader-pack cost, or renderer behavior. If the real render rate is below 20 FPS, x3 alone cannot mathematically reach 60 output FPS.
 
@@ -28,6 +28,7 @@ The current implementation does not guarantee 60 FPS with shaders. It must be co
 - Frame history is reset when leaving gameplay or when the target size/device changes.
 - Unsupported main-target formats or missing copy-source usage stop frame generation rather than attempting a CPU fallback.
 - A runtime GPU failure disables further generation attempts until F6 is toggled to retry.
+- Turning generation off with F6 releases the two history targets and uniform buffer.
 - Frame capture/readback and the experimental CPU analysis worker are not part of the generated-frame hot path.
 - Generated frames are not counted as real world renders or simulation ticks. The outer `GameRenderer.render` RETURN telemetry still counts completed render-loop slots, including generated ones; this is render-loop output cadence, not a physical display-present measurement.
 
