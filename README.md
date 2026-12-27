@@ -22,7 +22,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 - Fabric client entrypoint and HUD overlay registered through Fabric's current HudElementRegistry API.
 - A client Mixin observes `GameRenderer.render` returning after world + GUI composition; render-pass FPS and Benchmark intervals use this boundary, not the earlier HUD callback or physical display-present timing.
 - Read-only diagnostics track the observed Minecraft main RenderTarget object, dimensions and target-generation changes at that boundary. An opt-in readback prototype now uses Minecraft's CommandEncoder.copyTextureToBuffer API with three GPU buffer slots and Minecraft-managed fence polling; capture is OFF by default, capped at 12 MiB per frame, and not yet device-validated.
-- Informational OpenGL renderer probe; MobileGlues extension detection when exposed. It also reports pixel-pack-buffer and sync-object prerequisites for a possible asynchronous readback path, but does not allocate buffers or capture frames.
+- Informational OpenGL renderer probe; MobileGlues extension detection when exposed. The probe itself only reports pixel-pack-buffer and sync-object capabilities; buffer allocation and capture are handled separately by the opt-in Minecraft CommandEncoder readback prototype.
 - F9 opens RS Frame Engine settings; F8 toggles the opt-in GPU texture readback, and F7 starts/stops Benchmark. Capture cannot be toggled during an active Benchmark, keeping its workload consistent.
 - The optimizer enables RS Frame Engine's compact HUD profile after the movement test; this reduces the number of HUD rows drawn.
 - One **Benchmark** button starts a single guided flow; no separate scenario picker.
