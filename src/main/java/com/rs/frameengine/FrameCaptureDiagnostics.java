@@ -80,22 +80,17 @@ public final class FrameCaptureDiagnostics {
     }
 
     /**
-     * Basic capability visibility only. Device-level transfer correctness and
-     * performance still need to be validated before treating captured frames as
-     * reliable input for a frame-generation pipeline.
+     * Informational OpenGL capability visibility only. Minecraft's GPU-device
+     * copy API is backend-managed and does not require these GL flags; transfer
+     * correctness and performance still need validation on the active renderer.
      */
     public static boolean hasBasicReadbackCapabilities() {
-        return targetObserved && RendererProbe.isPixelPackBufferAvailable()
-                && RendererProbe.isSyncObjectsAvailable();
+        return targetObserved;
     }
 
     public static String getStatus() {
         if (!targetObserved) return "основная цель Minecraft не наблюдается";
         if (!RendererProbe.isCaptured()) return "GL-контекст не проверен";
-        if (!RendererProbe.isPixelPackBufferAvailable()
-                || !RendererProbe.isSyncObjectsAvailable()) {
-            return "нет полного набора PBO/fence";
-        }
-        return "GPU target наблюдается; readback prototype требует проверки";
+        return "GPU target наблюдается; copy API проверяется отдельно";
     }
 }
