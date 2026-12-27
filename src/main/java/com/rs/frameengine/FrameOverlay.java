@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class FrameOverlay {
     private static final int BASE_WIDTH = 154;
-    private static final int BASE_HEIGHT = 68;
+    private static final int BASE_HEIGHT = 80;
 
     private FrameOverlay() {}
 
@@ -38,7 +38,18 @@ public final class FrameOverlay {
         graphics.drawString(client.font, "RS PERFORMANCE", left + 8 * unit / 100, top + 5 * unit / 100, 0xFFFFFFFF, true);
         graphics.drawString(client.font, "REAL  " + FrameTelemetry.getRealFps() + " FPS",
                 left + 8 * unit / 100, top + 18 * unit / 100, 0xFFFFFFFF, true);
+        graphics.drawString(client.font, "FRAME  " + formatMs(FrameTelemetry.getAverageFrameTimeMs()) + " ms",
+                left + 8 * unit / 100, top + 30 * unit / 100, 0xFFCCCCCC, true);
+        graphics.drawString(client.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
+                left + 8 * unit / 100, top + 42 * unit / 100, 0xFFCCCCCC, true);
+        graphics.drawString(client.font, "JITTER  " + formatMs(FrameTelemetry.getFrameTimeJitterMs())
+                        + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
+                left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
         graphics.drawString(client.font, "GENERATED  --   OUTPUT  --",
-                left + 8 * unit / 100, top + 30 * unit / 100, 0xFFFF6666, true);
+                left + 8 * unit / 100, top + 66 * unit / 100, 0xFFFF6666, true);
+    }
+
+    private static String formatMs(double value) {
+        return Double.isFinite(value) ? String.format(java.util.Locale.ROOT, "%.1f", value) : "0.0";
     }
 }
