@@ -25,6 +25,25 @@ int32_t rsfe_blend_rgba8(
     float weight_b
 );
 
+/*
+ * Exhaustive integer block matching on grayscale images. Output arrays must
+ * hold ceil(width/block_size) * ceil(height/block_size) elements.
+ * Returns 0 on success, -1 for null pointers, -2 for invalid parameters.
+ * CPU reference only; search radius is limited to 32 pixels.
+ */
+int32_t rsfe_estimate_motion_u8(
+    const uint8_t *previous,
+    const uint8_t *current,
+    size_t width,
+    size_t height,
+    size_t stride,
+    size_t block_size,
+    size_t search_radius,
+    int16_t *out_dx,
+    int16_t *out_dy,
+    uint32_t *out_sad
+);
+
 #ifdef __cplusplus
 }
 #endif
