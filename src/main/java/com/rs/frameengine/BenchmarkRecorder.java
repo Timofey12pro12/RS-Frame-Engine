@@ -129,6 +129,13 @@ public final class BenchmarkRecorder {
         if (!active) return;
         if (!FrameTelemetry.isInWorld()) {
             failedSamples.addAll(stageSamples);
+            if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS || stage == Stage.VERIFY_WALK) {
+                verificationSamples.clear();
+                verificationSamples.addAll(samples);
+            } else if (stage == Stage.RUN_JUMP || stage == Stage.CAMERA_TURNS || stage == Stage.WALK) {
+                baselineSamples.clear();
+                baselineSamples.addAll(samples);
+            }
             stageSamples.clear();
             if (OptimizationManager.hasPendingRollback()) {
                 optimizationReport += "; закрытие мира: " + OptimizationManager.rollback(client);
@@ -144,11 +151,11 @@ public final class BenchmarkRecorder {
             if (stage == Stage.VERIFY_RUN_JUMP || stage == Stage.VERIFY_CAMERA_TURNS
                     || stage == Stage.VERIFY_WALK) {
                 verificationSamples.clear();
-                verificationSamples.addAll(currentPhaseSamples());
+                verificationSamples.addAll(samples);
                 optimizationReport += "; ручная остановка: " + OptimizationManager.rollback(client);
             } else if (stage == Stage.RUN_JUMP || stage == Stage.CAMERA_TURNS || stage == Stage.WALK) {
                 baselineSamples.clear();
-                baselineSamples.addAll(currentPhaseSamples());
+                baselineSamples.addAll(samples);
             }
             stageSamples.clear();
             completeFlow(client, true);
@@ -347,6 +354,13 @@ public final class BenchmarkRecorder {
         activityFailureReason = stageRetryHint.isBlank()
                 ? "Не удалось подтвердить выполнение задания Benchmark."
                 : stageRetryHint + " Попытки закончились.";
+        if (verification) {
+            verificationSamples.clear();
+            verificationSamples.addAll(samples);
+        } else {
+            baselineSamples.clear();
+            baselineSamples.addAll(samples);
+        }
         failedSamples.addAll(stageSamples);
         activitySamples.add(new ActivitySample("failed", stage.name(), stageTravelBlocks, netDistance,
                 stageYawTravelDegrees, stagePitchTravelDegrees, stageJumpCount,
@@ -365,12 +379,6 @@ public final class BenchmarkRecorder {
                 : "Benchmark прерван: действия не подтверждены; оптимизация не применялась";
         completeFlow(client, true);
         return false;
-    }
-
-    private static List<Long> currentPhaseSamples() {
-        List<Long> current = new ArrayList<>(samples);
-        current.addAll(stageSamples);
-        return current;
     }
 
     /**
@@ -486,6 +494,7 @@ public final class BenchmarkRecorder {
 
     private static void saveCsv(double fps, double onePercentLow, double jitterMs,
                                 double p95, double p99, int hitches, boolean stoppedEarly) {
+        Path temporary = null;
         try {
             Path directory = FabricLoader.getInstance().getConfigDir()
                     .resolve("rs-frame-engine").resolve("benchmarks");
@@ -545,7 +554,7 @@ public final class BenchmarkRecorder {
                         .append(String.format(Locale.ROOT, "%.3f", activity.verticalRangeBlocks())).append(',')
                         .append(activity.retries()).append('\n');
             }
-            Path temporary = file.resolveSibling(file.getFileName().toString() + ".tmp");
+            temporary = file.resolveSibling(file.getFileName().toString() + ".tmp");
             Files.writeString(temporary, csv, StandardCharsets.UTF_8);
             try {
                 Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -554,6 +563,10 @@ public final class BenchmarkRecorder {
             }
             lastFile = file.toString();
         } catch (IOException exception) {
+            if (temporary != null) {
+                try { Files.deleteIfExists(temporary); }
+                catch (IOException cleanupError) { exception.addSuppressed(cleanupError); }
+            }
             lastFile = "Не удалось сохранить CSV";
             RSFrameEngineClient.LOGGER.warn("Could not save RS Benchmark CSV atomically", exception);
         }
