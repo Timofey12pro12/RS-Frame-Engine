@@ -568,7 +568,7 @@ public final class BenchmarkRecorder {
                     .append("\nphase,frame_index,frame_interval_ns,frame_interval_ms\n");
             appendSamples(csv, "baseline", baselineSamples);
             appendSamples(csv, "verification", verificationSamples);
-            csv.append("\\ngpu_phase,sample_index,gpu_main_pass_ms\\n");
+            csv.append("\ngpu_phase,sample_index,gpu_main_pass_ms\n");
             appendGpuSamples(csv, "baseline", baselineGpuMainMs);
             appendGpuSamples(csv, "verification", verificationGpuMainMs);
             appendGpuSamples(csv, "other_or_outside_benchmark", otherGpuMainMs);
@@ -613,7 +613,7 @@ public final class BenchmarkRecorder {
     private static void appendGpuSamples(StringBuilder csv, String phase, List<Double> values) {
         for (int i = 0; i < values.size(); i++) {
             csv.append(phase).append(',').append(i + 1).append(',')
-                    .append(String.format(Locale.ROOT, "%.4f", values.get(i))).append('\\n');
+                    .append(String.format(Locale.ROOT, "%.4f", values.get(i))).append('\n');
         }
     }
 
