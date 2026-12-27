@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 /** HUD settings with a draggable live preview. */
 public final class EngineSettingsScreen extends Screen {
     private static final int PREVIEW_BASE_WIDTH = 190;
-    private static final int PREVIEW_BASE_HEIGHT = 80;
+    private static final int PREVIEW_BASE_HEIGHT = 94;
 
     private final Screen parent;
     private boolean draggingPreview;
@@ -198,6 +198,11 @@ public final class EngineSettingsScreen extends Screen {
                 panelLeft + 8, panelTop + 54, 0xFFCCCCCC, true);
         graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
                 panelLeft + 8, panelTop + 66, 0xFFFF6666, true);
+        if (BenchmarkRecorder.isRecording()) {
+            graphics.drawString(this.font, "BENCH  " + BenchmarkRecorder.getPromptLabel()
+                            + "  " + (20 - BenchmarkRecorder.getElapsedSeconds()) + "s",
+                    panelLeft + 8, panelTop + 78, 0xFFFF7777, true);
+        }
 
         graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 12, 0xFFFF4444);
         graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
