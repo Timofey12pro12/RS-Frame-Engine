@@ -27,7 +27,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 - An on-screen assistant guides the player through baseline and verification runs. It measures player travel, jump/vertical movement and camera rotation, and only accepts a movement stage when its activity threshold is met.
 - If activity is not detected, the assistant requests up to two additional 10-second attempts. An unverified baseline aborts before optimization; an unverified verification stage triggers rollback.
 - Baseline and verification movement amounts are compared: travel and camera-turn measurements must remain within a broad 0.5×–2× range. Otherwise the FPS comparison is rejected and the previous settings are restored.
-- FPS verification requires at least 10 HUD-frame intervals in both the baseline and verification passes; a well-sampled verification cannot compensate for an under-sampled baseline.
+- FPS verification requires at least 10 HUD-frame intervals in each of the three action stages, separately in both baseline and verification passes; samples cannot be concentrated in just one action to satisfy the minimum.
 - The assistant remains visible during the flow and briefly shows completion.
 - F7 starts the same flow or safely stops it early.
 - After all movement stages, the optimizer applies conservative vanilla settings: render distance up to 5 chunks, simulation distance up to 5 chunks, and entity distance scaling up to 75%, only reducing values that are currently higher.
