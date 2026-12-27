@@ -32,6 +32,88 @@ pub unsafe extern "C" fn rsfe_blend_rgba8(
     0
 }
 
+
+/// Estimate integer block motion from previous to current grayscale frames.
+///
+/// Both images are tightly packed rows with the supplied stride (stride >= width).
+/// The output arrays must hold ceil(width/block_size) * ceil(height/block_size)
+/// entries. dx/dy are pixel offsets; sad is the mean absolute difference.
+/// Returns 0 on success, -1 for null pointers, -2 for invalid dimensions/limits.
+/// This exhaustive CPU reference is intentionally capped at a 32-pixel search radius.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_estimate_motion_u8(
+    previous: *const u8,
+    current: *const u8,
+    width: usize,
+    height: usize,
+    stride: usize,
+    block_size: usize,
+    search_radius: usize,
+    out_dx: *mut i16,
+    out_dy: *mut i16,
+    out_sad: *mut u32,
+) -> i32 {
+    if previous.is_null() || current.is_null() || out_dx.is_null()
+        || out_dy.is_null() || out_sad.is_null() { return -1; }
+    if width == 0 || height == 0 || stride < width
+        || !(4..=32).contains(&block_size) || search_radius > 32 { return -2; }
+    let Some(required_len) = stride.checked_mul(height) else { return -2; };
+    let _ = required_len;
+    let prev = slice::from_raw_parts(previous, stride * height);
+    let curr = slice::from_raw_parts(current, stride * height);
+    let blocks_x = width.div_ceil(block_size);
+    let blocks_y = height.div_ceil(block_size);
+    let Some(block_count) = blocks_x.checked_mul(blocks_y) else { return -2; };
+    let dx_out = slice::from_raw_parts_mut(out_dx, block_count);
+    let dy_out = slice::from_raw_parts_mut(out_dy, block_count);
+    let sad_out = slice::from_raw_parts_mut(out_sad, block_count);
+
+    let mut index = 0usize;
+    for by in 0..blocks_y {
+        for bx in 0..blocks_x {
+            let x0 = bx * block_size;
+            let y0 = by * block_size;
+            let bw = block_size.min(width - x0);
+            let bh = block_size.min(height - y0);
+            let mut best_sad = u64::MAX;
+            let mut best_dx = 0i16;
+            let mut best_dy = 0i16;
+
+            for dy in -(search_radius as isize)..=(search_radius as isize) {
+                for dx in -(search_radius as isize)..=(search_radius as isize) {
+                    let sx = x0 as isize + dx;
+                    let sy = y0 as isize + dy;
+                    if sx < 0 || sy < 0 || sx as usize + bw > width || sy as usize + bh > height {
+                        continue;
+                    }
+                    let mut sad = 0u64;
+                    for row in 0..bh {
+                        let a_start = (y0 + row) * stride + x0;
+                        let b_start = (sy as usize + row) * stride + sx as usize;
+                        for col in 0..bw {
+                            sad += prev[a_start + col].abs_diff(curr[b_start + col]) as u64;
+                        }
+                    }
+                    if sad < best_sad {
+                        best_sad = sad;
+                        best_dx = dx as i16;
+                        best_dy = dy as i16;
+                    }
+                }
+            }
+            dx_out[index] = best_dx;
+            dy_out[index] = best_dy;
+            sad_out[index] = if best_sad == u64::MAX {
+                u32::MAX
+            } else {
+                (best_sad / (bw * bh) as u64).min(u32::MAX as u64) as u32
+            };
+            index += 1;
+        }
+    }
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
