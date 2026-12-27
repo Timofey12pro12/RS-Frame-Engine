@@ -14,9 +14,11 @@ public final class FrameOverlay {
     private FrameOverlay() {}
 
     public static void render(GuiGraphics graphics) {
-        if (!EngineConfig.isOverlayEnabled() || !FrameTelemetry.isInWorld()) return;
-
         Minecraft client = Minecraft.getInstance();
+        if (BenchmarkRecorder.isAssistantVisible()) {
+            renderAssistant(graphics, client);
+        }
+        if (!EngineConfig.isOverlayEnabled() || !FrameTelemetry.isInWorld()) return;
         int scale = EngineConfig.getScalePercent();
         int width = BASE_WIDTH * scale / 100;
         int height = BASE_HEIGHT * scale / 100;
@@ -52,6 +54,64 @@ public final class FrameOverlay {
                             + "  " + (20 - BenchmarkRecorder.getElapsedSeconds()) + "s",
                     left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF7777, true);
         }
+    }
+
+    private static void renderAssistant(GuiGraphics graphics, Minecraft client) {
+        int screenWidth = client.getWindow().getGuiScaledWidth();
+        int screenHeight = client.getWindow().getGuiScaledHeight();
+        int width = Math.min(286, screenWidth - 16);
+        int height = 82;
+        int left = (screenWidth - width) / 2;
+        int top = Math.max(8, screenHeight - height - 14);
+        int alpha = 0xEE;
+        graphics.fill(left, top, left + width, top + height, (alpha << 24) | 0x000B0B0D);
+        graphics.fill(left, top, left + 3, top + height, 0xFFFF3333);
+        graphics.drawString(client.font, BenchmarkRecorder.getAssistantTitle(),
+                left + 11, top + 7, 0xFFFF5555, true);
+
+        String first;
+        String second = "";
+        switch (BenchmarkRecorder.getStage()) {
+            case INTRO -> {
+                first = "Привет! Я помощник по оптимизации.";
+                second = "Проверим Minecraft и подберём настройки.";
+            }
+            case RUN_JUMP -> {
+                first = "Пробегись по миру вприпрыжку!";
+                second = "Выполняй задание ещё " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
+            }
+            case CAMERA_TURNS -> {
+                first = "Резко поворачивай камерой в разные стороны.";
+                second = "Продолжай ещё " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
+            }
+            case WALK -> {
+                first = "Теперь спокойно походи по миру.";
+                second = "Осталось " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
+            }
+            case OPTIMIZING -> {
+                first = "Анализирую результаты и меняю настройки...";
+                second = "Не закрывай Minecraft.";
+            }
+            case COMPLETE -> {
+                first = "Готово! Проверка и настройка завершены.";
+                second = BenchmarkRecorder.getLastResult();
+            }
+            default -> {
+                first = "Подготовка...";
+            }
+        }
+        graphics.drawString(client.font, first, left + 11, top + 27, 0xFFFFFFFF, true);
+        if (!second.isEmpty()) {
+            graphics.drawString(client.font, second, left + 11, top + 43, 0xFFCCCCCC, true);
+        }
+        int progress = BenchmarkRecorder.getProgressStep();
+        graphics.fill(left + 11, top + 65, left + width - 11, top + 69, 0xFF343434);
+        if (progress > 0) {
+            int progressWidth = (width - 22) * Math.min(progress, 5) / 5;
+            graphics.fill(left + 11, top + 65, left + 11 + progressWidth, top + 69, 0xFFFF4444);
+        }
+        graphics.drawString(client.font, "ШАГ " + Math.min(progress + 1, 5) + "/5",
+                left + width - 54, top + 53, 0xFFAAAAAA, true);
     }
 
     private static String formatMs(double value) {
