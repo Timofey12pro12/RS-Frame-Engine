@@ -3,7 +3,7 @@ package com.rs.frameengine;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.ShaderDefines;
+import com.mojang.blaze3d.shaders.UniformType;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -24,7 +24,7 @@ public final class FrameGenerationPipelines {
             .withFragmentShader(MOBILE_INTERPOLATION_FRAGMENT)
             .withSampler("FramePrevious")
             .withSampler("FrameCurrent")
-            .withUniform("FrameConfig", ShaderDefines.UNIFORM_BUFFER)
+            .withUniform("FrameConfig", UniformType.UNIFORM_BUFFER)
             .withColorWrite(true)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
             .withCull(false)
