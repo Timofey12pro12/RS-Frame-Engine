@@ -50,6 +50,6 @@ public final class FrameOverlay {
     }
 
     private static String formatMs(double value) {
-        return Double.isFinite(value) ? String.format(java.util.Locale.ROOT, "%.1f", value) : "0.0";
+        return Double.isFinite(value) ? Double.toString(Math.round(value * 10.0) / 10.0) : "0.0";
     }
 }
