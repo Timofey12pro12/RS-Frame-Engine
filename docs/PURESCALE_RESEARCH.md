@@ -1,43 +1,42 @@
 # PureScale 1.4.0 research for RS Frame Engine
 
 Inspected artifact: user-provided `purescale-normal-1.4.0-fabric-mc1.21.11.jar`.
-Target artifact metadata reports Minecraft 1.21.11 / Java class major 65. This document records architectural observations from the uploaded binary; it does not copy its implementation.
+Target artifact metadata reports Minecraft 1.21.11 / Java class major 65. This document records architectural observations from the uploaded binary; RS uses its own independently written code and shader.
 
 ## Main discovery: frame generation happens inside Minecraft's render target
 
-The mod does not need to call EGL swap or ask MobileGlues to present a second surface image. It creates intermediate images in Minecraft's GPU render pipeline. The regular outer render/presentation path continues to own the final swap.
+PureScale does not need to call EGL swap or ask MobileGlues to present a second surface image. It creates intermediate images in Minecraft's GPU render pipeline. The regular outer render/presentation path continues to own the final swap.
 
-The inspected GameRenderer mixin has two injections on the level-render method:
+The uploaded GameRenderer mixin uses the level-render method:
 - cancellable HEAD: attempt to draw a generated frame; when the pass succeeds, cancel only the current level/world-render invocation;
 - RETURN: complete real-frame processing and update the stored frame pair.
 
-This is materially different from RS's existing GameRenderer.render RETURN observer. That observer is useful for telemetry/readback, but it is too late and not cancellable for the world-render substitution path.
-
-The exact named method in the uploaded binary is intermediary `method_3188`. Before RS adds a mixin, verify the official Mojang-mapped method name and descriptor from the exact 1.21.11 mappings already declared by this repository. Do not copy the intermediary name blindly into RS source.
+The exact intermediary method is `method_3188`. For this repository's official Mojang mappings, the 1.21.11 method is `GameRenderer.renderLevel(DeltaTracker)`. The 1.21.11 GameRenderer source confirms that the outer `render` method calls `renderLevel`, then performs the post-chain, clears depth, and continues GUI extraction/rendering. This is why the cancellable world-render hook is preferable to cancelling all of `GameRenderer.render`.
 
 ## Mobile compatibility path
 
 The uploaded mod detects a MobileGL-like renderer and selects a color-only GPU path:
 - two GPU color targets retain the previous and current real frames;
-- the snapshots are copied through Minecraft's CommandEncoder texture-copy path;
+- snapshots are copied through Minecraft's `CommandEncoder.copyTextureToTexture` path;
 - a fullscreen render pass samples both textures and writes a synthesized image into the current Minecraft target;
 - a small uniform buffer supplies target dimensions and interpolation fraction;
 - the mobile path does not require depth targets, inverse view-projection matrices, CPU readback, JNI, or a native vendor frame-generation library.
 
-The mobile shader is deliberately simpler than the desktop depth-aware path. It blends the two color images. This has known limitations: disocclusion, large object movement, camera cuts, particles, and independently moving entities can ghost or double. A conservative artifact/cut fallback is therefore required for the first RS implementation.
+The mobile shader is deliberately simpler than the desktop depth-aware path. It blends the two color images. Disocclusion, large object movement, camera cuts, particles, and independently moving entities can ghost or double. This is a compatibility-first baseline, not high-quality motion-compensated interpolation.
 
-## Timing model inferred from the renderer
+## Timing model
 
-The GPU frame pair is rolled only after a real world frame is complete. During a generated slot, the world-render invocation is skipped and the interpolated result is drawn instead. The rest of Minecraft's frame composition continues, so later GUI/HUD drawing and the normal outer swap remain in the regular engine path.
+The GPU frame pair is rolled only after a real world frame is complete. During a generated slot, the world-render invocation is skipped and the interpolated result is drawn instead. The rest of Minecraft's frame composition continues, so later post-processing, GUI/HUD drawing and the normal outer swap remain in the regular engine path.
 
-RS must preserve that ordering:
-1. At level-render HEAD, validate that a complete pair exists, dimensions/context generation match, and the previous pair is fresh.
-2. If a generated slot is due, render the interpolation pass into the active main world target. Cancel world rendering only after the GPU pass has been successfully submitted.
-3. At level-render RETURN for a real frame, snapshot the finished world color into the rolling pair. Never roll the pair on a generated slot.
-4. Let the regular GameRenderer continue drawing GUI and let the normal presentation path run.
-5. On resize, world switch, target recreation, camera cut, long stall, or renderer reset, invalidate the pair and require two fresh real frames.
+RS follows that ordering:
+1. At `GameRenderer.renderLevel(DeltaTracker)` HEAD, validate that a complete pair exists and try the generated GPU pass.
+2. Cancel only the world-render method after the render pass has been submitted successfully.
+3. At `renderLevel` RETURN for a real frame, snapshot the finished world color into the rolling pair. The pair is never rolled on a generated slot.
+4. Let the regular `GameRenderer.render` method continue through post-processing and GUI composition.
+5. The outer `GameRenderer.render` RETURN telemetry counts completed render-loop slots, including generated slots. This is not a physical display-present signal.
+6. On resize, world switch, target recreation, or renderer reset, invalidate the pair and require two fresh real frames.
 
-A generated-slot counter is not the same as physical display-present confirmation. RS should call it a generated render/output slot and avoid claiming display-present FPS until a presentation signal is available.
+A generated draw-submission counter is not the same as GPU completion or physical display-present confirmation. RS records draw submissions, failed passes and skipped slots separately; it does not claim that the display physically showed every submitted image.
 
 ## Other useful subsystems found in the artifact
 
@@ -55,17 +54,29 @@ These are quality stages after the mobile color-only path is stable. RS should n
 
 ## RS source work from this research
 
-Two original shader resources were added:
-- `assets/rs_frame_engine/shaders/core/rsfe_screenquad.vsh`: fullscreen oversized-triangle vertex stage using vertex ID;
-- `assets/rs_frame_engine/shaders/core/rsfe_mobile_interp.fsh`: color-only interpolation fragment stage with local disagreement rejection, scene-cut fallback and a neighborhood clamp.
+RS now has an independent GPU-only mobile path:
+- `FrameGenerationPipelines` defines a fullscreen pipeline with two color samplers, a uniform block, explicit no-depth testing and no depth writes;
+- `FrameGenerationController` owns two GPU `TextureTarget` history buffers, a linear sampler and a small uniform buffer;
+- `GameRendererMixin` draws generated slots at `renderLevel` HEAD and captures real world frames at RETURN;
+- the fragment shader uses two texture samples and one color blend at alpha 1/3 and 2/3, scheduling two generated slots between real world renders (intended x3 cadence);
+- F6 toggles frame generation; it is enabled by default, persisted in config, and cannot be changed during an active Benchmark;
+- generated slots are excluded from the optional CPU readback path;
+- Benchmark CSV records enabled state, real-frame captures, GPU draw submissions, failed passes and skipped slots.
 
-The RS shader is an independent implementation, not a copied PureScale shader. It expects two color samplers and a `FrameConfig` uniform block containing output size, interpolation alpha, cut threshold and artifact guard.
+The RS shader is original and deliberately simple. It does not contain motion vectors, depth reprojection, local disagreement rejection, or a neighborhood clamp. The GPU draw counter is incremented after the render pass closes; no completion fence is awaited.
 
-These shaders are not yet registered in a RenderPipeline, supplied with GPU targets/uniform buffers, or called from a cancellable render hook. They are source assets only. No Gradle build, shader compilation, tests, CI, APK, or device validation has been run.
+## Performance target and limits
+
+At 20 real world FPS, x3 scheduling could theoretically approach 60 render-loop slots per second if the outer loop presents both generated slots. That is a target calculation, not a measured result. GPU copy/render cost, shader-pack workload, MobileGlues behavior, vsync and frame pacing can all reduce the result. If the real world-render rate falls below 20 FPS, x3 alone cannot mathematically reach 60 output slots per second.
+
+The current implementation does **not** guarantee 60 FPS with shaders. It must be built and tested on the exact target device, Minecraft version, Fabric Loader, MobileGlues version, shader pack and render resolution before any FPS claim is made.
 
 ## Next implementation sequence
 
-1. Verify the 1.21.11 mapped level-render method signature and inject cancellable HEAD/RETURN hooks.
-2. Implement the two-target GPU snapshot ring and mobile fullscreen RenderPipeline using Minecraft's GPU abstractions; do not route the generated-frame hot path through CPU readback.
-3. Wire scheduling, freshness/reset rules, safe cancellation, and distinct real/generated/failed counters into Benchmark.
-4. Only after mobile output works, add depth reprojection, motion vectors, hand/entity masks, pacing and artifact controls.
+1. Build once the user explicitly authorizes it; resolve compile/API mismatches before device testing.
+2. Verify shader compilation and GPU target copies on MobileGlues with the user's shader pack enabled.
+3. Confirm that cancelled `renderLevel` calls still reach the outer presentation path and measure actual output cadence separately from world-render FPS.
+4. Measure GPU draw time, frame pacing, memory use and visual artifacts.
+5. Only after the color-only path is stable, add motion vectors, depth reprojection, hand/entity masks, cut detection and improved pacing.
+
+No Gradle build, Cargo build, tests, CI, APK, or device validation has been run for this source update.
