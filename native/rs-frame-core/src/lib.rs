@@ -81,17 +81,17 @@ pub unsafe extern "C" fn rsfe_measure_scene_change_u8(
     if required_len > isize::MAX as usize || pixel_count == 0 { return -2; }
     let a = slice::from_raw_parts(previous, required_len);
     let b = slice::from_raw_parts(current, required_len);
-    let mut difference_sum = 0u64;
+    let mut difference_sum = 0u128;
     let mut changed_pixels = 0u64;
     for y in 0..height {
         for x in 0..width {
             let difference = a[y * stride + x].abs_diff(b[y * stride + x]) as u64;
-            difference_sum += difference;
+            difference_sum += difference as u128;
             if difference >= pixel_threshold as u64 { changed_pixels += 1; }
         }
     }
-    *out_mean_sad = (difference_sum / pixel_count as u64).min(u32::MAX as u64) as u32;
-    *out_changed_permille = ((changed_pixels * 1000) / pixel_count as u64) as u32;
+    *out_mean_sad = (difference_sum / pixel_count as u128).min(u32::MAX as u128) as u32;
+    *out_changed_permille = ((changed_pixels as u128 * 1000) / pixel_count as u128) as u32;
     0
 }
 
