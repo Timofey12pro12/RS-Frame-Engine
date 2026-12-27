@@ -20,5 +20,9 @@ public final class EngineKeybindings {
             new KeyMapping("key.rs_frame_engine.toggle_benchmark", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, CATEGORY)
     );
 
+    public static final KeyMapping TOGGLE_CAPTURE = KeyBindingHelper.registerKeyBinding(
+            new KeyMapping("key.rs_frame_engine.toggle_capture", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, CATEGORY)
+    );
+
     private EngineKeybindings() {}
 }
