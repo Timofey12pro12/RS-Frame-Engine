@@ -21,7 +21,7 @@ The Rust reference core now includes a midpoint reconstruction routine that cons
 | F9 settings screen | HUD enable/disable, scale, opacity and position | Initial implementation, uncompiled |
 | Config persistence | Store HUD preferences | Implemented in source |
 | Renderer probe | Read active GL renderer, timer-query support, pixel-pack-buffer and sync-object prerequisites | Initial implementation; capability flags only, not capture support |
-| Completed-target diagnostics | Observe main render-target dimensions after `GameRenderer.render` returns and report PBO/fence prerequisites | Read-only diagnostics; no framebuffer readback or capture |
+| Completed-target diagnostics | Observe main render-target dimensions after `GameRenderer.render` returns and report PBO/fence prerequisites | Read-only diagnostics, separate from opt-in readback prototype |
 | GPU timer ring | Four-slot asynchronous timestamp queries around START_MAIN / END_MAIN; reports GPU main-pass milliseconds only | Implemented in source; uncompiled, unverified on target renderer |
 | Benchmark flow | One button; intro, three movement prompts, sample collection, optimization and completion | Initial implementation, uncompiled |
 | Vanilla optimizer | Conservative render distance, simulation distance and entity-distance adjustment | Initial implementation, uncompiled |
@@ -114,7 +114,7 @@ The intended mobile pipeline can use the fast estimator for a first pass, reject
 
 ## Bidirectional motion confidence
 
-The native core adds a forward/backward consistency validator. It checks that a forward vector approximately cancels the backward vector at the corresponding block and that both directional SAD scores remain under a caller-supplied threshold. The output is a byte validity mask. This is a conservative rejection signal for mismatches and some disocclusions; it is not a depth-aware occlusion model. The current midpoint reconstruction has not yet been updated to consume this mask.
+The native core adds a forward/backward consistency validator. It checks that a forward vector approximately cancels the backward vector at the corresponding block and that both directional SAD scores remain under a caller-supplied threshold. The output is a byte validity mask. This is a conservative rejection signal for mismatches and some disocclusions; it is not a depth-aware occlusion model. The mask can be applied to the forward SAD array through `rsfe_apply_motion_validity_mask_u8`; reconstruction then routes rejected blocks through its existing cross-dissolve fallback. The caller must explicitly perform this step.
 
 
 ## Native packaging boundary
@@ -122,4 +122,4 @@ The native core adds a forward/backward consistency validator. It checks that a 
 The Rust crate and its C header (ABI version 3) are currently maintained as a standalone native component. The Fabric Gradle build does not invoke Cargo, Android NDK, JNI generation, or native-library packaging. The Java capture ring therefore remains independent of the native algorithms. A future integration stage must add reproducible arm64 Android builds, load-time ABI/version checks, JNI ownership rules, and a worker-thread execution boundary before any native analysis is called from the mod.
 
 
-The validity mask can now be applied in place to the forward SAD array: rejected blocks receive the existing `u32::MAX` sentinel, which the midpoint reconstruction already interprets as an unreliable region and sends through its cross-dissolve fallback. This creates a source-level sequence of forward/backward validation → mask application → confidence-aware reconstruction without changing the existing reconstruction ABI. It is still not wired into a live frame pipeline.
+The validity mask can be applied in place to the forward SAD array: rejected blocks receive the existing `u32::MAX` sentinel, which the midpoint reconstruction interprets as unreliable and sends through its cross-dissolve fallback. This creates a source-level sequence of forward/backward validation → mask application → confidence-aware reconstruction without changing the reconstruction ABI. It is still not wired into a live frame pipeline.
