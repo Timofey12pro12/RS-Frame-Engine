@@ -51,12 +51,14 @@ public final class FrameGenerationController {
     private static boolean pipelineTried;
     private static boolean pipelineReady;
     private static boolean broken;
+    private static boolean lastRenderGenerated;
     private static String status = "ожидание двух реальных кадров";
 
     private FrameGenerationController() {}
 
     /** Called at GameRenderer HEAD. True means a generated image was drawn and vanilla rendering can be skipped. */
     public static boolean onRenderHead(Minecraft client) {
+        lastRenderGenerated = false;
         if (!EngineConfig.isFrameGenerationEnabled()) {
             generatedRemaining = 0;
             return false;
@@ -74,6 +76,7 @@ public final class FrameGenerationController {
             return false;
         }
 
+        lastRenderGenerated = true;
         generatedIndex++;
         generatedRemaining--;
         generatedFrames++;
@@ -254,6 +257,13 @@ public final class FrameGenerationController {
             status = "GPU interpolation error; disabled until F6 retry";
             return false;
         }
+    }
+
+    /** Consumed from GameRenderer.render RETURN to keep CPU readback limited to real world frames. */
+    public static boolean consumeGeneratedFrameFlag() {
+        boolean generated = lastRenderGenerated;
+        lastRenderGenerated = false;
+        return generated;
     }
 
     public static void toggle() {
