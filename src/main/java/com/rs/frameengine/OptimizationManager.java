@@ -39,6 +39,10 @@ public final class OptimizationManager {
     private static int originalSimulationDistance;
     private static double originalEntityDistance;
     private static boolean originalCompactHud;
+    private static int appliedRenderDistance;
+    private static int appliedSimulationDistance;
+    private static double appliedEntityDistance;
+    private static boolean appliedCompactHud = true;
     private static boolean snapshotAvailable;
     private static boolean sodiumConfigExisted;
     private static boolean sodiumModified;
@@ -59,6 +63,10 @@ public final class OptimizationManager {
         originalSimulationDistance = client.options.simulationDistance().get();
         originalEntityDistance = client.options.entityDistanceScaling().get();
         originalCompactHud = EngineConfig.isCompactHud();
+        appliedRenderDistance = Math.min(originalRenderDistance, 5);
+        appliedSimulationDistance = Math.min(originalSimulationDistance, 5);
+        appliedEntityDistance = Math.min(originalEntityDistance, 0.75);
+        appliedCompactHud = true;
         snapshotAvailable = true;
         sodiumConfigExisted = Files.isRegularFile(SODIUM_FILE);
         sodiumModified = false;
@@ -99,23 +107,20 @@ public final class OptimizationManager {
                 changes.add("RS Frame Engine: включён компактный HUD");
             }
 
-            int newRender = Math.min(originalRenderDistance, 5);
-            if (newRender != originalRenderDistance) {
-                client.options.renderDistance().set(newRender);
-                changes.add("Minecraft: дальность прорисовки " + originalRenderDistance + " → " + newRender);
+            if (appliedRenderDistance != originalRenderDistance) {
+                client.options.renderDistance().set(appliedRenderDistance);
+                changes.add("Minecraft: дальность прорисовки " + originalRenderDistance + " → " + appliedRenderDistance);
             }
 
-            int newSimulation = Math.min(originalSimulationDistance, 5);
-            if (newSimulation != originalSimulationDistance) {
-                client.options.simulationDistance().set(newSimulation);
-                changes.add("Minecraft: дальность симуляции " + originalSimulationDistance + " → " + newSimulation);
+            if (appliedSimulationDistance != originalSimulationDistance) {
+                client.options.simulationDistance().set(appliedSimulationDistance);
+                changes.add("Minecraft: дальность симуляции " + originalSimulationDistance + " → " + appliedSimulationDistance);
             }
 
-            double newEntity = Math.min(originalEntityDistance, 0.75);
-            if (newEntity < originalEntityDistance) {
-                client.options.entityDistanceScaling().set(newEntity);
+            if (appliedEntityDistance < originalEntityDistance) {
+                client.options.entityDistanceScaling().set(appliedEntityDistance);
                 changes.add("Minecraft: дистанция сущностей " + Math.round(originalEntityDistance * 100)
-                        + "% → " + Math.round(newEntity * 100) + "%");
+                        + "% → " + Math.round(appliedEntityDistance * 100) + "%");
             }
             client.options.save();
 
@@ -162,22 +167,43 @@ public final class OptimizationManager {
                     : Double.parseDouble(required(journal, "minecraft.entityDistance"));
             boolean compact = snapshotAvailable ? originalCompactHud
                     : Boolean.parseBoolean(required(journal, "rs.compactHud"));
+            int appliedRender = snapshotAvailable ? appliedRenderDistance
+                    : Integer.parseInt(journal.getProperty("minecraft.appliedRenderDistance", Integer.toString(render)));
+            int appliedSimulation = snapshotAvailable ? appliedSimulationDistance
+                    : Integer.parseInt(journal.getProperty("minecraft.appliedSimulationDistance", Integer.toString(simulation)));
+            double appliedEntity = snapshotAvailable ? appliedEntityDistance
+                    : Double.parseDouble(journal.getProperty("minecraft.appliedEntityDistance", Double.toString(entity)));
+            boolean appliedCompact = snapshotAvailable ? appliedCompactHud
+                    : Boolean.parseBoolean(journal.getProperty("rs.appliedCompactHud", Boolean.toString(compact)));
 
-            if (client.options.renderDistance().get() != render) {
+            int currentRender = client.options.renderDistance().get();
+            if (currentRender == appliedRender && currentRender != render) {
                 client.options.renderDistance().set(render);
                 restored.add("дальность прорисовки");
+            } else if (currentRender != render) {
+                restored.add("дальность прорисовки изменена пользователем; сохранено текущее значение");
             }
-            if (client.options.simulationDistance().get() != simulation) {
+            int currentSimulation = client.options.simulationDistance().get();
+            if (currentSimulation == appliedSimulation && currentSimulation != simulation) {
                 client.options.simulationDistance().set(simulation);
                 restored.add("дальность симуляции");
+            } else if (currentSimulation != simulation) {
+                restored.add("дальность симуляции изменена пользователем; сохранено текущее значение");
             }
-            if (Double.compare(client.options.entityDistanceScaling().get(), entity) != 0) {
+            double currentEntity = client.options.entityDistanceScaling().get();
+            if (Double.compare(currentEntity, appliedEntity) == 0
+                    && Double.compare(currentEntity, entity) != 0) {
                 client.options.entityDistanceScaling().set(entity);
                 restored.add("дистанция сущностей");
+            } else if (Double.compare(currentEntity, entity) != 0) {
+                restored.add("дистанция сущностей изменена пользователем; сохранено текущее значение");
             }
-            if (EngineConfig.isCompactHud() != compact) {
+            boolean currentCompact = EngineConfig.isCompactHud();
+            if (currentCompact == appliedCompact && currentCompact != compact) {
                 EngineConfig.setCompactHud(compact);
                 restored.add("HUD");
+            } else if (currentCompact != compact) {
+                restored.add("HUD изменён пользователем; сохранено текущее значение");
             }
             client.options.save();
 
@@ -435,7 +461,11 @@ public final class OptimizationManager {
         properties.setProperty("minecraft.renderDistance", Integer.toString(originalRenderDistance));
         properties.setProperty("minecraft.simulationDistance", Integer.toString(originalSimulationDistance));
         properties.setProperty("minecraft.entityDistance", Double.toString(originalEntityDistance));
+        properties.setProperty("minecraft.appliedRenderDistance", Integer.toString(appliedRenderDistance));
+        properties.setProperty("minecraft.appliedSimulationDistance", Integer.toString(appliedSimulationDistance));
+        properties.setProperty("minecraft.appliedEntityDistance", Double.toString(appliedEntityDistance));
         properties.setProperty("rs.compactHud", Boolean.toString(originalCompactHud));
+        properties.setProperty("rs.appliedCompactHud", Boolean.toString(appliedCompactHud));
         properties.setProperty("sodium.configExisted", Boolean.toString(sodiumConfigExisted));
         properties.setProperty("sodium.modified", Boolean.toString(sodiumModified));
         properties.setProperty("sodium.backup", sodiumBackupName);
