@@ -58,3 +58,8 @@ Source tests cover blend behavior, RGBA-to-luma conversion and padding, scene-ch
 ### `rsfe_estimate_motion_fast_u8`
 
 Uses a coarse-to-fine eight-neighbour search at descending power-of-two scales. It evaluates a bounded subset of the full search window and uses early SAD termination. It is intended as a mobile-oriented approximation and may settle in local minima or miss motion in repetitive textures. The exhaustive `rsfe_estimate_motion_u8` remains the correctness reference. Both return vectors in source-to-destination pixel offsets and per-block mean absolute difference.
+
+
+### `rsfe_validate_bidirectional_motion_u8`
+
+Consumes forward and backward block-motion fields. A block is marked valid only if both directional SAD values pass `max_sad` and the L1 round-trip vector error is within `max_roundtrip_error`. This rejects many mismatches and disocclusion candidates, but it is only a heuristic: it does not model depth, visibility, or object boundaries. The validity mask is a separate output and is not yet consumed by the midpoint reconstruction routine.
