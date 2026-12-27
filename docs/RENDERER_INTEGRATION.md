@@ -41,3 +41,9 @@ The probe is source-reviewed only. It has not been compiled or tested on the tar
 - FSR1 implementation: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gl/FSR1/FSR1.cpp
 - Framebuffer implementation notes: https://github.com/MobileGL-Dev/MobileGlues/blob/e341beb88fea57e9e4153d36efa0ba1333f77dc0/MobileGlues-cpp/gl/framebuffer.h
 - MobileGlues release information: https://github.com/MobileGL-Dev/MobileGlues-release/releases
+
+## Rust native backend feasibility
+
+Rust is a supported implementation choice for Android native libraries. The official Rust Android targets include `aarch64-linux-android`, and Android native libraries can be cross-compiled with the Android NDK and connected to Java through JNI/FFI. This makes Rust suitable for a portable CPU reference implementation, motion-estimation experiments, and native scheduling code.
+
+Rust does not by itself provide a frame-generation speedup. The dominant constraints are safe access to consecutive rendered frames, motion information, GPU execution, synchronization, memory bandwidth, and presentation timing. The current public MobileGlues integration inspected above does not expose a documented Fabric/Java frame-capture or frame-submission API. Therefore this repository must not advertise a working Rust frame generator until a supported capture/presentation bridge exists and the native backend is measured on the target device. The intended design is a Rust CPU reference backend plus a separately validated GPU/Vulkan backend where the renderer exposes a safe interop path; CPU fallback must remain optional on low-power devices.
