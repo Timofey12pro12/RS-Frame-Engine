@@ -74,12 +74,15 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 3. **First optimizer pass** — conservative Minecraft vanilla and Sodium settings with backups; not compiled or device-tested.
 4. **More mod adapters** — version detection and safe config handling.
 5. **Before/after analysis, rollback and crash recovery journal** — implemented in source; not compiled or device-validated.
-6. **Minecraft texture readback** — source-level CommandEncoder/PBO/fence prototype implemented; validate on the exact MobileGlues build and measure overhead.
-7. **Frame reconstruction and native integration** — connect captured frame pairs to the Rust/GPU motion pipeline; intermediate-frame presentation remains unimplemented.
-8. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
+6. **Minecraft texture readback** — backend-neutral CommandEncoder ring and bounded memory/rate controls exist in source; validate on the exact MobileGlues build and measure overhead.
+7. **Native bridge scaffold** — ABI-4 Java facade, checked JNI adapter, load-time ABI guard and Android CMake target exist in source; still needs ARM64 builds, packaging and launcher class-loader validation.
+8. **Worker-thread analysis pipeline** — lease captured frame pairs safely, bound the work queue, and connect luma/scene-change/motion analysis without blocking the render thread.
+9. **Frame presentation** — identify a supported MobileGlues presentation hook and only then integrate a generated-frame output path.
+10. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
+10. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
 
 No APK/JAR build has been run for these changes.
 
 ## Rust native prototype
 
-A separate Rust crate now exists at `native/rs-frame-core`. It exposes C ABI RGBA8 cross-dissolve and grayscale block-matching motion-estimation reference primitives for native-boundary experiments. It is not motion-compensated interpolation, does not capture Minecraft frames, and is not connected to the game or display pipeline. No Rust or Java build has been run.
+A separate Rust crate now exists at `native/rs-frame-core`. ABI v4 exposes RGBA-to-luma conversion, box downsampling, scene-change metrics, exhaustive and approximate block-motion estimation, bidirectional confidence validation, confidence-mask application, and experimental CPU midpoint reconstruction. A checked JNI bridge and Java facade expose these operations in source, but neither native library is built or packaged and no capture data reaches them. The CPU reconstruction is not a real-time mobile renderer and no intermediate frame is presented. No Rust, CMake, or Java build has been run.
