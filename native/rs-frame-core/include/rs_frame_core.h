@@ -84,6 +84,24 @@ int32_t rsfe_estimate_motion_u8(
 
 
 /*
+ * Approximate coarse-to-fine 8-neighbour block-motion search.
+ * Same arguments/output sizing as rsfe_estimate_motion_u8; search_radius <= 32.
+ * Faster bounded search, but may miss motion in repetitive textures/local minima.
+ */
+int32_t rsfe_estimate_motion_fast_u8(
+    const uint8_t *previous,
+    const uint8_t *current,
+    size_t width,
+    size_t height,
+    size_t stride,
+    size_t block_size,
+    size_t search_radius,
+    int16_t *out_dx,
+    int16_t *out_dy,
+    uint32_t *out_sad
+);
+
+/*
  * Experimental CPU midpoint reconstruction from an RGBA8 frame pair and
  * grayscale block-motion vectors. Image buffers share one byte stride;
  * motion_count must equal ceil(width/block_size) * ceil(height/block_size).
