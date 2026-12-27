@@ -211,14 +211,26 @@ pub unsafe extern "C" fn rsfe_interpolate_midpoint_rgba8(
             let mut vector_x = 0.0f64;
             let mut vector_y = 0.0f64;
             let mut block_error = 0.0f64;
+            let mut valid_weight = 0.0f64;
             for k in 0..4 {
                 let index = indices[k];
+                // u32::MAX marks blocks for which the motion estimator found no valid candidate.
+                if sad[index] == u32::MAX || weights[k] <= 0.0 {
+                    continue;
+                }
                 vector_x += dx[index] as f64 * weights[k];
                 vector_y += dy[index] as f64 * weights[k];
                 block_error += sad[index] as f64 * weights[k];
+                valid_weight += weights[k];
+            }
+            let motion_valid = valid_weight > 0.0;
+            if motion_valid {
+                vector_x /= valid_weight;
+                vector_y /= valid_weight;
+                block_error /= valid_weight;
             }
 
-            let sample_a = if block_error <= max_sad as f64 {
+            let sample_a = if motion_valid && block_error <= max_sad as f64 {
                 sample_rgba_bilinear(
                     a, width, height, stride,
                     x as f64 - vector_x * 0.5,
@@ -227,7 +239,7 @@ pub unsafe extern "C" fn rsfe_interpolate_midpoint_rgba8(
             } else {
                 None
             };
-            let sample_b = if block_error <= max_sad as f64 {
+            let sample_b = if motion_valid && block_error <= max_sad as f64 {
                 sample_rgba_bilinear(
                     b, width, height, stride,
                     x as f64 + vector_x * 0.5,
