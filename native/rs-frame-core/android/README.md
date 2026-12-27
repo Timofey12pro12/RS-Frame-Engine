@@ -40,7 +40,7 @@ Missing libraries, unsupported ABI, or load/link errors leave the bridge
 unavailable; Java callers receive `STATUS_UNAVAILABLE` instead of invoking
 native methods.
 
-The bridge accepts direct `ByteBuffer` instances only. Capacities, strides,
+The bridge accepts direct `ByteBuffer` instances only; Java requires position zero and limit equal to capacity because JNI reads from the direct-buffer base address. Capacities, strides,
 dimensions, alignment, and output/input overlap are checked before entering
 the Rust ABI. Motion vector and SAD buffers use native-endian int16/uint32
 layouts. Java must allocate those direct buffers with suitable alignment and
