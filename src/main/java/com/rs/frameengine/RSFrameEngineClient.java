@@ -20,6 +20,7 @@ public final class RSFrameEngineClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(MOD_ID, "performance_overlay"),
                 (graphics, deltaTracker) -> {
                     FrameTelemetry.onHudFrame();
+                    RendererProbe.captureIfNeeded();
                     FrameOverlay.render(graphics);
                 }
         );
