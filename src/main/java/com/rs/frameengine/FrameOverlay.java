@@ -69,14 +69,14 @@ public final class FrameOverlay {
         switch (BenchmarkRecorder.getStage()) {
             case INTRO -> {
                 first = "Привет! Я помощник по оптимизации.";
-                second = "Проверим Minecraft и подберём настройки.";
+                second = "Проверим Minecraft. Ну что, приступаем?";
             }
             case RUN_JUMP -> {
                 first = "Пробегись по миру вприпрыжку!";
                 second = "Выполняй задание ещё " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
             }
             case CAMERA_TURNS -> {
-                first = "Резко поворачивай камерой в разные стороны.";
+                first = "Теперь резко поворачивай камерой.";
                 second = "Продолжай ещё " + BenchmarkRecorder.getStageSecondsRemaining() + " сек.";
             }
             case WALK -> {
@@ -88,8 +88,10 @@ public final class FrameOverlay {
                 second = "Не закрывай Minecraft.";
             }
             case COMPLETE -> {
-                first = "Готово! Проверка и настройка завершены.";
-                second = BenchmarkRecorder.getLastResult();
+                first = BenchmarkRecorder.wasStoppedEarly()
+                        ? "Тест остановлен досрочно." : "Готово! Настройки оптимизированы.";
+                second = BenchmarkRecorder.wasStoppedEarly()
+                        ? "Автоматическая настройка не запускалась." : "Отчёт сохранён в папке Benchmark.";
             }
             default -> {
                 first = "Подготовка...";
