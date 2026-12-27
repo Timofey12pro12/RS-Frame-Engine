@@ -22,4 +22,4 @@ rustup target add aarch64-linux-android
 cargo build --manifest-path native/rs-frame-core/Cargo.toml --release --target aarch64-linux-android
 ```
 
-A renderer-owned capture/presentation bridge is still required. Do not call full-resolution CPU motion estimation or reconstruction synchronously on the render thread. The new FFI function declarations are in `include/rs_frame_core.h`; ABI integration and all tests remain unbuilt and unverified.
+A renderer-owned capture/presentation bridge is still required. Do not call full-resolution CPU motion estimation or reconstruction synchronously on the render thread. The C ABI contract and status codes are documented in `include/rs_frame_core.h` and `ABI.md`; ABI integration and all tests remain unbuilt and unverified.
