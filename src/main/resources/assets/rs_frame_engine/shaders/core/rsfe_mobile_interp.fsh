@@ -2,10 +2,10 @@
 
 uniform sampler2D FramePrevious;
 uniform sampler2D FrameCurrent;
-uniform vec2 FrameSize;
-uniform float FrameAlpha;
-uniform float CutThreshold;
-uniform float ArtifactGuard;
+layout(std140) uniform FrameConfig {
+    vec4 SizeAlpha; // xy = output size, z = interpolation alpha, w = cut threshold
+    vec4 Controls;  // x = artifact guard
+};
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -19,20 +19,20 @@ void main() {
     vec3 previousColor = texture(FramePrevious, uv).rgb;
     vec3 currentColor = texture(FrameCurrent, uv).rgb;
 
-    float alpha = clamp(FrameAlpha, 0.0, 1.0);
+    float alpha = clamp(SizeAlpha.z, 0.0, 1.0);
     float lumaDelta = abs(luminance(previousColor) - luminance(currentColor));
     float chromaDelta = length(previousColor - currentColor) * 0.577350269;
 
     // A hard scene cut or a large local disagreement should not be double-exposed.
     // Keep the nearer real endpoint in those regions.
     float disagreement = max(lumaDelta, chromaDelta);
-    if (disagreement >= max(CutThreshold, 0.001)) {
+    if (disagreement >= max(SizeAlpha.w, 0.001)) {
         vec3 endpoint = alpha < 0.5 ? previousColor : currentColor;
         fragColor = vec4(endpoint, 1.0);
         return;
     }
 
-    vec2 texel = 1.0 / max(FrameSize, vec2(1.0));
+    vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
     vec3 lo = currentColor;
     vec3 hi = currentColor;
     for (int y = -1; y <= 1; y++) {
@@ -46,7 +46,7 @@ void main() {
     }
 
     vec3 blended = mix(previousColor, currentColor, alpha);
-    float guard = clamp(ArtifactGuard, 0.0, 1.0);
+    float guard = clamp(Controls.x, 0.0, 1.0);
     blended = clamp(blended, mix(lo, (lo + hi) * 0.5, guard * 0.35),
                     mix(hi, (lo + hi) * 0.5, guard * 0.35));
     fragColor = vec4(blended, 1.0);
