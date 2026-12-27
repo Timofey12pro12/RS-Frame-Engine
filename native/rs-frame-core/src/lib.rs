@@ -4,7 +4,7 @@
 use core::slice;
 
 #[no_mangle]
-pub extern "C" fn rsfe_core_abi_version() -> u32 { 2 }
+pub extern "C" fn rsfe_core_abi_version() -> u32 { 3 }
 
 /// Blend two RGBA8 images. pixel_count is pixels, not bytes.
 /// Returns 0 on success, -1 for null pointers, -2 on size overflow.
@@ -33,6 +33,67 @@ pub unsafe extern "C" fn rsfe_blend_rgba8(
     0
 }
 
+
+
+/// Convert RGBA8 pixels to an 8-bit luma plane using integer BT.601-like weights.
+/// Independent byte strides are supported; output padding is left untouched.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_rgba8_to_luma_u8(
+    rgba: *const u8, width: usize, height: usize, rgba_stride: usize,
+    luma: *mut u8, luma_stride: usize,
+) -> i32 {
+    if rgba.is_null() || luma.is_null() { return -1; }
+    if width == 0 || height == 0 || width > isize::MAX as usize || height > isize::MAX as usize { return -2; }
+    let Some(rgba_row_bytes) = width.checked_mul(4) else { return -2; };
+    if rgba_stride < rgba_row_bytes || luma_stride < width
+        || rgba_stride > isize::MAX as usize || luma_stride > isize::MAX as usize { return -2; }
+    let Some(input_len) = rgba_stride.checked_mul(height) else { return -2; };
+    let Some(output_len) = luma_stride.checked_mul(height) else { return -2; };
+    if input_len > isize::MAX as usize || output_len > isize::MAX as usize { return -2; }
+    let input = slice::from_raw_parts(rgba, input_len);
+    let output = slice::from_raw_parts_mut(luma, output_len);
+    for y in 0..height {
+        for x in 0..width {
+            let offset = y * rgba_stride + x * 4;
+            let red = input[offset] as u32;
+            let green = input[offset + 1] as u32;
+            let blue = input[offset + 2] as u32;
+            output[y * luma_stride + x] = ((54 * red + 183 * green + 19 * blue) >> 8) as u8;
+        }
+    }
+    0
+}
+
+/// Calculate global mean absolute luma difference and the changed-pixel ratio.
+/// out_changed_permille is in 0..=1000; pixel_threshold must be 1..=255.
+#[no_mangle]
+pub unsafe extern "C" fn rsfe_measure_scene_change_u8(
+    previous: *const u8, current: *const u8,
+    width: usize, height: usize, stride: usize, pixel_threshold: u8,
+    out_mean_sad: *mut u32, out_changed_permille: *mut u32,
+) -> i32 {
+    if previous.is_null() || current.is_null() || out_mean_sad.is_null() || out_changed_permille.is_null() { return -1; }
+    if width == 0 || height == 0 || stride < width || pixel_threshold == 0
+        || width > isize::MAX as usize || height > isize::MAX as usize
+        || stride > isize::MAX as usize { return -2; }
+    let Some(required_len) = stride.checked_mul(height) else { return -2; };
+    let Some(pixel_count) = width.checked_mul(height) else { return -2; };
+    if required_len > isize::MAX as usize || pixel_count == 0 { return -2; }
+    let a = slice::from_raw_parts(previous, required_len);
+    let b = slice::from_raw_parts(current, required_len);
+    let mut difference_sum = 0u64;
+    let mut changed_pixels = 0u64;
+    for y in 0..height {
+        for x in 0..width {
+            let difference = a[y * stride + x].abs_diff(b[y * stride + x]) as u64;
+            difference_sum += difference;
+            if difference >= pixel_threshold as u64 { changed_pixels += 1; }
+        }
+    }
+    *out_mean_sad = (difference_sum / pixel_count as u64).min(u32::MAX as u64) as u32;
+    *out_changed_permille = ((changed_pixels * 1000) / pixel_count as u64) as u32;
+    0
+}
 
 /// Estimate integer block motion from previous to current grayscale frames.
 ///
@@ -307,6 +368,46 @@ fn sample_rgba_bilinear(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn converts_rgba_to_luma_and_preserves_padding() {
+        let rgba = [255u8,0,0,255, 0,255,0,255, 99,99,99,99,
+                    0,0,255,255, 255,255,255,255, 88,88,88,88];
+        let mut luma = [77u8; 6];
+        let status = unsafe { rsfe_rgba8_to_luma_u8(rgba.as_ptr(), 2, 2, 12, luma.as_mut_ptr(), 3) };
+        assert_eq!(status, 0);
+        assert_eq!(luma, [53,182,77,18,255,77]);
+    }
+
+    #[test]
+    fn scene_change_reports_mean_and_changed_pixel_ratio() {
+        let previous = [10u8,10,10,10,200,200];
+        let current = [10u8,20,40,10,200,0];
+        let mut mean = 0u32;
+        let mut changed = 0u32;
+        let status = unsafe { rsfe_measure_scene_change_u8(previous.as_ptr(), current.as_ptr(), 3, 2, 3, 10, &mut mean, &mut changed) };
+        assert_eq!(status, 0);
+        assert_eq!(mean, 25);
+        assert_eq!(changed, 333);
+    }
+
+    #[test]
+    fn rejects_invalid_luma_stride_before_dereferencing() {
+        let input = 1usize as *const u8;
+        let output = 1usize as *mut u8;
+        let status = unsafe { rsfe_rgba8_to_luma_u8(input, 4, 2, 15, output, 4) };
+        assert_eq!(status, -2);
+    }
+
+    #[test]
+    fn rejects_zero_scene_change_threshold() {
+        let input = [0u8; 4];
+        let mut mean = 0u32;
+        let mut changed = 0u32;
+        let status = unsafe { rsfe_measure_scene_change_u8(input.as_ptr(), input.as_ptr(), 2, 2, 2, 0, &mut mean, &mut changed) };
+        assert_eq!(status, -2);
+    }
+
+
     #[test]
     fn reports_current_abi_version() {
         assert_eq!(rsfe_core_abi_version(), 2);
