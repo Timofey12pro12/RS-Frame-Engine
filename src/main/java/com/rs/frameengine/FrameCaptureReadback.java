@@ -49,7 +49,7 @@ public final class FrameCaptureReadback {
     /** Called after GameRenderer has completed world + GUI composition. */
     public static void captureCompletedRender(Minecraft client) {
         if (!EngineConfig.isFrameCaptureEnabled() || client == null || client.noRender
-                || client.level == null || client.player == null) {
+                || client.level == null || client.player == null || client.screen != null) {
             return;
         }
         if (!RendererProbe.isPixelPackBufferAvailable() || !RendererProbe.isSyncObjectsAvailable()) {
@@ -230,9 +230,11 @@ public final class FrameCaptureReadback {
     }
 
     /** Releases idle buffers after capture is disabled. Pending callbacks own their slots. */
-    public static void tick() {
-        if (EngineConfig.isFrameCaptureEnabled() || hasPendingSlots() || ownerDevice == null
-                || !RenderSystem.isOnRenderThread()) {
+    public static void tick(Minecraft client) {
+        boolean gameplayUnavailable = client == null || client.noRender
+                || client.level == null || client.player == null;
+        if ((EngineConfig.isFrameCaptureEnabled() && !gameplayUnavailable)
+                || hasPendingSlots() || ownerDevice == null || !RenderSystem.isOnRenderThread()) {
             return;
         }
         GpuDevice current = RenderSystem.tryGetDevice();
