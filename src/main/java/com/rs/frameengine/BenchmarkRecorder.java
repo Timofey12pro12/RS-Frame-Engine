@@ -570,7 +570,7 @@ public final class BenchmarkRecorder {
                     .append("capture_failed_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getFailedFrames() - captureFailedAtBenchmarkStart)).append('\n')
                     .append("capture_map_copy_samples_during_benchmark,").append(Math.max(0L, FrameCaptureReadback.getMapCopySamples() - captureMapCopySamplesAtBenchmarkStart)).append('\n')
                     .append("capture_map_copy_total_ms_during_benchmark,").append(String.format(Locale.ROOT, "%.3f", Math.max(0L, FrameCaptureReadback.getMapCopyTotalNanos() - captureMapCopyTotalNanosAtBenchmarkStart) / 1_000_000.0)).append('\n')
-                    .append("capture_map_copy_average_ms_during_benchmark,").append(String.format(Locale.ROOT, "%.3f", FrameCaptureReadback.getAverageMapCopyMs())).append('\n')
+                    .append("capture_map_copy_average_ms_during_benchmark,").append(formatCaptureMapCopyAverage()).append('\n')
                     .append("capture_map_copy_max_ms_at_report,").append(String.format(Locale.ROOT, "%.3f", FrameCaptureReadback.getMaxMapCopyMs())).append('\n')
                     .append("capture_frame_pair_ready_at_report,").append(FrameCaptureReadback.hasFramePair()).append('\n')
                     .append("baseline_gpu_main_average_ms,").append(formatAverage(baselineGpuMainMs)).append('\n')
@@ -648,6 +648,14 @@ public final class BenchmarkRecorder {
             csv.append(phase).append(',').append(i + 1).append(',')
                     .append(String.format(Locale.ROOT, "%.4f", values.get(i))).append('\n');
         }
+    }
+
+    private static String formatCaptureMapCopyAverage() {
+        long samples = Math.max(0L,
+                FrameCaptureReadback.getMapCopySamples() - captureMapCopySamplesAtBenchmarkStart);
+        long nanos = Math.max(0L,
+                FrameCaptureReadback.getMapCopyTotalNanos() - captureMapCopyTotalNanosAtBenchmarkStart);
+        return String.format(Locale.ROOT, "%.3f", samples == 0L ? 0.0 : nanos / (double) samples / 1_000_000.0);
     }
 
     private static String formatAverage(List<Double> values) {
