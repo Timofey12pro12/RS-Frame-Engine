@@ -563,7 +563,7 @@ public final class BenchmarkRecorder {
                             ? String.format(Locale.ROOT, "%.3f", ((optimizedFps - baselineFps) / baselineFps) * 100.0) : "n/a").append('\n')
                     .append("one_percent_low_change_percent,").append(baselineOnePercentLow > 0.0 && verificationOnePercentLow > 0.0
                             ? String.format(Locale.ROOT, "%.3f", ((verificationOnePercentLow - baselineOnePercentLow) / baselineOnePercentLow) * 100.0) : "n/a").append('\n')
-                    .append("measurement_source,minecraft_hud_render_callback\n")
+                    .append("measurement_source,minecraft_game_renderer_render_return\n")
                     .append("captured_frame_intervals,").append(samples.size()).append('\n')
                     .append("average_fps,").append(String.format(Locale.ROOT, "%.3f", fps)).append('\n')
                     .append("one_percent_low_fps,").append(String.format(Locale.ROOT, "%.3f", onePercentLow)).append('\n')
