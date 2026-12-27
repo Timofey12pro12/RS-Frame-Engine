@@ -56,7 +56,7 @@ public final class FrameGenerationController {
 
     private FrameGenerationController() {}
 
-    /** Called at GameRenderer HEAD. True means a generated image was drawn and vanilla rendering can be skipped. */
+    /** Called at GameRenderer.renderLevel HEAD. True means a generated image was drawn and vanilla rendering can be skipped. */
     public static boolean onRenderHead(Minecraft client) {
         lastRenderGenerated = false;
         if (!EngineConfig.isFrameGenerationEnabled()) {
@@ -84,7 +84,7 @@ public final class FrameGenerationController {
         return true;
     }
 
-    /** Called at GameRenderer RETURN, after a real game frame has completed. */
+    /** Called at GameRenderer.renderLevel RETURN, after a real world frame has completed. */
     public static void onRealFrameCompleted(Minecraft client) {
         if (!EngineConfig.isFrameGenerationEnabled() || !validGameplayContext(client) || broken) {
             resetHistory();
