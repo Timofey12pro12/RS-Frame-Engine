@@ -48,10 +48,12 @@ Generated and output FPS remain marked unavailable because no generation backend
 ## Initial benchmark scenarios
 
 - Running with jumps.
-- Fast repeated camera turns for 15 seconds.
+- Fast repeated camera turns for 20 seconds.
 - Slow walking.
 
-Each scenario is measured separately: average frametime, 1%/0.1% lows, frame-time variance, missed presentation deadlines, and thermal state where exposed.
+Each scenario runs for 20 seconds and is started/stopped with F8 or from the F9 settings screen. The HUD displays the active movement prompt and remaining time. CSV reports are written to `config/rs-frame-engine/benchmarks/` and include each captured frame interval, average FPS, approximate 1% low, p95/p99 frametime, min/max and hitch count (intervals ≥50 ms).
+
+The recorder samples intervals between Minecraft HUD render callbacks, not actual display-present timestamps. It does not yet measure 0.1% low, missed presentation deadlines, thermal state or GPU utilization. For comparisons, keep the world, view distance, shader settings, camera path and thermal conditions as similar as possible.
 
 ## Build
 
