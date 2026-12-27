@@ -282,6 +282,16 @@ public final class FrameGenerationController {
         pipelineTried = false;
         pipelineReady = false;
         resetHistory();
+        if (!enabled) {
+            if (frameA != null) frameA.destroyBuffers();
+            if (frameB != null) frameB.destroyBuffers();
+            frameA = null;
+            frameB = null;
+            if (frameConfig != null && !frameConfig.isClosed()) frameConfig.close();
+            frameConfig = null;
+            width = 0;
+            height = 0;
+        }
         status = enabled ? "включено • накопление двух кадров" : "выключено";
     }
 
