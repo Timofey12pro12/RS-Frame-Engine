@@ -247,7 +247,7 @@ public final class EngineSettingsScreen extends Screen {
                 center, 194, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "READBACK MEM: "
                         + Math.round(FrameCaptureReadback.getAllocatedBufferBytes() / 1024.0 / 1024.0)
-                        + " / 48 MiB • 3 GPU + 2 CPU buffers",
+                        + " / 48 MiB • " + FrameCaptureReadback.getAdaptiveCaptureRateLimitFps() + " FPS cap",
                 center, 208, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "F8 — переключить GPU Readback",
                 center, 222, 0xFFCCCCCC);
