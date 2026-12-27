@@ -5,6 +5,10 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.reflect.Field;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -12,31 +16,41 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 /**
- * Conservative, reversible optimization pass.
- * Unknown mod configs are deliberately left untouched.
+ * Conservative optimization transaction.
+ * The original values are journaled before any setting is changed, so a crash
+ * during Benchmark can be recovered on the next client launch.
  */
 public final class OptimizationManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
-
-    private OptimizationManager() {}
+    private static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir();
+    private static final Path BACKUP_DIR = CONFIG_DIR.resolve("rs-frame-engine").resolve("backups");
+    private static final Path PENDING_FILE = CONFIG_DIR.resolve("rs-frame-engine")
+            .resolve("pending-rollback.properties");
+    private static final Path SODIUM_FILE = CONFIG_DIR.resolve("sodium-options.json");
 
     private static int originalRenderDistance;
     private static int originalSimulationDistance;
     private static double originalEntityDistance;
     private static boolean originalCompactHud;
     private static boolean snapshotAvailable;
+    private static boolean sodiumConfigExisted;
+    private static boolean sodiumModified;
+    private static boolean transactionPending;
+    private static String sodiumBackupName = "";
     private static final List<RuntimeBooleanSnapshot> RUNTIME_SODIUM_SNAPSHOT = new ArrayList<>();
     private static Object sodiumOptionsObject;
-    private static byte[] sodiumConfigBytes;
-    private static Path sodiumConfigPath;
 
-    private record RuntimeBooleanSnapshot(Object target, java.lang.reflect.Field field, boolean value) {}
+    private record RuntimeBooleanSnapshot(
+            Object target, Field field, String fieldName, boolean value) {}
+
+    private OptimizationManager() {}
 
     public static String apply(Minecraft client) {
         List<String> changes = new ArrayList<>();
@@ -45,65 +59,74 @@ public final class OptimizationManager {
         originalEntityDistance = client.options.entityDistanceScaling().get();
         originalCompactHud = EngineConfig.isCompactHud();
         snapshotAvailable = true;
+        sodiumConfigExisted = Files.isRegularFile(SODIUM_FILE);
+        sodiumModified = false;
+        transactionPending = false;
+        sodiumBackupName = "";
         RUNTIME_SODIUM_SNAPSHOT.clear();
         sodiumOptionsObject = null;
-        sodiumConfigBytes = null;
-        sodiumConfigPath = FabricLoader.getInstance().getConfigDir().resolve("sodium-options.json");
-        if (Files.isRegularFile(sodiumConfigPath)) {
-            try { sodiumConfigBytes = Files.readAllBytes(sodiumConfigPath); }
-            catch (IOException exception) {
-                RSFrameEngineClient.LOGGER.warn("Could not snapshot Sodium config for rollback", exception);
-            }
-        }
-        Path backupDir = FabricLoader.getInstance().getConfigDir()
-                .resolve("rs-frame-engine").resolve("backups");
         String stamp = LocalDateTime.now().format(STAMP);
 
         try {
-            Files.createDirectories(backupDir);
-            Path engineConfig = FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine.properties");
+            if (Files.exists(PENDING_FILE)) {
+                return "Найдена незавершённая транзакция. Сначала требуется восстановление исходных настроек.";
+            }
+            Files.createDirectories(BACKUP_DIR);
+
+            Path engineConfig = CONFIG_DIR.resolve("rs-frame-engine.properties");
             if (Files.exists(engineConfig)) {
-                Files.copy(engineConfig, backupDir.resolve("rs-frame-engine-" + stamp + ".properties"),
+                Files.copy(engineConfig, BACKUP_DIR.resolve("rs-frame-engine-" + stamp + ".properties"),
                         StandardCopyOption.REPLACE_EXISTING);
             }
+            Path vanillaOptions = FabricLoader.getInstance().getGameDir().resolve("options.txt");
+            if (Files.exists(vanillaOptions)) {
+                Files.copy(vanillaOptions, BACKUP_DIR.resolve("options-" + stamp + ".txt"),
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (sodiumConfigExisted) {
+                sodiumBackupName = "sodium-options-" + stamp + ".json";
+                Files.copy(SODIUM_FILE, BACKUP_DIR.resolve(sodiumBackupName),
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            // This durable journal must exist before the first live setting is changed.
+            writePendingJournal();
+            transactionPending = true;
+
             if (!EngineConfig.isCompactHud()) {
                 EngineConfig.setCompactHud(true);
                 changes.add("RS Frame Engine: включён компактный HUD");
             }
-            Path vanillaOptions = FabricLoader.getInstance().getGameDir().resolve("options.txt");
-            if (Files.exists(vanillaOptions)) {
-                Files.copy(vanillaOptions, backupDir.resolve("options-" + stamp + ".txt"),
-                        StandardCopyOption.REPLACE_EXISTING);
-            }
 
-            int oldRender = client.options.renderDistance().get();
-            int newRender = Math.min(oldRender, 5);
-            if (newRender != oldRender) {
+            int newRender = Math.min(originalRenderDistance, 5);
+            if (newRender != originalRenderDistance) {
                 client.options.renderDistance().set(newRender);
-                changes.add("Minecraft: дальность прорисовки " + oldRender + " → " + newRender);
+                changes.add("Minecraft: дальность прорисовки " + originalRenderDistance + " → " + newRender);
             }
 
-            int oldSimulation = client.options.simulationDistance().get();
-            int newSimulation = Math.min(oldSimulation, 5);
-            if (newSimulation != oldSimulation) {
+            int newSimulation = Math.min(originalSimulationDistance, 5);
+            if (newSimulation != originalSimulationDistance) {
                 client.options.simulationDistance().set(newSimulation);
-                changes.add("Minecraft: дальность симуляции " + oldSimulation + " → " + newSimulation);
+                changes.add("Minecraft: дальность симуляции " + originalSimulationDistance + " → " + newSimulation);
             }
 
-            double oldEntity = client.options.entityDistanceScaling().get();
-            double newEntity = Math.min(oldEntity, 0.75);
-            if (newEntity < oldEntity) {
+            double newEntity = Math.min(originalEntityDistance, 0.75);
+            if (newEntity < originalEntityDistance) {
                 client.options.entityDistanceScaling().set(newEntity);
-                changes.add("Minecraft: дистанция сущностей " + Math.round(oldEntity * 100) + "% → "
-                        + Math.round(newEntity * 100) + "%");
+                changes.add("Minecraft: дистанция сущностей " + Math.round(originalEntityDistance * 100)
+                        + "% → " + Math.round(newEntity * 100) + "%");
             }
             client.options.save();
 
-            String sodium = applySodiumConfig(client, backupDir, stamp);
+            String sodium = applySodiumConfig(client);
             if (!sodium.isEmpty()) changes.add(sodium);
         } catch (Exception exception) {
-            RSFrameEngineClient.LOGGER.warn("Automatic optimization pass was partially applied", exception);
-            changes.add("Часть настроек не удалось применить: " + exception.getClass().getSimpleName());
+            RSFrameEngineClient.LOGGER.warn("Automatic optimization transaction failed", exception);
+            String rollbackResult = transactionPending
+                    ? rollback(client)
+                    : "Откат не требовался: изменения ещё не начинались";
+            changes.add("Ошибка оптимизации: " + exception.getClass().getSimpleName()
+                    + "; " + rollbackResult);
         }
 
         if (changes.isEmpty()) {
@@ -113,67 +136,139 @@ public final class OptimizationManager {
     }
 
     /**
-     * Restores only values this optimizer changed. Unknown mod settings are never touched.
-     * Called automatically when the matched verification pass regresses materially.
+     * Restore values changed by this optimizer. The source can be the current
+     * process snapshot or the durable journal left by an interrupted session.
      */
     public static String rollback(Minecraft client) {
-        if (!snapshotAvailable) return "Откат недоступен: снимок исходных настроек отсутствует";
+        if (!snapshotAvailable && !Files.isRegularFile(PENDING_FILE)) {
+            return "Откат недоступен: активная транзакция не найдена";
+        }
+
         List<String> restored = new ArrayList<>();
+        Properties journal = new Properties();
         try {
-            if (client.options.renderDistance().get() != originalRenderDistance) {
-                client.options.renderDistance().set(originalRenderDistance);
+            if (Files.isRegularFile(PENDING_FILE)) {
+                try (InputStream input = Files.newInputStream(PENDING_FILE)) {
+                    journal.load(input);
+                }
+            }
+
+            int render = snapshotAvailable ? originalRenderDistance
+                    : Integer.parseInt(required(journal, "minecraft.renderDistance"));
+            int simulation = snapshotAvailable ? originalSimulationDistance
+                    : Integer.parseInt(required(journal, "minecraft.simulationDistance"));
+            double entity = snapshotAvailable ? originalEntityDistance
+                    : Double.parseDouble(required(journal, "minecraft.entityDistance"));
+            boolean compact = snapshotAvailable ? originalCompactHud
+                    : Boolean.parseBoolean(required(journal, "rs.compactHud"));
+
+            if (client.options.renderDistance().get() != render) {
+                client.options.renderDistance().set(render);
                 restored.add("дальность прорисовки");
             }
-            if (client.options.simulationDistance().get() != originalSimulationDistance) {
-                client.options.simulationDistance().set(originalSimulationDistance);
+            if (client.options.simulationDistance().get() != simulation) {
+                client.options.simulationDistance().set(simulation);
                 restored.add("дальность симуляции");
             }
-            if (Double.compare(client.options.entityDistanceScaling().get(), originalEntityDistance) != 0) {
-                client.options.entityDistanceScaling().set(originalEntityDistance);
+            if (Double.compare(client.options.entityDistanceScaling().get(), entity) != 0) {
+                client.options.entityDistanceScaling().set(entity);
                 restored.add("дистанция сущностей");
             }
-            if (EngineConfig.isCompactHud() != originalCompactHud) {
-                EngineConfig.setCompactHud(originalCompactHud);
+            if (EngineConfig.isCompactHud() != compact) {
+                EngineConfig.setCompactHud(compact);
                 restored.add("HUD");
             }
             client.options.save();
 
-            if (sodiumConfigBytes != null && sodiumConfigPath != null) {
-                Files.write(sodiumConfigPath, sodiumConfigBytes);
+            boolean runtimeRestored = restoreRuntimeSodium(journal);
+            boolean configExisted = snapshotAvailable
+                    ? sodiumConfigExisted
+                    : Boolean.parseBoolean(journal.getProperty("sodium.configExisted", "false"));
+            boolean configModified = sodiumModified
+                    || Boolean.parseBoolean(journal.getProperty("sodium.modified", "false"));
+
+            if (configExisted) {
+                byte[] originalBytes = null;
+                if (snapshotAvailable && sodiumConfigExisted) {
+                    // Prefer the exact bytes captured before the optimization pass.
+                    Path backup = safeSodiumBackupPath(journal.getProperty("sodium.backup", sodiumBackupName));
+                    if (backup != null && Files.isRegularFile(backup)) {
+                        originalBytes = Files.readAllBytes(backup);
+                    }
+                } else {
+                    Path backup = safeSodiumBackupPath(journal.getProperty("sodium.backup", ""));
+                    if (backup != null && Files.isRegularFile(backup)) {
+                        originalBytes = Files.readAllBytes(backup);
+                    }
+                }
+                if (originalBytes == null) {
+                    throw new IOException("Оригинальная резервная копия Sodium не найдена");
+                }
+                Files.write(SODIUM_FILE, originalBytes);
                 restored.add("конфиг Sodium");
+            } else if (configModified) {
+                Files.deleteIfExists(SODIUM_FILE);
+                restored.add("новый конфиг Sodium удалён");
             }
-            if (sodiumOptionsObject != null && !RUNTIME_SODIUM_SNAPSHOT.isEmpty()) {
-                for (RuntimeBooleanSnapshot item : RUNTIME_SODIUM_SNAPSHOT) {
-                    item.field().setBoolean(item.target(), item.value());
-                }
-                Class<?> optionsClass = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions");
-                optionsClass.getMethod("writeToDisk", optionsClass).invoke(null, sodiumOptionsObject);
-                if (client.levelRenderer != null) {
-                    try { client.levelRenderer.getClass().getMethod("allChanged").invoke(client.levelRenderer); }
-                    catch (ReflectiveOperationException ignored) { }
-                }
-                restored.add("активные параметры Sodium");
+            if (runtimeRestored) restored.add("активные параметры Sodium");
+
+            // The JSON is restored after writing the runtime object, preserving its exact original bytes.
+            Files.deleteIfExists(PENDING_FILE);
+            clearMemorySnapshot();
+            if (!runtimeRestored && journal.stringPropertyNames().stream()
+                    .anyMatch(key -> key.startsWith("sodium.runtime."))) {
+                restored.add("параметры Sodium восстановлены на диске; для применения может понадобиться перезапуск");
             }
-            snapshotAvailable = false;
-            return restored.isEmpty() ? "Откат: изменённых значений не найдено"
+            return restored.isEmpty() ? "Откат выполнен: исходные значения уже были установлены"
                     : "Откат выполнен: " + String.join(", ", restored);
         } catch (Exception exception) {
-            RSFrameEngineClient.LOGGER.warn("Automatic optimization rollback was incomplete", exception);
-            return "Откат выполнен частично; ошибка: " + exception.getClass().getSimpleName();
+            RSFrameEngineClient.LOGGER.warn("Optimization rollback/recovery was incomplete", exception);
+            return "Откат не завершён; журнал сохранён для повторного восстановления: "
+                    + exception.getClass().getSimpleName();
         }
     }
 
-    private static String applySodiumConfig(Minecraft client, Path backupDir, String stamp) throws IOException {
-        Path file = FabricLoader.getInstance().getConfigDir().resolve("sodium-options.json");
-        if (!Files.isRegularFile(file)) return "";
+    /** Recover an optimization left pending by a crash, force-stop or device reboot. */
+    public static String recoverPendingRollback(Minecraft client) {
+        if (!Files.isRegularFile(PENDING_FILE)) return "";
+        snapshotAvailable = false;
+        sodiumModified = false;
+        sodiumConfigExisted = false;
+        RUNTIME_SODIUM_SNAPSHOT.clear();
+        sodiumOptionsObject = null;
+        RSFrameEngineClient.LOGGER.warn("Found an unfinished RS Frame Engine optimization transaction; restoring it.");
+        return rollback(client);
+    }
 
-        Files.copy(file, backupDir.resolve("sodium-options-" + stamp + ".json"),
-                StandardCopyOption.REPLACE_EXISTING);
+    /** Mark the matched before/after pass as accepted and discard the recovery journal. */
+    public static String commit() {
+        try {
+            Files.deleteIfExists(PENDING_FILE);
+            clearMemorySnapshot();
+            return "Транзакция оптимизации подтверждена";
+        } catch (IOException exception) {
+            RSFrameEngineClient.LOGGER.warn("Could not finalize RS Frame Engine optimization transaction", exception);
+            return "Не удалось удалить журнал; при следующем запуске настройки могут быть восстановлены";
+        }
+    }
+
+    private static void clearMemorySnapshot() {
+        snapshotAvailable = false;
+        transactionPending = false;
+        sodiumModified = false;
+        sodiumConfigExisted = false;
+        sodiumBackupName = "";
+        sodiumOptionsObject = null;
+        RUNTIME_SODIUM_SNAPSHOT.clear();
+    }
+
+    private static String applySodiumConfig(Minecraft client) throws IOException {
+        if (!Files.isRegularFile(SODIUM_FILE)) return "";
 
         String runtimeResult = tryApplyLoadedSodiumOptions(client);
         if (runtimeResult != null) return runtimeResult;
 
-        String source = Files.readString(file);
+        String source = Files.readString(SODIUM_FILE);
         JsonObject root;
         try {
             root = JsonParser.parseString(source).getAsJsonObject();
@@ -195,13 +290,15 @@ public final class OptimizationManager {
         modified |= setTrueIfPresent(quality, "use_closest_point_entity_sort", changed, "сортировка сущностей");
 
         if (!modified) return "Sodium: подходящие известные параметры уже включены или отсутствуют";
-        Files.writeString(file, GSON.toJson(root));
+        sodiumModified = true;
+        writePendingJournal();
+        Files.writeString(SODIUM_FILE, GSON.toJson(root));
         return "Sodium: конфиг сохранён (" + String.join(", ", changed)
                 + "); если игра не подхватит изменения, потребуется перезапуск";
     }
 
     /**
-     * Uses Sodium's public runtime options object without a compile-time Sodium dependency.
+     * Uses Sodium's runtime options object without a compile-time Sodium dependency.
      * Returns null when this Sodium version does not expose the expected API.
      */
     private static String tryApplyLoadedSodiumOptions(Minecraft client) {
@@ -235,7 +332,7 @@ public final class OptimizationManager {
                     // Some Sodium settings take effect only after a restart on this version.
                 }
             }
-            return "Sodium: применено в памяти и сохранено (" + String.join(", ") + ")"
+            return "Sodium: применено в памяти и сохранено (" + String.join(", ", changed) + ")"
                     + (rendererReloaded ? "; рендерер обновлён" : "; отдельным параметрам может понадобиться перезапуск");
         } catch (ReflectiveOperationException | LinkageError exception) {
             RSFrameEngineClient.LOGGER.info("Loaded Sodium runtime API unavailable; trying guarded config-file adapter.");
@@ -246,18 +343,111 @@ public final class OptimizationManager {
     private static void setRuntimeBoolean(Object target, String fieldName, List<String> changed,
                                           boolean[] recognized, String label) throws ReflectiveOperationException {
         try {
-            java.lang.reflect.Field field = target.getClass().getField(fieldName);
+            Field field = target.getClass().getField(fieldName);
             if (field.getType() != boolean.class) return;
             recognized[0] = true;
             boolean previous = field.getBoolean(target);
             if (!previous) {
-                RUNTIME_SODIUM_SNAPSHOT.add(new RuntimeBooleanSnapshot(target, field, previous));
+                RUNTIME_SODIUM_SNAPSHOT.add(new RuntimeBooleanSnapshot(target, field, fieldName, previous));
+                sodiumModified = true;
+                try {
+                    writePendingJournal();
+                } catch (IOException exception) {
+                    RUNTIME_SODIUM_SNAPSHOT.remove(RUNTIME_SODIUM_SNAPSHOT.size() - 1);
+                    sodiumModified = !RUNTIME_SODIUM_SNAPSHOT.isEmpty();
+                    throw new ReflectiveOperationException("Could not persist Sodium rollback journal", exception);
+                }
                 field.setBoolean(target, true);
                 changed.add(label);
             }
         } catch (NoSuchFieldException ignored) {
             // Field not present in this Sodium release; leave it untouched.
         }
+    }
+
+    private static boolean restoreRuntimeSodium(Properties journal) {
+        List<RuntimeBooleanSnapshot> snapshots = new ArrayList<>(RUNTIME_SODIUM_SNAPSHOT);
+        if (snapshots.isEmpty()) {
+            for (String key : journal.stringPropertyNames()) {
+                if (!key.startsWith("sodium.runtime.")) continue;
+                String name = key.substring("sodium.runtime.".length());
+                snapshots.add(new RuntimeBooleanSnapshot(null, null, name,
+                        Boolean.parseBoolean(journal.getProperty(key))));
+            }
+        }
+        if (snapshots.isEmpty()) return false;
+
+        try {
+            Object options = sodiumOptionsObject;
+            if (options == null) {
+                Class<?> sodiumClientClass = Class.forName("net.caffeinemc.mods.sodium.client.SodiumClientMod");
+                options = sodiumClientClass.getMethod("options").invoke(null);
+                sodiumOptionsObject = options;
+            }
+            Object performance = options.getClass().getField("performance").get(options);
+            Object quality = options.getClass().getField("quality").get(options);
+            for (RuntimeBooleanSnapshot item : snapshots) {
+                Field field = item.field();
+                if (field == null) {
+                    try { field = performance.getClass().getField(item.fieldName()); }
+                    catch (NoSuchFieldException ignored) {
+                        field = quality.getClass().getField(item.fieldName());
+                    }
+                }
+                Object target = item.target() != null ? item.target()
+                        : (field.getDeclaringClass().isInstance(performance) ? performance : quality);
+                field.setBoolean(target, item.value());
+            }
+            Class<?> optionsClass = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions");
+            optionsClass.getMethod("writeToDisk", optionsClass).invoke(null, options);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            RSFrameEngineClient.LOGGER.warn("Could not restore Sodium's live runtime options; the original config file will still be restored.", exception);
+            return false;
+        }
+    }
+
+    private static void writePendingJournal() throws IOException {
+        Properties properties = new Properties();
+        properties.setProperty("schema", "1");
+        properties.setProperty("created", LocalDateTime.now().toString());
+        properties.setProperty("minecraft.renderDistance", Integer.toString(originalRenderDistance));
+        properties.setProperty("minecraft.simulationDistance", Integer.toString(originalSimulationDistance));
+        properties.setProperty("minecraft.entityDistance", Double.toString(originalEntityDistance));
+        properties.setProperty("rs.compactHud", Boolean.toString(originalCompactHud));
+        properties.setProperty("sodium.configExisted", Boolean.toString(sodiumConfigExisted));
+        properties.setProperty("sodium.modified", Boolean.toString(sodiumModified));
+        properties.setProperty("sodium.backup", sodiumBackupName);
+        for (RuntimeBooleanSnapshot snapshot : RUNTIME_SODIUM_SNAPSHOT) {
+            properties.setProperty("sodium.runtime." + snapshot.fieldName(),
+                    Boolean.toString(snapshot.value()));
+        }
+        writePropertiesAtomically(PENDING_FILE, properties);
+    }
+
+    private static void writePropertiesAtomically(Path target, Properties properties) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path temporary = target.resolveSibling(target.getFileName().toString() + ".tmp");
+        try (OutputStream output = Files.newOutputStream(temporary)) {
+            properties.store(output, "RS Frame Engine pending optimization rollback");
+        }
+        try {
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException exception) {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static Path safeSodiumBackupPath(String name) {
+        if (name == null || name.isBlank() || !Path.of(name).getFileName().toString().equals(name)
+                || !name.startsWith("sodium-options-") || !name.endsWith(".json")) return null;
+        return BACKUP_DIR.resolve(name);
+    }
+
+    private static String required(Properties properties, String key) throws IOException {
+        String value = properties.getProperty(key);
+        if (value == null || value.isBlank()) throw new IOException("В журнале отсутствует поле " + key);
+        return value;
     }
 
     private static JsonObject childObject(JsonObject root, String name) {
