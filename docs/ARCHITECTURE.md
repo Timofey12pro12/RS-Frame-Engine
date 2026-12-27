@@ -20,7 +20,7 @@ The Rust reference core now includes a midpoint reconstruction routine that cons
 | RS performance HUD | Performance panel and guided assistant card | Initial implementation, uncompiled |
 | F9 settings screen | HUD enable/disable, scale, opacity and position | Initial implementation, uncompiled |
 | Config persistence | Store HUD preferences | Implemented in source |
-| Renderer probe | Read active GL renderer and exposed MobileGlues extension / timer-query capability | Initial implementation |
+| Renderer probe | Read active GL renderer, timer-query support, pixel-pack-buffer and sync-object prerequisites | Initial implementation; capability flags only, not capture support |
 | GPU timer ring | Four-slot asynchronous timestamp queries around START_MAIN / END_MAIN; reports GPU main-pass milliseconds only | Implemented in source; uncompiled, unverified on target renderer |
 | Benchmark flow | One button; intro, three movement prompts, sample collection, optimization and completion | Initial implementation, uncompiled |
 | Vanilla optimizer | Conservative render distance, simulation distance and entity-distance adjustment | Initial implementation, uncompiled |
