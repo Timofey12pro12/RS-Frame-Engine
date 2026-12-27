@@ -84,6 +84,24 @@ int32_t rsfe_estimate_motion_u8(
 
 
 /*
+ * Validate forward/backward motion consistency. Each block is marked 1 when
+ * both SAD values are within max_sad and the L1 round-trip vector error is
+ * within max_roundtrip_error; otherwise it is marked 0.
+ */
+int32_t rsfe_validate_bidirectional_motion_u8(
+    const int16_t *forward_dx,
+    const int16_t *forward_dy,
+    const uint32_t *forward_sad,
+    const int16_t *backward_dx,
+    const int16_t *backward_dy,
+    const uint32_t *backward_sad,
+    size_t block_count,
+    uint32_t max_sad,
+    uint16_t max_roundtrip_error,
+    uint8_t *out_valid
+);
+
+/*
  * Approximate coarse-to-fine 8-neighbour block-motion search.
  * Same arguments/output sizing as rsfe_estimate_motion_u8; search_radius <= 32.
  * Faster bounded search, but may miss motion in repetitive textures/local minima.
