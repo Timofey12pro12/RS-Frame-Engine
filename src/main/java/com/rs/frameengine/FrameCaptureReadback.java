@@ -424,6 +424,7 @@ public final class FrameCaptureReadback {
     public static long getCompletedFrames() { return completedFrames; }
     public static long getDroppedFrames() { return droppedFrames; }
     public static long getFailedFrames() { return failedFrames; }
+    public static long getMapCopyTotalNanos() { return mapCopyTotalNanos; }
     public static long getMapCopySamples() { return mapCopySamples; }
     public static double getAverageMapCopyMs() {
         return mapCopySamples == 0L ? 0.0 : mapCopyTotalNanos / (double) mapCopySamples / 1_000_000.0;
