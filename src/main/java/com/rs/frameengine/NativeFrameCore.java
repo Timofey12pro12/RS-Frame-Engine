@@ -122,7 +122,8 @@ public final class NativeFrameCore {
     }
 
     private static boolean isDirect(ByteBuffer buffer) {
-        return buffer != null && buffer.isDirect();
+        return buffer != null && buffer.isDirect()
+                && buffer.position() == 0 && buffer.limit() == buffer.capacity();
     }
 
     private static native int nativeAbiVersion();
