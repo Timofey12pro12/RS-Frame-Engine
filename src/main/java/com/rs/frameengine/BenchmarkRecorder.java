@@ -36,6 +36,8 @@ public final class BenchmarkRecorder {
     private static String lastResult = "Тест ещё не запускался";
     private static String lastFile = "";
     private static String optimizationReport = "";
+    private static double baselineFps;
+    private static double optimizedFps;
     private static boolean stoppedEarly;
     private static long assistantVisibleUntilNanos;
 
@@ -55,6 +57,8 @@ public final class BenchmarkRecorder {
         stageStartedAtNanos = System.nanoTime();
         lastFile = "";
         optimizationReport = "";
+        baselineFps = 0.0;
+        optimizedFps = 0.0;
         assistantVisibleUntilNanos = 0L;
         stoppedEarly = false;
         RSFrameEngineClient.LOGGER.info("RS Benchmark assistant started.");
@@ -92,12 +96,14 @@ public final class BenchmarkRecorder {
         } else if (stage == Stage.CAMERA_TURNS && elapsed >= STAGE_NANOS) {
             advance(Stage.WALK);
         } else if (stage == Stage.WALK && elapsed >= STAGE_NANOS) {
+            baselineFps = calculateAverageFps(samples);
             stage = Stage.OPTIMIZING;
             stageStartedAtNanos = System.nanoTime();
             optimizationReport = OptimizationManager.apply(client);
             samples.clear();
             advance(Stage.VERIFY);
         } else if (stage == Stage.VERIFY && elapsed >= STAGE_NANOS) {
+            optimizedFps = calculateAverageFps(samples);
             completeFlow(client, false);
         }
     }
@@ -141,12 +147,23 @@ public final class BenchmarkRecorder {
         for (int i = sorted.size() - lowCount; i < sorted.size(); i++) slowTotal += sorted.get(i);
         double onePercentLow = lowCount * 1_000_000_000.0 / slowTotal;
 
+        String comparison = baselineFps > 0.0 && optimizedFps > 0.0
+                ? String.format(Locale.ROOT, " | до %.1f → после %.1f FPS (%+.1f%%)",
+                        baselineFps, optimizedFps, ((optimizedFps - baselineFps) / baselineFps) * 100.0)
+                : " | сравнение недоступно";
         lastResult = String.format(Locale.ROOT,
-                "%.1f FPS avg | 1%% low %.1f | jitter %.1f ms | p95 %.1f ms | hitches %d",
-                fps, onePercentLow, jitterMs, p95, hitches);
+                "%.1f FPS avg | 1%% low %.1f | jitter %.1f ms | p95 %.1f ms | hitches %d%s",
+                fps, onePercentLow, jitterMs, p95, hitches, comparison);
         saveCsv(fps, onePercentLow, jitterMs, p95, p99, hitches, wasStoppedEarly);
         RSFrameEngineClient.LOGGER.info("RS Benchmark complete: {}, optimization={}, file={}",
                 lastResult, optimizationReport, lastFile);
+    }
+
+    private static double calculateAverageFps(List<Long> values) {
+        if (values.isEmpty()) return 0.0;
+        long total = 0L;
+        for (long value : values) total += value;
+        return total > 0L ? values.size() * 1_000_000_000.0 / total : 0.0;
     }
 
     private static long percentile(List<Long> sorted, double percentile) {
