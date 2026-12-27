@@ -23,6 +23,8 @@ import java.nio.ByteBuffer;
 public final class FrameCaptureReadback {
     private static final int SLOT_COUNT = 3;
     private static final long MAX_FRAME_BYTES = 12L * 1024L * 1024L;
+    // Three GPU readback buffers plus two reusable CPU frames.
+    private static final long MAX_TOTAL_BUFFER_BYTES = 48L * 1024L * 1024L;
     private static final long MIN_CAPTURE_INTERVAL_NANOS = 66_666_667L; // 15 FPS ceiling
 
     private static final Slot[] SLOTS = { new Slot(), new Slot(), new Slot() };
@@ -58,11 +60,6 @@ public final class FrameCaptureReadback {
                 || client.level == null || client.player == null || client.screen != null) {
             return;
         }
-        if (!RendererProbe.isPixelPackBufferAvailable() || !RendererProbe.isSyncObjectsAvailable()) {
-            failureStatus = "PBO/fence недоступны";
-            return;
-        }
-
         long now = System.nanoTime();
         if (now - lastSubmissionNanos < MIN_CAPTURE_INTERVAL_NANOS) return;
 
@@ -85,9 +82,11 @@ public final class FrameCaptureReadback {
             int targetHeight = texture.getHeight(0);
             long requiredBytes = Math.multiplyExact(
                     Math.multiplyExact((long) targetWidth, (long) targetHeight), 4L);
-            if (targetWidth <= 0 || targetHeight <= 0 || requiredBytes > MAX_FRAME_BYTES) {
+            long totalBufferBytes = Math.multiplyExact(requiredBytes, SLOT_COUNT + 2L);
+            if (targetWidth <= 0 || targetHeight <= 0 || requiredBytes > MAX_FRAME_BYTES
+                    || totalBufferBytes > MAX_TOTAL_BUFFER_BYTES) {
                 droppedFrames++;
-                failureStatus = "размер кадра превышает лимит 12 MiB";
+                failureStatus = "превышен лимит кадра 12 MiB или общей памяти 48 MiB";
                 return;
             }
 
@@ -417,6 +416,10 @@ public final class FrameCaptureReadback {
     }
 
     public static long getFrameBytes() { return frameBytes; }
+    /** Total reserved capacity across three GPU slots and two CPU frame buffers. */
+    public static long getAllocatedBufferBytes() {
+        return ownerDevice == null || frameBytes <= 0L ? 0L : frameBytes * (SLOT_COUNT + 2L);
+    }
 
     public static int getWidth() { return width; }
     public static int getHeight() { return height; }
