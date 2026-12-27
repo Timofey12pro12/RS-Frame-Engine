@@ -29,6 +29,36 @@ processResources {
     }
 }
 
+/*
+ * Optional Android native payload. This task only stages already-built ARM64
+ * libraries; it never invokes Cargo, CMake, the NDK, or any build itself.
+ * Missing binaries leave the Java-only mod buildable and JNI unavailable.
+ */
+def nativeResourceDirectory = layout.buildDirectory.dir("generated/rs-native-resources")
+def rustCoreLibrary = file("native/rs-frame-core/android/prebuilt/arm64-v8a/librs_frame_core.so")
+def jniBridgeLibrary = file("native/rs-frame-core/android/build/arm64-v8a/librs_frame_jni.so")
+
+sourceSets {
+    main {
+        resources.srcDir(nativeResourceDirectory)
+    }
+}
+
+tasks.register("stageAndroidNativeLibraries", Copy) {
+    onlyIf { rustCoreLibrary.isFile() && jniBridgeLibrary.isFile() }
+    from(rustCoreLibrary) {
+        into("META-INF/native/arm64-v8a")
+    }
+    from(jniBridgeLibrary) {
+        into("META-INF/native/arm64-v8a")
+    }
+    into(nativeResourceDirectory)
+}
+
+tasks.named("processResources").configure {
+    dependsOn(tasks.named("stageAndroidNativeLibraries"))
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
     options.release = 21
