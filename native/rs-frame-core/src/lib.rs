@@ -431,6 +431,31 @@ mod tests {
         assert_eq!(sad[0], 0);
     }
     #[test]
+    fn motion_estimator_respects_padded_grayscale_rows() {
+        let width = 4usize;
+        let height = 2usize;
+        let stride = 6usize;
+        let previous = [
+            10u8, 20, 30, 40, 201, 202,
+            50, 60, 70, 80, 203, 204,
+        ];
+        let current = previous;
+        let mut dx = [99i16];
+        let mut dy = [99i16];
+        let mut sad = [u32::MAX];
+        let status = unsafe {
+            rsfe_estimate_motion_u8(
+                previous.as_ptr(), current.as_ptr(), width, height, stride, 4, 0,
+                dx.as_mut_ptr(), dy.as_mut_ptr(), sad.as_mut_ptr()
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(dx, [0]);
+        assert_eq!(dy, [0]);
+        assert_eq!(sad, [0]);
+    }
+
+    #[test]
     fn non_finite_blend_weight_defaults_to_midpoint() {
         let a = [0u8, 10, 20, 255];
         let b = [100u8, 110, 120, 255];
