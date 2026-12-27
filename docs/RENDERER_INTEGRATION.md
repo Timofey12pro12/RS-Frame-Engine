@@ -116,7 +116,7 @@ The source investigation found a safer route than reading the currently bound fr
 - `RenderSystem.executePendingTasks` polls queued fences using `awaitCompletion(0L)` before rendering. The callback can map the buffer only after the fence reports completion. This avoids a deliberate blocking wait in the mod.
 - Because the encoder binds a non-default read FBO attached to the Minecraft texture, this route does not depend on guessing which framebuffer happens to be bound at the Mixin return. It also avoids MobileGlues' special framebuffer-0 FSR read redirection described above.
 
-A source-only opt-in implementation now exists in `FrameCaptureReadback.java`. It uses three GPU buffer slots, the Minecraft CommandEncoder readback API, fence-completion callbacks, and two reusable direct CPU buffers holding the latest pair of RGBA8 frames. It is limited to active gameplay with no open screen, samples at most 15 times per second, rejects non-RGBA8/non-COPY_SRC targets, and skips frames rather than waiting when all slots are pending or the target is being resized. A single frame is capped at 12 MiB and the combined capacity of three GPU buffers plus two CPU frame buffers is capped at 48 MiB; capture is OFF by default and can be enabled in the F9 settings screen. Leaving the world or disabling capture releases idle buffers after pending callbacks finish.
+A source-only opt-in implementation now exists in `FrameCaptureReadback.java`. It uses three GPU buffer slots, the Minecraft CommandEncoder readback API, fence-completion callbacks, and two reusable direct CPU buffers holding the latest pair of RGBA8 frames. It is limited to active gameplay with no open screen, starts with a 15 Hz ceiling and throttles to 7.5 Hz when average CPU map/copy cost reaches 4 ms, or 5 Hz at 8 ms; it rejects non-RGBA8/non-COPY_SRC targets, and skips frames rather than waiting when all slots are pending or the target is being resized. A single frame is capped at 12 MiB and the combined capacity of three GPU buffers plus two CPU frame buffers is capped at 48 MiB; capture is OFF by default and can be enabled in the F9 settings screen. Leaving the world or disabling capture releases idle buffers after pending callbacks finish.
 
 Important limitations:
 
@@ -139,7 +139,7 @@ The source references inspected for this path are:
 
 ## Benchmark capture accounting
 
-Benchmark CSV output records whether GPU readback was enabled at the start and report time, plus submitted, completed, dropped and failed readback-frame counter deltas during that Benchmark flow. This does not remove capture overhead from FPS measurements; it makes the extra workload visible when comparing results. The capture counters are cumulative runtime counters, and the report stores their difference from the values snapshotted at Benchmark start.
+Benchmark CSV output records whether GPU readback was enabled at the start and report time, plus submitted, completed, dropped and failed readback-frame counter deltas, reserved buffer bytes, and adaptive capture-rate limits during that Benchmark flow. This does not remove capture overhead from FPS measurements; it makes the extra workload visible when comparing results. The capture counters are cumulative runtime counters, and the report stores their difference from the values snapshotted at Benchmark start.
 
 
 ## Frame-pair handoff contract
