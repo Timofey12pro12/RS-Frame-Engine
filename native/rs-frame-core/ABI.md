@@ -22,7 +22,7 @@ Cross-dissolves two tightly packed RGBA8 images. `pixel_count` counts pixels, no
 
 Runs exhaustive integer block matching on two grayscale images. Rows use the supplied byte stride. Block size is restricted to 4–32 pixels and search radius to 0–32 pixels. Output arrays contain one dx, dy, and mean absolute difference value per block, in row-major order.
 
-The vector convention is source-to-destination: positive dx/dy means the content moved right/down from the previous image to the current image. The routine is a correctness-oriented CPU reference, not a real-time optical-flow implementation.
+The vector convention is source-to-destination: positive dx/dy means the content moved right/down from the previous image to the current image. Candidate coordinates use checked signed offsets to avoid integer overflow at image boundaries. For each candidate, SAD accumulation stops once it cannot improve the current best match. The routine is still a correctness-oriented exhaustive CPU reference, not a real-time optical-flow implementation.
 
 ### `rsfe_interpolate_midpoint_rgba8`
 
