@@ -1,0 +1,47 @@
+# RS Frame Core C ABI contract
+
+ABI version: `2` (`RSFE_CORE_ABI_VERSION`, `rsfe_core_abi_version()`).
+
+This document describes the native reference library only. It is not a promise that the functions are connected to Minecraft or that they are fast enough for real-time use.
+
+## Return codes
+
+| Code | Constant | Meaning |
+|---:|---|---|
+| 0 | `RSFE_STATUS_OK` | Operation completed |
+| -1 | `RSFE_STATUS_NULL_POINTER` | A required pointer is null |
+| -2 | `RSFE_STATUS_INVALID_ARGUMENT` | Invalid dimensions, stride, block size, count, or checked-size overflow |
+
+## Functions
+
+### `rsfe_blend_rgba8`
+
+Cross-dissolves two tightly packed RGBA8 images. `pixel_count` counts pixels, not bytes. The blend weight is clamped to [0, 1]; a non-finite weight defaults to 0.5. This function does not compensate for motion and can create double images.
+
+### `rsfe_estimate_motion_u8`
+
+Runs exhaustive integer block matching on two grayscale images. Rows use the supplied byte stride. Block size is restricted to 4–32 pixels and search radius to 0–32 pixels. Output arrays contain one dx, dy, and mean absolute difference value per block, in row-major order.
+
+The vector convention is source-to-destination: positive dx/dy means the content moved right/down from the previous image to the current image. The routine is a correctness-oriented CPU reference, not a real-time optical-flow implementation.
+
+### `rsfe_interpolate_midpoint_rgba8`
+
+Consumes two RGBA8 frames and the motion field, bilinearly interpolates vectors between block centres, warps both images toward the temporal midpoint, and averages the warped samples. If the motion field is invalid, the interpolated error exceeds `max_sad`, or either warped sample leaves the image, that pixel falls back to same-coordinate cross-dissolve.
+
+All image rows use the same byte stride, which must be at least `width * 4`. Only the visible `width * 4` bytes of each output row are written; row padding is left unchanged. `motion_count` must exactly equal `ceil(width / block_size) * ceil(height / block_size)`.
+
+This method is not occlusion-aware. Disocclusions, motion boundaries, inaccurate block vectors, camera motion, transparency, and scene cuts can produce ghosting or tearing. It is an experimental CPU reference and must not be run synchronously at full resolution on the mobile render thread.
+
+## Memory and threading contract
+
+- Every non-null pointer must reference a readable or writable allocation of the required length for the full duration of the call.
+- Typed motion pointers must satisfy their Rust/C alignment requirements.
+- Input buffers must not overlap output buffers. The three motion output arrays must not overlap each other or either input. Motion input arrays must not overlap the reconstruction output.
+- The caller is responsible for allocation capacity; the ABI can validate arithmetic and declared counts, but cannot discover the actual allocation size behind a raw pointer.
+- Functions are synchronous and have no internal worker pool, cancellation, GPU interop, or global mutable state.
+- Callers may run independent invocations concurrently only when their buffers do not alias and the platform's memory limits are respected.
+- The functions do not own or retain pointers after returning.
+
+## Validation status
+
+Source tests cover blend behavior, null/overflow checks, static midpoint reconstruction, one-pixel horizontal translation, invalid-motion fallback, padded row strides, wrong motion-field size, and zero-dimension rejection. Tests have **not** been run. No Rust build, Android cross-build, JNI integration, or on-device performance measurement has been performed.
