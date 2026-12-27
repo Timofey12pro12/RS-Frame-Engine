@@ -23,7 +23,7 @@
 | Vanilla optimizer | Conservative render distance, simulation distance and entity-distance adjustment | Initial implementation, uncompiled |
 | Sodium adapter | Recognized JSON boolean settings, config backup and guarded writes | Initial implementation, uncompiled |
 | Other mod adapters | Iris, FerriteCore and particle optimizer integrations | Planned |
-| Before/after analyzer | Compare runs and decide whether to keep changes | Planned |
+| Before/after analyzer | Baseline and verification average callback-FPS comparison | Initial implementation, uncompiled |
 | Restore manager | One-step in-game restore from backups | Planned |
 | Frame scheduler | Presentation timing and pacing | Planned |
 | Reconstruction backend | Motion estimation and intermediate frames | Research required |
@@ -37,7 +37,9 @@ The F9 settings screen exposes one Benchmark button. Pressing it in a world star
 3. Fast camera turns.
 4. Normal walking.
 5. Automatic analysis and optimization.
-6. Completion card and CSV report.
+6. Automatic optimization.
+7. A second timed movement pass for post-optimization verification.
+8. Completion card, before/after average callback-FPS comparison, and CSV report.
 
 Each movement section is timed. F7 can stop the flow early; an early stop does not run the automatic optimization stage. The assistant is rendered as part of the Minecraft HUD, not as a separate screen or mode.
 
@@ -54,7 +56,7 @@ The first pass is deliberately conservative:
 
 Before applying settings, the optimizer copies the current `options.txt`, RS Frame Engine properties and Sodium configuration (when present) into `config/rs-frame-engine/backups/`. Benchmark CSV reports are written to `config/rs-frame-engine/benchmarks/`.
 
-This first pass does not yet compare a second benchmark against the baseline, automatically roll back a regression, or expose a one-click restore control. Additional mod adapters must be version-aware and must preserve backups. No arbitrary config file should be edited by guessing its schema.
+The flow now records a baseline average callback FPS, applies optimization, then records a second timed verification pass and reports the percentage difference. This is a simple comparison, not a controlled scientific test: world activity, camera direction, chunk loading and thermal state can vary. It does not yet automatically roll back a regression or expose a one-click restore control. Additional mod adapters must be version-aware and must preserve backups. No arbitrary config file should be edited by guessing its schema.
 
 ## Telemetry and engineering constraints
 
@@ -78,3 +80,7 @@ gradle build
 ```
 
 No automatic GitHub Actions workflow is enabled. Builds are intentionally deferred until a coherent milestone is ready.
+
+## Rust native core
+
+`native/rs-frame-core` is a standalone Rust library scaffold targeting Android ARM64. It exports an RGBA8 cross-dissolve C ABI primitive and small unit tests. Cross-dissolve is only a reference blend and causes ghosting on motion; it is not motion-compensated frame generation. The crate is not wired into Gradle/JNI and has not been compiled. A renderer-supported frame capture and presentation bridge remains a prerequisite for real in-game frame generation.
