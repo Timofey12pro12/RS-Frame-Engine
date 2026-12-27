@@ -2,7 +2,7 @@
 
 Advanced Android Minecraft frame-generation and performance engine.
 
-> **Status: early development (0.1.0-dev).** The configurable HUD milestone is implemented. Frame generation, generated-frame counters, AutoBenchmark and renderer integration are not implemented yet.
+> **Status: early development (0.1.0-dev).** The configurable HUD and initial guided AutoBenchmark milestones are implemented in source. Frame generation and generated-frame counters are not implemented; renderer integration remains research-stage.
 
 ## Initial target
 
