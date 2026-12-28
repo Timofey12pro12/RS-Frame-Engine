@@ -27,6 +27,25 @@ public final class RifeNeuralSession implements AutoCloseable {
      * CPU-only inference worker. The caller must provide the independently
      * verified SHA-256 for the exact .tflite artifact.
      */
+    /** Resolves the exact artifact hash from the publisher manifest before downloading. */
+    public static RifeNeuralSession openLatest(Path modelDirectory,
+                                               int sourceWidth, int sourceHeight) throws IOException {
+        Objects.requireNonNull(modelDirectory, "modelDirectory");
+        NeuralFrameWorker.validateSourceDimensions(sourceWidth, sourceHeight);
+        RifeModelStore.VerifiedArtifact artifact =
+                RifeModelStore.downloadLatestOrVerify(modelDirectory);
+        RifeLiteRtCpuBackend backend =
+                new RifeLiteRtCpuBackend(artifact.path(), artifact.sha256());
+        try {
+            NeuralFrameWorker worker =
+                    new NeuralFrameWorker(backend, sourceWidth, sourceHeight);
+            return new RifeNeuralSession(artifact.path(), worker);
+        } catch (RuntimeException | Error failure) {
+            backend.close();
+            throw failure;
+        }
+    }
+
     public static RifeNeuralSession open(Path modelDirectory, String expectedSha256,
                                          int sourceWidth, int sourceHeight) throws IOException {
         Objects.requireNonNull(modelDirectory, "modelDirectory");
