@@ -119,3 +119,9 @@ The current GPU history path and the neural path are separate implementations. T
 - Snapdragon/Adreno NPU adapter: not implemented or validated.
 - Neural output presentation: not implemented.
 - No build, test, or device validation has been run for this plan.
+
+## Model artifact storage groundwork now present
+
+`RifeModelStore` defines the official Hugging Face model URL and MIT attribution, and provides a background-call-only download/cache helper. It caps the artifact at 32 MiB, enforces HTTPS after redirects, streams through a bounded buffer, checks the exact byte count when supplied, verifies a caller-provided SHA-256, writes to a temporary file, and replaces the cached model only after verification. A previously cached model is preserved if a replacement download fails.
+
+The converted TFLite file's own SHA-256 must be supplied from its published `SHA256SUMS` manifest. The model card's separately listed checkpoint-archive hash is not interchangeable and is deliberately not hardcoded. No checksum has been assumed, no model is downloaded automatically, and this storage helper is not yet called by the mod.
