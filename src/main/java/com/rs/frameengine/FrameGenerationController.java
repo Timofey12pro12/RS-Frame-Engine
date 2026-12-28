@@ -32,7 +32,8 @@ public final class FrameGenerationController {
     private static final int OUTPUT_FACTOR = 3;
     private static final int GENERATED_PER_PAIR = OUTPUT_FACTOR - 1;
     private static final int UNIFORM_BYTES = 32;
-    private static final long MAX_FRAME_BYTES = 16L * 1024L * 1024L;
+    private static final long MAX_FRAME_BYTES = 12L * 1024L * 1024L;
+    private static final long MAX_HISTORY_BYTES = 24L * 1024L * 1024L;
     private static final long MAX_PAIR_AGE_NS = 250_000_000L;
 
     private static GpuDevice ownerDevice;
@@ -127,10 +128,16 @@ public final class FrameGenerationController {
 
             int w = source.getWidth(0);
             int h = source.getHeight(0);
-            long bytes = Math.multiplyExact(Math.multiplyExact((long) w, (long) h), 4L);
-            if (w <= 0 || h <= 0 || bytes > MAX_FRAME_BYTES) {
+            if (w <= 0 || h <= 0) {
                 resetHistory();
-                status = "размер кадра превышает безопасный лимит 16 MiB";
+                status = "некорректный размер GPU-кадра";
+                return;
+            }
+            long bytes = Math.multiplyExact(Math.multiplyExact((long) w, (long) h), 4L);
+            long historyBytes = Math.multiplyExact(bytes, 2L);
+            if (bytes > MAX_FRAME_BYTES || historyBytes > MAX_HISTORY_BYTES) {
+                resetHistory();
+                status = "GPU history превышает лимит 24 MiB (две RGBA8-текстуры)";
                 return;
             }
 
