@@ -30,14 +30,16 @@ public final class FrameOverlay {
         int opacity = EngineConfig.getOpacityPercent();
         int backgroundAlpha = 0xD9 * opacity / 100;
         int accentAlpha = 0xFF * opacity / 100;
-        int backgroundColor = (backgroundAlpha << 24) | 0x00101010;
-        int accentColor = (accentAlpha << 24) | 0x00FF3333;
+        int backgroundColor = (backgroundAlpha << 24) | 0x000D1720;
+        int accentColor = (accentAlpha << 24) | 0x00D93645;
 
         int unit = scale;
         graphics.fill(left, top, left + width, top + height, backgroundColor);
         graphics.fill(left, top, left + Math.max(2, 2 * unit / 100), top + height, accentColor);
+        graphics.fill(left, top + Math.max(2, 2 * unit / 100), left + width, top + Math.max(3, 3 * unit / 100),
+                (accentAlpha << 24) | 0x00D8B45A);
 
-        graphics.drawString(client.font, "RS PERFORMANCE", left + 8 * unit / 100, top + 5 * unit / 100, 0xFFFFFFFF, true);
+        graphics.drawString(client.font, "❄ RS PERFORMANCE", left + 8 * unit / 100, top + 5 * unit / 100, 0xFFFFE6B0, true);
         graphics.drawString(client.font, "RENDER FPS  " + FrameTelemetry.getCompletedRenderFps() + " FPS",
                 left + 8 * unit / 100, top + 18 * unit / 100, 0xFFFFFFFF, true);
         graphics.drawString(client.font, "FRAME  " + formatMs(FrameTelemetry.getAverageFrameTimeMs()) + " ms",
@@ -68,10 +70,12 @@ public final class FrameOverlay {
         int left = (screenWidth - width) / 2;
         int top = Math.max(8, screenHeight - height - 14);
         int alpha = 0xEE;
-        graphics.fill(left, top, left + width, top + height, (alpha << 24) | 0x000B0B0D);
-        graphics.fill(left, top, left + 3, top + height, 0xFFFF3333);
-        graphics.drawString(client.font, BenchmarkRecorder.getAssistantTitle(),
-                left + 11, top + 7, 0xFFFF5555, true);
+        graphics.fill(left, top, left + width, top + height, (alpha << 24) | 0x000D1720);
+        graphics.fill(left, top, left + 3, top + height, 0xFFD93645);
+        graphics.fill(left + 3, top, left + width, top + 2, 0xFFD8B45A);
+        graphics.fill(left + width - 3, top, left + width, top + height, 0xFF2E765A);
+        graphics.drawString(client.font, "❄ " + BenchmarkRecorder.getAssistantTitle(),
+                left + 11, top + 7, 0xFFFFE6B0, true);
 
         String first;
         String second = "";
@@ -124,10 +128,10 @@ public final class FrameOverlay {
             graphics.drawString(client.font, second, left + 11, top + 43, 0xFFCCCCCC, true);
         }
         int progress = BenchmarkRecorder.getProgressStep();
-        graphics.fill(left + 11, top + 65, left + width - 11, top + 69, 0xFF343434);
+        graphics.fill(left + 11, top + 65, left + width - 11, top + 69, 0xFF26333C);
         if (progress > 0) {
             int progressWidth = (width - 22) * Math.min(progress, 8) / 8;
-            graphics.fill(left + 11, top + 65, left + 11 + progressWidth, top + 69, 0xFFFF4444);
+            graphics.fill(left + 11, top + 65, left + 11 + progressWidth, top + 69, 0xFFD8B45A);
         }
         graphics.drawString(client.font, "ШАГ " + Math.min(progress + 1, 8) + "/8",
                 left + width - 54, top + 53, 0xFFAAAAAA, true);
