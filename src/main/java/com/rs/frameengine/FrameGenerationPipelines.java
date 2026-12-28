@@ -8,32 +8,45 @@ import com.mojang.blaze3d.shaders.UniformType;
 import net.minecraft.resources.Identifier;
 
 /**
- * GPU pipelines used by the in-engine frame-generation path.
- *
- * The mobile pipeline intentionally uses only two RGBA color inputs. It does
- * not require depth textures, CPU readback, JNI, or renderer-specific EGL APIs.
- * Resource allocation, pipeline precompilation and invocation are owned by
- * the render-thread controller, not this declaration.
+ * Mobile-oriented GPU interpolation variants.
+ * These are shader variants over Minecraft's active GL backend, not native
+ * vendor APIs or neural accelerators.
  */
 public final class FrameGenerationPipelines {
     private static final Identifier SCREEN_QUAD = id("core/rsfe_screenquad");
-    private static final Identifier MOBILE_INTERPOLATION_FRAGMENT = id("core/rsfe_mobile_interp");
+    private static final Identifier HELIO_FRAGMENT = id("core/rsfe_helio_interp");
+    private static final Identifier ADRENO_FRAGMENT = id("core/rsfe_adreno_interp");
 
-    public static final RenderPipeline MOBILE_INTERPOLATION = RenderPipeline.builder()
-            .withLocation(id("pipeline/mobile_frame_interpolation"))
-            .withVertexShader(SCREEN_QUAD)
-            .withFragmentShader(MOBILE_INTERPOLATION_FRAGMENT)
-            .withSampler("FramePrevious")
-            .withSampler("FrameCurrent")
-            .withUniform("FrameConfig", UniformType.UNIFORM_BUFFER)
-            .withColorWrite(true, true)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withDepthWrite(false)
-            .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
-            .withCull(false)
-            .build();
+    public static final RenderPipeline HELIO_MALI_INTERPOLATION = build(
+            "pipeline/helio_mali_interpolation", HELIO_FRAGMENT);
+    public static final RenderPipeline ADRENO_INTERPOLATION = build(
+            "pipeline/adreno_interpolation", ADRENO_FRAGMENT);
 
-    private FrameGenerationPipelines() {
+    private FrameGenerationPipelines() {}
+
+    public static RenderPipeline forCurrentProfile() {
+        return switch (EngineConfig.getRenderProfile()) {
+            case HELIO_MALI -> HELIO_MALI_INTERPOLATION;
+            case ADRENO -> ADRENO_INTERPOLATION;
+            case AUTO -> "HELIO_MALI".equals(RendererProbe.getGpuFamily())
+                    ? HELIO_MALI_INTERPOLATION : ADRENO_INTERPOLATION;
+        };
+    }
+
+    private static RenderPipeline build(String name, Identifier fragment) {
+        return RenderPipeline.builder()
+                .withLocation(id(name))
+                .withVertexShader(SCREEN_QUAD)
+                .withFragmentShader(fragment)
+                .withSampler("FramePrevious")
+                .withSampler("FrameCurrent")
+                .withUniform("FrameConfig", UniformType.UNIFORM_BUFFER)
+                .withColorWrite(true, true)
+                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                .withDepthWrite(false)
+                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+                .withCull(false)
+                .build();
     }
 
     private static Identifier id(String path) {
