@@ -17,6 +17,7 @@ RS Frame Engine now has a first implementation of that route:
 7. F9 exposes three selectable tuning profiles: AUTO, MediaTek/Helio Mali, and Snapdragon/Adreno. AUTO uses a best-effort GL renderer/vendor string classification and falls back to whichever shader variant compiled successfully if the renderer is unknown or its preferred variant failed. Explicit manual profiles remain strict and do not silently switch. These select separate Mali-oriented and Adreno-oriented GLSL variants inside the same Minecraft GPU pipeline, not vendor-native renderer APIs.
 8. Adaptive smoothing is configurable. The shader compares per-pixel RGB disagreement between the two source frames; high-disagreement pixels prefer the current frame to reduce obvious trails, while lower-disagreement pixels use a softened temporal blend. This is a lightweight heuristic, not motion-vector reconstruction.
 9. The UI and in-game assistant use a winter holiday palette with red, gold, evergreen and snowflake accents.
+10. GPU capture/interpolation exceptions and allocation failures now disable frame generation rather than repeatedly retrying a failing pass; out-of-memory conditions are reported distinctly. This is a fail-safe path, not proof that every driver failure mode is recoverable.
 
 ## Important quality and performance limits
 
