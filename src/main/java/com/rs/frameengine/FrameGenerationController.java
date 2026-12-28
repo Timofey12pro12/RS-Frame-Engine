@@ -153,12 +153,15 @@ public final class FrameGenerationController {
             lastRealTarget = destination;
             lastRealCaptureNs = System.nanoTime();
             realFrames++;
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | OutOfMemoryError exception) {
             broken = true;
             failedPasses++;
             resetHistory();
-            status = "GPU frame generation error; disabled until F6 retry";
-            RSFrameEngineClient.LOGGER.error("RS Frame Engine GPU frame capture failed", exception);
+            EngineConfig.setFrameGenerationEnabled(false);
+            status = exception instanceof OutOfMemoryError
+                    ? "недостаточно памяти GPU/Java • генерация отключена"
+                    : "ошибка GPU capture • генерация отключена";
+            RSFrameEngineClient.LOGGER.error("RS Frame Engine GPU frame capture failed; generation disabled", exception);
         }
     }
 
@@ -305,10 +308,13 @@ public final class FrameGenerationController {
                 }
             }
             return true;
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | OutOfMemoryError exception) {
             broken = true;
-            RSFrameEngineClient.LOGGER.error("RS Frame Engine GPU interpolation pass failed", exception);
-            status = "GPU interpolation error; disabled until F6 retry";
+            EngineConfig.setFrameGenerationEnabled(false);
+            RSFrameEngineClient.LOGGER.error("RS Frame Engine GPU interpolation pass failed; generation disabled", exception);
+            status = exception instanceof OutOfMemoryError
+                    ? "недостаточно памяти • GPU generation отключена"
+                    : "ошибка GPU interpolation • генерация отключена";
             return false;
         }
     }
