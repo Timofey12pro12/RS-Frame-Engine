@@ -148,11 +148,12 @@ public final class RifeFramePipeline {
                 if (sequence > lastSubmittedSequence
                         && FrameCaptureReadback.copyLatestPair(sourcePrevious, sourceLatest)
                         && session.submit(sourcePrevious, sourceLatest, sequence)) {
-                    lastSubmittedSequence = sequence;
-                    submitted++;
-                    status = "RIFE inference running";
-                } else if (sequence > lastSubmittedSequence && session.isBusy()) {
-                    rejected++;
+                        lastSubmittedSequence = sequence;
+                        submitted++;
+                        status = "RIFE inference running";
+                    } else if (session.isBusy()) {
+                        rejected++;
+                    }
                 }
             }
 
@@ -198,7 +199,10 @@ public final class RifeFramePipeline {
         ByteBuffer view = source.asReadOnlyBuffer();
         view.position(0);
         view.limit(RifeFrameCodec.BYTES_PER_RGBA_FRAME);
+        destination.clear();
+        destination.limit(RifeFrameCodec.BYTES_PER_RGBA_FRAME);
         destination.put(view);
+        destination.flip();
     }
 
     public static void stop() {
@@ -207,7 +211,6 @@ public final class RifeFramePipeline {
             lifecycleGeneration++;
             oldSession = session;
             session = null;
-            setupThread = null;
             clearBuffersLocked();
             lastSubmittedSequence = 0L;
             lastPublishedSequence = 0L;
