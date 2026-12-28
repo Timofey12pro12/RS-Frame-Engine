@@ -290,6 +290,11 @@ public final class EngineSettingsScreen extends Screen {
         graphics.drawCenteredString(this.font, "FRAME GEN: " + FrameGenerationController.getStatus()
                         + " • " + (FrameGenerationController.isEnabled() ? "F6 ON" : "F6 OFF"),
                 center, 264, 0xFFFFAA66);
+        graphics.drawCenteredString(this.font, "GEN COUNTERS: real " + FrameGenerationController.getRealFrames()
+                        + " • submitted " + FrameGenerationController.getGeneratedFrames()
+                        + " • skipped " + FrameGenerationController.getSkippedSlots()
+                        + " • failed " + FrameGenerationController.getFailedPasses(),
+                center, 278, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "SCENE: mean " + FrameAnalysisWorker.getLastSceneMean()
                         + " • changed " + FrameAnalysisWorker.getLastSceneChangedPermille() + "‰"
                         + " • valid " + FrameAnalysisWorker.getLastValidBlocks() + "/" + FrameAnalysisWorker.getLastTotalBlocks()
