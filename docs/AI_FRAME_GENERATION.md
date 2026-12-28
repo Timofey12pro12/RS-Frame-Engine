@@ -85,7 +85,7 @@ The current standalone Android quickstart documents `CompiledModel.create(filePa
 
 `NeuralFrameWorker` now provides a runtime-neutral worker implementation. Its allocation-free `validateSourceDimensions(...)` preflight checks source dimensions and the complete 32 MiB workspace budget before buffers are allocated. It loads the supplied backend on a daemon worker thread, accepts only packed RGBA8 pairs matching its fixed output dimensions, copies submissions into preallocated buffers, drops submissions while loading or busy, and performs two sequential RIFE evaluations at timesteps 1/3 and 2/3. It measures preprocessing, inference, and output conversion separately, decodes generated images to compact 512×256 RGBA8 model-canvas buffers, publishes both generated images together, and exposes a non-waiting copy method for a future render-thread consumer. Its staging workspace is bounded to 32 MiB: two source-resolution input buffers, four 512×256 RGBA output buffers, and three reusable model tensors. Generated outputs remain at model resolution; the future renderer must crop the aspect-fit padding with matching UV coordinates instead of upscaling the padded canvas.
 
-This worker is not connected to `FrameCaptureReadback`, GPU texture upload, or generated-frame presentation. The opt-in readback hook now runs at `GameRenderer.renderLevel` RETURN, before the outer `GameRenderer.render` method composes HUD/GUI layers, so its source image is the world pass rather than a screenshot containing interface elements. This is only a cleaner capture boundary: the neural session is still not created, submitted to, or connected to the render hook. `RifeNeuralSession` now composes the model store, CPU backend, and worker, but no client code creates the session or supplies a trusted model checksum. It is source groundwork, not active AI generation.
+`RifeFramePipeline` now connects the opt-in world-pass readback pair to `RifeNeuralSession`. Its `start(modelDirectory, verifiedModelSha256)` entry point validates source dimensions, allocates only two compact model-output slots, and opens the session on a daemon setup thread. `tick(client)` is called from the client tick: it passes read-only views of the two reusable readback frames to the single-flight worker, which copies them into its own preallocated staging pair, then polls newly published neural output without waiting for inference. `copyLatestGeneratedPair(...)` exposes both 512×256 RGBA8 results and their source-pair sequence to a future GPU consumer. The bridge has no UI start control and is not started automatically; a caller must provide the exact independently verified TFLite SHA-256 and model directory. Resolution changes invalidate the session and require an explicit restart. This is a source-level capture-to-inference hand-off, not GPU presentation or active AI generation.
 
 ## Intended frame path
 
@@ -123,11 +123,11 @@ The worker's output memory is now independent of the Minecraft source resolution
 
 - Existing connected generator: two-frame GPU color blend with a pixel-disagreement heuristic.
 - Neural model selected for integration: RIFE 4.25 Lite FP32 LiteRT export.
-- Neural runtime integration: a reflection-based standalone LiteRT CPU adapter, explicit session composition, runtime-neutral worker, and backend contract exist in source; the session is not instantiated by the client or connected to rendering.
-- Neural inference: not running; the session has not been given a trusted model checksum/runtime and is not connected to Minecraft capture/rendering.
+- Neural runtime integration: a reflection-based standalone LiteRT CPU adapter, session composition, bounded worker, and opt-in `RifeFramePipeline` capture-to-inference bridge exist in source. The bridge is polled by the client tick but is not started automatically and has no settings control.
+- Neural inference: not running by default; the bridge requires an explicit start call with a trusted model checksum and model directory, and the launcher must expose the matching LiteRT runtime.
 - Helio/Mali NPU adapter: not implemented or validated.
 - Snapdragon/Adreno NPU adapter: not implemented or validated.
-- Neural output presentation: not implemented.
+- Neural output presentation: the bridge exposes completed model-resolution buffers, but GPU texture upload and generated-frame presentation are not implemented.
 - No build, test, or device validation has been run for this plan.
 
 ## Model artifact storage groundwork now present
