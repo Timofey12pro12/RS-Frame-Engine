@@ -212,7 +212,7 @@ public final class RifeRuntimeProbe {
                     && hasMethod(model, "create", String.class, options, environment)
                     && hasMethod(environment, "create");
             return optionsConstructor && (twoArgumentFactory || threeArgumentFactory);
-        } catch (ClassNotFoundException | NoSuchFieldException | NoSuchMethodException
+        } catch (ClassNotFoundException | NoSuchFieldException
                  | LinkageError | SecurityException unavailable) {
             return false;
         }
