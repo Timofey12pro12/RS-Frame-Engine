@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 import java.nio.ByteBuffer;
 
 /**
- * Opt-in asynchronous readback of Minecraft's completed RGBA8 main target.
+ * Opt-in asynchronous readback of Minecraft's completed RGBA8 world-pass target.
  *
  * Uses Minecraft's CommandEncoder.copyTextureToBuffer path. Minecraft inserts
  * and polls its own GPU fence before this class maps a completed buffer. No
@@ -58,8 +58,8 @@ public final class FrameCaptureReadback {
 
     private FrameCaptureReadback() {}
 
-    /** Called after GameRenderer has completed world + GUI composition. */
-    public static void captureCompletedRender(Minecraft client) {
+    /** Called at renderLevel RETURN, before GameRenderer composes HUD and GUI layers. */
+    public static void captureCompletedWorldFrame(Minecraft client) {
         if (!EngineConfig.isFrameCaptureEnabled() || client == null || client.noRender
                 || client.level == null || client.player == null || client.screen != null) {
             return;
