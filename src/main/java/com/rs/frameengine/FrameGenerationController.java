@@ -58,6 +58,7 @@ public final class FrameGenerationController {
     private static boolean helioPipelineReady;
     private static boolean adrenoPipelineReady;
     private static boolean broken;
+    private static boolean cleanupPending;
     private static boolean lastRenderGenerated;
     private static String status = "ожидание двух реальных кадров";
 
@@ -65,6 +66,7 @@ public final class FrameGenerationController {
 
     /** Called at GameRenderer.renderLevel HEAD. True means a generated image was drawn and vanilla rendering can be skipped. */
     public static boolean onRenderHead(Minecraft client) {
+        performDeferredCleanup();
         lastRenderGenerated = false;
         if (!EngineConfig.isFrameGenerationEnabled()) {
             generatedRemaining = 0;
@@ -106,6 +108,7 @@ public final class FrameGenerationController {
 
     /** Called at GameRenderer.renderLevel RETURN, after a real world frame has completed. */
     public static void onRealFrameCompleted(Minecraft client) {
+        performDeferredCleanup();
         if (!EngineConfig.isFrameGenerationEnabled() || !validGameplayContext(client) || broken) {
             if (!validGameplayContext(client)) worldIdentity = null;
             resetHistory();
@@ -158,6 +161,7 @@ public final class FrameGenerationController {
             failedPasses++;
             resetHistory();
             EngineConfig.setFrameGenerationEnabled(false);
+            cleanupPending = true;
             status = exception instanceof OutOfMemoryError
                     ? "недостаточно памяти GPU/Java • генерация отключена"
                     : "ошибка GPU capture • генерация отключена";
@@ -311,6 +315,7 @@ public final class FrameGenerationController {
         } catch (RuntimeException | OutOfMemoryError exception) {
             broken = true;
             EngineConfig.setFrameGenerationEnabled(false);
+            cleanupPending = true;
             RSFrameEngineClient.LOGGER.error("RS Frame Engine GPU interpolation pass failed; generation disabled", exception);
             status = exception instanceof OutOfMemoryError
                     ? "недостаточно памяти • GPU generation отключена"
@@ -336,16 +341,53 @@ public final class FrameGenerationController {
         adrenoPipelineReady = false;
         resetHistory();
         if (!enabled) {
-            if (frameA != null) frameA.destroyBuffers();
-            if (frameB != null) frameB.destroyBuffers();
-            frameA = null;
-            frameB = null;
-            if (frameConfig != null && !frameConfig.isClosed()) frameConfig.close();
-            frameConfig = null;
-            width = 0;
-            height = 0;
+            cleanupPending = true;
+            performDeferredCleanup();
         }
         status = enabled ? "включено • накопление двух кадров" : "выключено";
+    }
+
+    /**
+     * Releases resources only from a later render callback, never from a GPU/OOM
+     * failure catch block. Each resource is detached before destruction so a
+     * failed cleanup cannot leave the controller believing it is still usable.
+     */
+    private static void performDeferredCleanup() {
+        if (!cleanupPending) return;
+        cleanupPending = false;
+
+        TextureTarget oldA = frameA;
+        TextureTarget oldB = frameB;
+        GpuBuffer oldConfig = frameConfig;
+        frameA = null;
+        frameB = null;
+        frameConfig = null;
+        width = 0;
+        height = 0;
+        ownerDevice = null;
+        resetHistory();
+
+        if (oldA != null) {
+            try {
+                oldA.destroyBuffers();
+            } catch (RuntimeException exception) {
+                RSFrameEngineClient.LOGGER.warn("Could not release RS Frame Engine history target A", exception);
+            }
+        }
+        if (oldB != null) {
+            try {
+                oldB.destroyBuffers();
+            } catch (RuntimeException exception) {
+                RSFrameEngineClient.LOGGER.warn("Could not release RS Frame Engine history target B", exception);
+            }
+        }
+        if (oldConfig != null) {
+            try {
+                if (!oldConfig.isClosed()) oldConfig.close();
+            } catch (RuntimeException exception) {
+                RSFrameEngineClient.LOGGER.warn("Could not release RS Frame Engine uniform buffer", exception);
+            }
+        }
     }
 
     private static void resetHistory() {
