@@ -16,11 +16,13 @@ public final class FrameGenerationPipelines {
     private static final Identifier SCREEN_QUAD = id("core/rsfe_screenquad");
     private static final Identifier HELIO_FRAGMENT = id("core/rsfe_helio_interp");
     private static final Identifier ADRENO_FRAGMENT = id("core/rsfe_adreno_interp");
+    private static final Identifier RIFE_FRAGMENT = id("core/rsfe_rife_present");
 
     public static final RenderPipeline HELIO_MALI_INTERPOLATION = build(
             "pipeline/helio_mali_interpolation", HELIO_FRAGMENT);
     public static final RenderPipeline ADRENO_INTERPOLATION = build(
             "pipeline/adreno_interpolation", ADRENO_FRAGMENT);
+    public static final RenderPipeline RIFE_PRESENTATION = buildRife();
 
     private FrameGenerationPipelines() {}
 
@@ -46,6 +48,21 @@ public final class FrameGenerationPipelines {
                         : adrenoReady ? ADRENO_INTERPOLATION : null;
             }
         };
+    }
+
+    private static RenderPipeline buildRife() {
+        return RenderPipeline.builder()
+                .withLocation(id("pipeline/rife_presentation"))
+                .withVertexShader(SCREEN_QUAD)
+                .withFragmentShader(RIFE_FRAGMENT)
+                .withSampler("RifeFrame")
+                .withUniform("RifeFrameConfig", UniformType.UNIFORM_BUFFER)
+                .withColorWrite(true, true)
+                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                .withDepthWrite(false)
+                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+                .withCull(false)
+                .build();
     }
 
     private static RenderPipeline build(String name, Identifier fragment) {
