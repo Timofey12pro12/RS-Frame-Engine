@@ -1,0 +1,77 @@
+# RS Frame Engine — Neural Frame Generation
+
+Status: **model selected; runtime integration and rendering path are not implemented or validated yet.** The existing GPU color blend remains the only connected frame-generation path.
+
+## Selected neural model
+
+The first candidate is **RIFE 4.25 Lite**, using the published FP32 LiteRT export:
+
+- Model card: https://huggingface.co/litert-community/RIFE-4.25-Lite
+- Model artifact: `RIFE-4.25-Lite-fp32.tflite`
+- Published size: 23.75 MB
+- Published license: MIT (verify and preserve the model-card license/provenance when packaging or redistributing).
+- Fixed tensor contract:
+  - `frame0`: float32 NCHW [1, 3, 256, 512], RGB in [0, 1]
+  - `frame1`: float32 NCHW [1, 3, 256, 512], RGB in [0, 1]
+  - `timestep`: float32 [1, 1, 1, 1]
+  - `interpolated_frame`: float32 NCHW [1, 3, 256, 512]
+- The model card documents a fixed 512×256 input and one interpolated output for an arbitrary timestep. The model is a real learned frame-interpolation network, unlike the existing color-blend shader.
+
+This is a candidate model for the first implementation, not a claim that it already runs in RS Frame Engine or is fast enough on the target phone.
+
+## Runtime direction
+
+Use the current LiteRT CompiledModel API as the first Android runtime candidate. Request GPU execution with CPU fallback. At runtime, inspect the accelerators actually exposed by the runtime; never infer NPU support solely from a Mali/Adreno renderer string.
+
+- Mali-G57 / Helio profile: attempt the supported LiteRT GPU path first; CPU fallback is diagnostic/safety fallback, not an assumption that CPU inference will meet frame deadlines.
+- Adreno / Snapdragon profile: use the same capability-driven runtime selection initially. A Qualcomm NPU path is a separate adapter and must only be enabled when the installed runtime exposes it and the exact model is accepted.
+- MediaTek NPU/APU and Qualcomm NPU acceleration are not interchangeable. They require separate tested delegates/adapters and model compatibility checks.
+- If the required LiteRT runtime or Android services are unavailable in the launcher process, report AI unavailable and keep the existing GPU shader fallback.
+
+References:
+- LiteRT CompiledModel Java API: https://developers.google.com/edge/litert/android/compiled_model_java
+- LiteRT overview and GPU runtime: https://developers.google.com/edge/litert/overview
+- LiteRT accelerator guidance: https://developers.google.com/edge/litert/performance/delegates
+
+## Intended frame path
+
+1. Capture two completed real world color frames. Do not include GUI/HUD layers in the model input.
+2. Submit the pair to a single-flight worker. Never wait for inference on Minecraft's render thread and never build an unbounded queue.
+3. Convert/resample RGB to the model's 512×256 NCHW float input. Reuse all tensor and staging buffers.
+4. Run RIFE at the required timestep(s). For two synthetic slots at 1/3 and 2/3, the initial design requires two inferences per real-frame pair unless the model/runtime provides a verified batched path.
+5. Convert the result to a GPU-uploadable representation and publish it only if it still belongs to the newest valid frame pair.
+6. The render hook consumes a ready result without blocking. If inference is late, failed, or stale, skip that AI slot and use the explicitly selected non-AI fallback; never display an old generated frame as if it were current.
+7. Reset pending work on world changes, render-target resize, device/context replacement, scene cuts, model unload, or generation disable.
+
+The current GPU history path and the neural path are separate implementations. The current Minecraft GPU API does not automatically make LiteRT tensors zero-copy. The first implementation may require GPU readback, CPU preprocessing, inference, and GPU upload; every transfer must be timed because it can erase the benefit of interpolation.
+
+## Performance and memory policy
+
+- Keep inference asynchronous and single-flight; drop new work when busy rather than accumulating latency.
+- Reuse model, tensors, CPU staging buffers, and upload buffers. Never compile/recreate the model per frame.
+- Start with the model's fixed 512×256 input. Do not upscale input to the full Minecraft render resolution without evidence that the device can sustain it.
+- Track model-load time, inference time, preprocessing time, upload time, dropped/stale results, selected accelerator, and thermal/performance state separately.
+- A generated slot is valid only when its matching inference output is ready before the render deadline.
+- If inference misses its deadline or sustained cost worsens real rendering, automatically disable AI generation and fall back safely.
+- Keep the existing 5-chunk optimizer ceiling unchanged. Neural generation must not increase render distance or simulation distance.
+- Do not claim 60 output FPS from the intended x3 schedule. It requires two timely neural outputs per real-frame pair, successful outer presentation, and adequate real render cadence.
+
+## Integration blockers before calling AI generation implemented
+
+1. Confirm the LiteRT Java/native runtime can be packaged as a Fabric mod dependency and loaded inside the target Android Java launcher process. The repository currently has no LiteRT dependency or Android runtime bridge.
+2. Confirm the RIFE TFLite model loads and all four tensor shapes match the model signature.
+3. Validate GPU execution on the actual Mali-G57 driver. Measure CPU fallback separately. Do not label renderer-string detection as proof of NPU availability.
+4. Implement bounded asynchronous capture → preprocessing → inference → upload → render consumption.
+5. Validate model output visually against Minecraft scenes with fast camera movement, particles, foliage, UI, and scene cuts.
+6. Measure real render FPS, inference latency, transfer costs, generated-slot deadline hit rate, memory, heat, and physical display cadence on the target device.
+
+## Current truth
+
+- Existing connected generator: two-frame GPU color blend with a pixel-disagreement heuristic.
+- Neural model selected for integration: RIFE 4.25 Lite FP32 LiteRT export.
+- Neural runtime integration: not implemented.
+- Neural inference: not running.
+- Helio/Mali NPU adapter: not implemented or validated.
+- Snapdragon/Adreno NPU adapter: not implemented or validated.
+- Neural output presentation: not implemented.
+- No build, test, or device validation has been run for this plan.
