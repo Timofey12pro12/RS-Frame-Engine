@@ -189,18 +189,25 @@ public final class FrameGenerationController {
 
         if (ownerDevice != device) {
             skippedSlots += generatedRemaining;
-            // The old GPU context may already be gone. Do not destroy its objects through the new device.
-            ownerDevice = device;
+            // Best-effort close through each object's own handle. A lost context may reject
+            // destruction; in that case discard stale references and rebuild on the new device.
+            TextureTarget oldA = frameA;
+            TextureTarget oldB = frameB;
+            GpuBuffer oldConfig = frameConfig;
+            GpuSampler oldSampler = linearSampler;
             frameA = null;
             frameB = null;
             frameConfig = null;
             linearSampler = null;
             width = 0;
             height = 0;
-            lastRealTarget = olderTarget = newerTarget = -1;
-            generatedRemaining = 0;
+            resetHistory();
+            releaseGpuResources(oldA, oldB, oldConfig, oldSampler);
+            ownerDevice = device;
             pipelineTried = false;
             pipelineReady = false;
+            helioPipelineReady = false;
+            adrenoPipelineReady = false;
         }
 
         if (frameA == null || frameB == null) {
@@ -366,14 +373,20 @@ public final class FrameGenerationController {
         TextureTarget oldA = frameA;
         TextureTarget oldB = frameB;
         GpuBuffer oldConfig = frameConfig;
+        GpuSampler oldSampler = linearSampler;
         frameA = null;
         frameB = null;
         frameConfig = null;
+        linearSampler = null;
         width = 0;
         height = 0;
         ownerDevice = null;
         resetHistory();
+        releaseGpuResources(oldA, oldB, oldConfig, oldSampler);
+    }
 
+    private static void releaseGpuResources(
+            TextureTarget oldA, TextureTarget oldB, GpuBuffer oldConfig, GpuSampler oldSampler) {
         if (oldA != null) {
             try {
                 oldA.destroyBuffers();
@@ -393,6 +406,13 @@ public final class FrameGenerationController {
                 if (!oldConfig.isClosed()) oldConfig.close();
             } catch (RuntimeException exception) {
                 RSFrameEngineClient.LOGGER.warn("Could not release RS Frame Engine uniform buffer", exception);
+            }
+        }
+        if (oldSampler != null) {
+            try {
+                oldSampler.close();
+            } catch (RuntimeException exception) {
+                RSFrameEngineClient.LOGGER.warn("Could not release RS Frame Engine sampler", exception);
             }
         }
     }
