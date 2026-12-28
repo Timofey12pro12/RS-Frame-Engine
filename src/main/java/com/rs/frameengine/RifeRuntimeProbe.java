@@ -102,12 +102,8 @@ public final class RifeRuntimeProbe {
         List<String> symbols = accelerator
                 ? readPublicStaticSymbols(ACCELERATOR, effectiveLoader)
                 : List.of();
-        boolean modelMethods = compiled && hasMethods(COMPILED_MODEL, effectiveLoader,
-                "createInputBuffers", "createOutputBuffers", "getInputTensorType",
-                "getOutputTensorType", "run", "close");
-        boolean tensorMethods = hasClass("com.google.ai.edge.litert.TensorBuffer", effectiveLoader)
-                && hasMethods("com.google.ai.edge.litert.TensorBuffer", effectiveLoader,
-                "writeFloat", "readFloat", "close");
+        boolean modelMethods = compiled && hasCompiledModelExecutionMethods(effectiveLoader);
+        boolean tensorMethods = hasTensorBufferExecutionMethods(effectiveLoader);
         boolean modelFactory = compiled && hasModelFactoryMethod(effectiveLoader);
         boolean tensorMetadata = hasTensorMetadataMethods(effectiveLoader);
 
@@ -122,6 +118,42 @@ public final class RifeRuntimeProbe {
 
         return new Result(distribution, compiled, accelerator, playServices,
                 modelMethods, tensorMethods, modelFactory, tensorMetadata, symbols);
+    }
+
+    private static boolean hasCompiledModelExecutionMethods(ClassLoader loader) {
+        try {
+            Class<?> model = Class.forName(COMPILED_MODEL, false, loader);
+            Class<?> list = List.class;
+            return hasMethod(model, "createInputBuffers", String.class)
+                    && hasMethod(model, "createOutputBuffers", String.class)
+                    && hasMethod(model, "getInputTensorType", String.class, String.class)
+                    && hasMethod(model, "getOutputTensorType", String.class, String.class)
+                    && hasMethod(model, "run", list, list, String.class)
+                    && hasMethod(model, "close");
+        } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean hasTensorBufferExecutionMethods(ClassLoader loader) {
+        try {
+            Class<?> buffer = Class.forName(
+                    "com.google.ai.edge.litert.TensorBuffer", false, loader);
+            return hasMethod(buffer, "writeFloat", float[].class)
+                    && hasMethod(buffer, "readFloat")
+                    && hasMethod(buffer, "close");
+        } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean hasMethod(Class<?> type, String name, Class<?>... parameters) {
+        try {
+            type.getMethod(name, parameters);
+            return true;
+        } catch (NoSuchMethodException | SecurityException unavailable) {
+            return false;
+        }
     }
 
     private static boolean hasModelFactoryMethod(ClassLoader loader) {
