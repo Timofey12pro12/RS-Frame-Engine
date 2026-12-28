@@ -59,10 +59,6 @@ tasks.named("processResources").configure {
     dependsOn(tasks.named("stageAndroidNativeLibraries"))
 }
 
-tasks.named("sourcesJar").configure {
-    dependsOn(tasks.named("stageAndroidNativeLibraries"))
-}
-
 tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
     options.release = 21
@@ -72,4 +68,9 @@ java {
     withSourcesJar()
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
+}
+
+// withSourcesJar() registers this task in the java extension above.
+tasks.named("sourcesJar").configure {
+    dependsOn(tasks.named("stageAndroidNativeLibraries"))
 }
