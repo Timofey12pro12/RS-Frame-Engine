@@ -208,6 +208,7 @@ public final class NeuralFrameWorker implements AutoCloseable {
         long inferenceTotal = 0L;
         long postprocessTotal = 0L;
         try {
+            RifeModelContract.validateTimestep(FIRST_TIMESTEP);
             long inferenceStart = System.nanoTime();
             backend.infer(tensorPrevious, tensorLatest, FIRST_TIMESTEP, tensorOutput);
             inferenceTotal += Math.max(0L, System.nanoTime() - inferenceStart);
@@ -215,6 +216,7 @@ public final class NeuralFrameWorker implements AutoCloseable {
             RifeFrameCodec.decodeNchwToRgba(tensorOutput, width, height, workingFirst);
             postprocessTotal += Math.max(0L, System.nanoTime() - decodeStart);
 
+            RifeModelContract.validateTimestep(SECOND_TIMESTEP);
             inferenceStart = System.nanoTime();
             backend.infer(tensorPrevious, tensorLatest, SECOND_TIMESTEP, tensorOutput);
             inferenceTotal += Math.max(0L, System.nanoTime() - inferenceStart);
