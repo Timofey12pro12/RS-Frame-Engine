@@ -11,8 +11,11 @@ import java.util.Objects;
 public final class RifeModelContract {
     public static final String SIGNATURE = "main";
     public static final String FLOAT32 = "float32";
-    public static final int[] FRAME_SHAPE = {1, 3, 256, 512};
-    public static final int[] TIMESTEP_SHAPE = {1, 1, 1, 1};
+    private static final int[] FRAME_SHAPE = {1, 3, 256, 512};
+    private static final int[] TIMESTEP_SHAPE = {1, 1, 1, 1};
+
+    public static int[] frameShape() { return FRAME_SHAPE.clone(); }
+    public static int[] timestepShape() { return TIMESTEP_SHAPE.clone(); }
 
     public static final class TensorSpec {
         private final String name;
