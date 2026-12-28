@@ -1,5 +1,6 @@
 package com.rs.frameengine;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -65,8 +66,7 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             // so partial initialization can still release everything it created.
 
             Object cpu = readStaticField(acceleratorClass, "CPU");
-            Constructor<?> optionsConstructor = optionsClass.getConstructor(acceleratorClass);
-            Object options = optionsConstructor.newInstance(cpu);
+            Object options = createCpuOptions(optionsClass, acceleratorClass, cpu);
 
             Method environmentFactory = environmentClass.getMethod("create");
             requireStatic(environmentFactory, "Environment.create");
@@ -229,6 +229,20 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             invoke(close, target);
         } catch (Exception ignored) {
             // Continue releasing the remaining native resources.
+        }
+    }
+
+    private static Object createCpuOptions(Class<?> optionsClass, Class<?> acceleratorClass,
+                                            Object cpu) throws Exception {
+        try {
+            Constructor<?> single = optionsClass.getConstructor(acceleratorClass);
+            return single.newInstance(cpu);
+        } catch (NoSuchMethodException noSingleAcceleratorConstructor) {
+            Class<?> acceleratorArray = Array.newInstance(acceleratorClass, 0).getClass();
+            Constructor<?> varargs = optionsClass.getConstructor(acceleratorArray);
+            Object values = Array.newInstance(acceleratorClass, 1);
+            Array.set(values, 0, cpu);
+            return varargs.newInstance(values);
         }
     }
 
