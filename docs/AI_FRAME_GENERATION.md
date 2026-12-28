@@ -58,7 +58,7 @@ This is preprocessing/postprocessing only. It does not load the model, execute i
 
 The previous direct-resize approach was replaced: the codec now fits the full source image into the 2:1 model canvas without geometric stretching, extends edge pixels into unused margins, and applies the inverse mapping when decoding to the original aspect ratio. This is source-level groundwork only; visual edge behavior still needs validation with Minecraft scenes. The chosen model also needs two timestep evaluations (1/3 and 2/3) for two generated slots; no batched two-timestep execution has been demonstrated, so both inference calls and all transfers must meet the real-frame deadline independently.
 
-## Intended frame path
+## Runtime adapter contract now present\n\n`RifeInferenceBackend` defines the boundary between the frame engine and a future inference runtime. It requires a one-time `load`, one-timestep `infer`, an explicit selected-accelerator report, a runtime diagnostic name, and `close`. Its contract requires adapters to validate the actual model signature and to use caller-owned reusable tensors without retaining their arrays. It also distinguishes CPU, GPU, MediaTek NPU, and Qualcomm NPU as separate runtime-reported capabilities.\n\nThis is an interface only: no LiteRT implementation, model loader, inference worker, or accelerator delegate is connected yet. The interface must not be interpreted as proof that any accelerator works on the target device.\n\n## Intended frame path
 
 1. Capture two completed real world color frames. Do not include GUI/HUD layers in the model input.
 2. Submit the pair to a single-flight worker. Never wait for inference on Minecraft's render thread and never build an unbounded queue.
@@ -83,7 +83,7 @@ The current GPU history path and the neural path are separate implementations. T
 
 ## Integration blockers before calling AI generation implemented
 
-1. Confirm the LiteRT Java/native runtime can be packaged as a Fabric mod dependency and loaded inside the target Android Java launcher process. The repository currently has no LiteRT dependency or Android runtime bridge.
+1. Implement and validate a concrete `RifeInferenceBackend` adapter. Confirm the LiteRT Java/native runtime can be packaged as a Fabric mod dependency and loaded inside the target Android Java launcher process. The repository currently has no LiteRT dependency or Android runtime bridge.
 2. Confirm the RIFE TFLite model loads and all four tensor shapes match the model signature.
 3. Validate GPU execution on the actual Mali-G57 driver. Measure CPU fallback separately. Do not label renderer-string detection as proof of NPU availability.
 4. Implement bounded asynchronous capture → preprocessing → inference → upload → render consumption.
