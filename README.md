@@ -8,6 +8,12 @@ Advanced Android Minecraft performance and frame-generation engine.
 
 The renderer probe checks for timestamp-query support, and a four-slot asynchronous query ring measures the GPU duration between Fabric's main-world-pass start/end events. The HUD labels this value `GPU MAIN` in milliseconds and shows the latest completed value plus a rolling average. If all four query slots are still pending, the render thread never waits: that interval is dropped and counted in the Benchmark CSV. It is not full-frame GPU time, display-present latency, or GPU utilization. On MobileGlues, timer-query exposure depends on backend support and the `enableExtTimerQuery` setting. RS Frame Engine does not display fabricated GPU percentages. This source implementation is not yet compiled or device-validated.
 
+## Mobile frame-generation profiles and winter UI
+
+The settings screen and in-game Benchmark assistant now use a winter holiday palette. F9 includes an AUTO / MediaTek-Mali / Snapdragon-Adreno tuning selector, adaptive smoothing enable/strength controls, and the GPU generation toggle. AUTO makes a best-effort classification from the active GL renderer/vendor strings; the manual profiles tune the same color-interpolation shader and are not separate vendor-native renderer implementations.
+
+The shader now rejects pixels with large color disagreement in favor of the current frame and blends lower-disagreement pixels. This is a lightweight artifact-reduction heuristic, not optical flow or neural AI. Helio AI and Snapdragon AI are not active: there is no trained model, model package, or validated NPU/DSP adapter in this repository. The settings UI states this rather than reporting fake AI acceleration. See [FRAME_GENERATION.md](docs/FRAME_GENERATION.md) for the exact capability and limitation inventory.
+
 ## Initial target
 
 - Minecraft Java 1.21.11
