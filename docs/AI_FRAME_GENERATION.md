@@ -51,6 +51,8 @@ References:
 ## Source groundwork now present
 
 `RifeFrameCodec` implements the model's host-side tensor conversion:
+
+The Minecraft readback buffers are bottom-row first. The encoder now reverses the source row mapping while converting into the model's top-left-origin tensor coordinates; without this correction, the neural model would receive vertically inverted gameplay. The decoded model output remains top-left-origin, so a future GPU upload/presentation path must preserve or explicitly invert that orientation rather than assuming readback and upload row order are identical.
 - Bilinear resampling from RGBA8 source frames to the fixed 512×256 model canvas.
 - Aspect-preserving fit: the full source view is retained, and unused canvas margins extend the nearest edge pixels instead of stretching or cropping the image.
 - Matching inverse transform when decoding model output back to the original source dimensions.
