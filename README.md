@@ -86,8 +86,8 @@ Run `gradle build` from the repository root when ready to compile. No automatic 
 6. **Minecraft texture readback** — backend-neutral CommandEncoder ring and bounded memory/rate controls exist in source; validate on the exact MobileGlues build and measure overhead.
 7. **Native bridge scaffold** — ABI-4 Java facade, checked JNI adapter, load-time ABI guard and Android CMake target exist in source; still needs ARM64 builds, packaging and launcher class-loader validation.
 8. **Worker-thread analysis pipeline** — explicit settings toggle, ABI-checked load attempt, readback sequence handoff, single-flight worker, forward/backward motion validation and confidence mask are wired in source. JNI packaging and device validation remain.
-9. **Frame presentation** — identify a supported MobileGlues presentation hook and only then integrate a generated-frame output path.
-10. **Device tuning** — validate on Mali-G57 and expand GPU profiles.
+9. **Initial GPU frame-generation path** — two history textures, fullscreen interpolation pass and cancellable `renderLevel` slots are implemented in source; first compile and MobileGlues validation must confirm that the outer renderer presents the generated slots as expected. Physical display-present timing and robust pacing remain future work.
+10. **Device tuning** — validate on Mali-G57, measure generated-pass cost and expand GPU profiles.
 
 No APK/JAR build has been run for these changes.
 
