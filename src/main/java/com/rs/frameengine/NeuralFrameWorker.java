@@ -57,25 +57,12 @@ public final class NeuralFrameWorker implements AutoCloseable {
     private String runtimeName = "not loaded";
 
     public NeuralFrameWorker(RifeInferenceBackend backend, int width, int height) {
-        if (backend == null || width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("Backend and positive frame dimensions are required");
+        if (backend == null) {
+            throw new IllegalArgumentException("A RIFE inference backend is required");
         }
+        validateSourceDimensions(width, height);
         long stride = (long) width * 4L;
-        if (stride > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("Neural worker source row is too large");
-        }
         long bytes = stride * height;
-        if (bytes > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("Neural worker source frame is too large");
-        }
-        long tensorBytes = (long) RifeFrameCodec.FLOATS_PER_FRAME * Float.BYTES * 3L;
-        // Keep source-sized inputs, but retain generated frames at model resolution.
-        // The render hook can upload these small images and crop padded UV margins.
-        long outputBytes = (long) RifeFrameCodec.BYTES_PER_RGBA_FRAME;
-        long workspace = bytes * 2L + outputBytes * 4L + tensorBytes;
-        if (workspace > MAX_WORKSPACE_BYTES) {
-            throw new IllegalArgumentException("Neural worker workspace exceeds 32 MiB");
-        }
 
         this.backend = backend;
         this.width = width;
@@ -95,6 +82,30 @@ public final class NeuralFrameWorker implements AutoCloseable {
         this.thread = new Thread(this::runWorker, "RS-RIFE-Inference");
         this.thread.setDaemon(true);
         this.thread.start();
+    }
+
+    /**
+     * Validates the bounded RGBA8 staging workspace without allocating buffers.
+     * Call before downloading a model or constructing the worker.
+     */
+    public static void validateSourceDimensions(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Positive source frame dimensions are required");
+        }
+        long stride = (long) width * 4L;
+        if (stride > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Neural worker source row is too large");
+        }
+        long bytes = stride * height;
+        if (bytes > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Neural worker source frame is too large");
+        }
+        long tensorBytes = (long) RifeFrameCodec.FLOATS_PER_FRAME * Float.BYTES * 3L;
+        long outputBytes = (long) RifeFrameCodec.BYTES_PER_RGBA_FRAME;
+        long workspace = bytes * 2L + outputBytes * 4L + tensorBytes;
+        if (workspace > MAX_WORKSPACE_BYTES) {
+            throw new IllegalArgumentException("Neural worker workspace exceeds 32 MiB");
+        }
     }
 
     /**
