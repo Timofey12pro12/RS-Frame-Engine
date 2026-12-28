@@ -350,7 +350,7 @@ public final class RifeFramePipeline {
                     presentationConfig = device.createBuffer(
                             () -> "RS RIFE presentation config",
                             GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
-                            32L);
+                            16L);
                 }
                 if (presentationSampler == null) {
                     presentationSampler = device.createSampler(
@@ -372,9 +372,8 @@ public final class RifeFramePipeline {
                 float bottom = RifeFrameCodec.contentUvBottom(sourceWidth, sourceHeight);
 
                 try (MemoryStack stack = MemoryStack.stackPush()) {
-                    var config = Std140Builder.onStack(stack, 32)
+                    var config = Std140Builder.onStack(stack, 16)
                             .putVec4(left, top, right, bottom)
-                            .putVec4(0.0f, 0.0f, 0.0f, 0.0f)
                             .get();
                     CommandEncoder encoder = device.createCommandEncoder();
                     encoder.writeToBuffer(presentationConfig.slice(), config);
