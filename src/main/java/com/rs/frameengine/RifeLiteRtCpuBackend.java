@@ -211,8 +211,8 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
         validateTensorMetadata(metadata, tensorName, true);
     }
 
-    private static void validateTensorMetadata(Object metadata, String tensorName,
-                                               boolean frame) throws Exception {
+    private void validateTensorMetadata(Object metadata, String tensorName,
+                                        boolean frame) throws Exception {
         if (metadata == null) throw new IllegalStateException("Missing tensor metadata: " + tensorName);
         Object elementType = invoke(tensorElementType, metadata);
         String typeName = String.valueOf(elementType).toUpperCase(java.util.Locale.ROOT);
