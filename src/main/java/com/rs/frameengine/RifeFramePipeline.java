@@ -101,6 +101,7 @@ public final class RifeFramePipeline {
             synchronized (LOCK) {
                 if (generation != lifecycleGeneration) {
                     opened.close();
+                    if (Thread.currentThread() == setupThread) setupThread = null;
                     return;
                 }
                 session = opened;
@@ -110,8 +111,8 @@ public final class RifeFramePipeline {
         } catch (IOException | RuntimeException | LinkageError failure) {
             if (opened != null) opened.close();
             synchronized (LOCK) {
+                if (Thread.currentThread() == setupThread) setupThread = null;
                 if (generation == lifecycleGeneration) {
-                    setupThread = null;
                     status = "session setup failed: " + failure.getClass().getSimpleName();
                     clearBuffersLocked();
                 }
@@ -146,8 +147,10 @@ public final class RifeFramePipeline {
             if (FrameCaptureReadback.hasFramePair()) {
                 long sequence = FrameCaptureReadback.getLatestFrameSequence();
                 if (sequence > lastSubmittedSequence
-                        && FrameCaptureReadback.copyLatestPair(sourcePrevious, sourceLatest)
-                        && session.submit(sourcePrevious, sourceLatest, sequence)) {
+                        && FrameCaptureReadback.copyLatestPair(sourcePrevious, sourceLatest)) {
+                    sourcePrevious.flip();
+                    sourceLatest.flip();
+                    if (session.submit(sourcePrevious, sourceLatest, sequence)) {
                         lastSubmittedSequence = sequence;
                         submitted++;
                         status = "RIFE inference running";
