@@ -78,22 +78,24 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             Object cpu = readStaticField(acceleratorClass, "CPU");
             Object options = createCpuOptions(optionsClass, acceleratorClass, cpu);
 
-            if (environmentClass != null) {
+            Method modelFactory = findMethod(modelClass, "create", String.class, optionsClass);
+            if (modelFactory != null) {
+                requireStatic(modelFactory, "CompiledModel.create(filePath, options)");
+                model = invoke(modelFactory, null, modelPath.toAbsolutePath().toString(), options);
+            } else {
                 Method environmentFactory = findMethod(environmentClass, "create");
-                if (environmentFactory != null && Modifier.isStatic(environmentFactory.getModifiers())) {
-                    environment = invoke(environmentFactory, null);
+                modelFactory = findMethod(modelClass, "create",
+                        String.class, optionsClass, environmentClass);
+                if (environmentFactory == null || modelFactory == null
+                        || !Modifier.isStatic(environmentFactory.getModifiers())) {
+                    throw new NoSuchMethodException(
+                            "No supported standalone CompiledModel.create overload");
                 }
+                environment = invoke(environmentFactory, null);
+                requireStatic(modelFactory, "CompiledModel.create(filePath, options, environment)");
+                model = invoke(modelFactory, null, modelPath.toAbsolutePath().toString(),
+                        options, environment);
             }
-            Method modelFactory = environment != null
-                    ? findMethod(modelClass, "create", String.class, optionsClass, environmentClass)
-                    : findMethod(modelClass, "create", String.class, optionsClass);
-            if (modelFactory == null) {
-                throw new NoSuchMethodException("No supported standalone CompiledModel.create overload");
-            }
-            requireStatic(modelFactory, "CompiledModel.create");
-            model = environment == null
-                    ? invoke(modelFactory, null, modelPath.toAbsolutePath().toString(), options)
-                    : invoke(modelFactory, null, modelPath.toAbsolutePath().toString(), options, environment);
 
             inputTensorMetadata = findMethod(modelClass, "getInputTensorType", String.class, String.class);
             if (inputTensorMetadata == null) inputTensorMetadata = findMethod(modelClass, "getInputTensorType", String.class);
@@ -292,7 +294,7 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     private static Class<?> loadOptionalClass(String name, ClassLoader loader) {
         try {
             return Class.forName(name, true, loader);
-        } catch (ClassNotFoundException unavailable) {
+        } catch (ClassNotFoundException | LinkageError unavailable) {
             return null;
         }
     }
