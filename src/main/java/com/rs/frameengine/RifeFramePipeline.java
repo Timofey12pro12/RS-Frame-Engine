@@ -1,17 +1,26 @@
 package com.rs.frameengine;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.client.gl.GpuSampler;
 import com.mojang.blaze3d.textures.TextureFormat;
 import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import org.lwjgl.system.MemoryStack;
 
 /**
  * Render-thread bridge between completed Minecraft world readbacks and the
@@ -38,6 +47,10 @@ public final class RifeFramePipeline {
     private static GpuTexture generatedTextureSecond;
     private static GpuTextureView generatedTextureFirstView;
     private static GpuTextureView generatedTextureSecondView;
+    private static GpuBuffer presentationConfig;
+    private static GpuSampler presentationSampler;
+    private static boolean presentationPipelineTried;
+    private static boolean presentationPipelineReady;
     private static boolean gpuCleanupPending;
     private static int sourceWidth;
     private static int sourceHeight;
@@ -214,6 +227,10 @@ public final class RifeFramePipeline {
             generatedTextureSecond = null;
             generatedTextureFirstView = null;
             generatedTextureSecondView = null;
+            presentationConfig = null;
+            presentationSampler = null;
+            presentationPipelineTried = false;
+            presentationPipelineReady = false;
         }
 
         if (generatedTextureFirst == null || generatedTextureSecond == null
@@ -246,6 +263,10 @@ public final class RifeFramePipeline {
                 generatedTextureSecond = null;
                 generatedTextureFirstView = null;
                 generatedTextureSecondView = null;
+                presentationConfig = null;
+                presentationSampler = null;
+                presentationPipelineTried = false;
+                presentationPipelineReady = false;
                 textureOwnerDevice = null;
                 return false;
             }
@@ -283,8 +304,111 @@ public final class RifeFramePipeline {
         generatedTextureSecond = null;
         generatedTextureFirstView = null;
         generatedTextureSecondView = null;
+        if (current == textureOwnerDevice) {
+            if (presentationConfig != null) {
+                try { presentationConfig.close(); } catch (RuntimeException ignored) {}
+            }
+            if (presentationSampler != null) {
+                try { presentationSampler.close(); } catch (RuntimeException ignored) {}
+            }
+        }
+        presentationConfig = null;
+        presentationSampler = null;
+        presentationPipelineTried = false;
+        presentationPipelineReady = false;
         textureOwnerDevice = null;
         gpuCleanupPending = false;
+    }
+
+    /**
+     * Draws one already-generated RIFE slot into Minecraft's main render target.
+     * Returns false when the result is stale/misaligned or the RIFE GPU path is
+     * unavailable; the caller must then use its non-neural fallback.
+     */
+    public static boolean presentGeneratedSlot(Minecraft client, int slotIndex) {
+        if (client == null || slotIndex < 0 || slotIndex > 1
+                || !RenderSystem.isOnRenderThread()) return false;
+        synchronized (LOCK) {
+            if (generatedTextureFirstView == null || generatedTextureSecondView == null
+                    || !isCurrentPairAligned()) return false;
+
+            GpuDevice device = RenderSystem.tryGetDevice();
+            if (device == null || device != textureOwnerDevice) return false;
+            if (!presentationPipelineTried) {
+                presentationPipelineTried = true;
+                try {
+                    presentationPipelineReady = device.precompilePipeline(
+                            FrameGenerationPipelines.RIFE_PRESENTATION).isValid();
+                } catch (RuntimeException failure) {
+                    presentationPipelineReady = false;
+                }
+            }
+            if (!presentationPipelineReady) return false;
+
+            try {
+                if (presentationConfig == null || presentationConfig.isClosed()) {
+                    presentationConfig = device.createBuffer(
+                            () -> "RS RIFE presentation config",
+                            GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
+                            32L);
+                }
+                if (presentationSampler == null) {
+                    presentationSampler = device.createSampler(
+                            AddressMode.CLAMP_TO_EDGE,
+                            AddressMode.CLAMP_TO_EDGE,
+                            FilterMode.LINEAR,
+                            FilterMode.LINEAR,
+                            1,
+                            OptionalDouble.empty());
+                }
+
+                var output = client.getMainRenderTarget();
+                GpuTextureView outputView = output == null ? null : output.getColorTextureView();
+                if (outputView == null) return false;
+
+                float left = RifeFrameCodec.contentUvLeft(sourceWidth, sourceHeight);
+                float top = RifeFrameCodec.contentUvTop(sourceWidth, sourceHeight);
+                float right = RifeFrameCodec.contentUvRight(sourceWidth, sourceHeight);
+                float bottom = RifeFrameCodec.contentUvBottom(sourceWidth, sourceHeight);
+
+                try (MemoryStack stack = MemoryStack.stackPush()) {
+                    var config = Std140Builder.onStack(stack, 32)
+                            .putVec4(left, top, right, bottom)
+                            .putVec4(0.0f, 0.0f, 0.0f, 0.0f)
+                            .get();
+                    CommandEncoder encoder = device.createCommandEncoder();
+                    encoder.writeToBuffer(presentationConfig.slice(), config);
+                    try (RenderPass pass = encoder.createRenderPass(
+                            () -> "RS RIFE generated frame", outputView, OptionalInt.empty())) {
+                        pass.setPipeline(FrameGenerationPipelines.RIFE_PRESENTATION);
+                        pass.bindTexture("RifeFrame",
+                                slotIndex == 0 ? generatedTextureFirstView : generatedTextureSecondView,
+                                presentationSampler);
+                        pass.setUniform("RifeFrameConfig", presentationConfig);
+                        pass.draw(0, 3);
+                    }
+                }
+                return true;
+            } catch (RuntimeException | OutOfMemoryError failure) {
+                status = "RIFE GPU presentation failed; using shader fallback";
+                return false;
+            }
+        }
+    }
+
+    private static boolean isCurrentPairAligned() {
+        if (lastPublishedSequence == 0L
+                || FrameCaptureReadback.getLatestFrameSequence() != lastPublishedSequence) {
+            return false;
+        }
+        long realInterval = FrameGenerationController.getLastRealFrameIntervalNanos();
+        double captureIntervalMs = FrameCaptureReadback.getFramePairIntervalMs();
+        if (realInterval <= 0L || captureIntervalMs <= 0.0) return false;
+        long captureInterval = (long) (captureIntervalMs * 1_000_000.0);
+        long tolerance = Math.max(8_000_000L, realInterval / 4L);
+        if (Math.abs(captureInterval - realInterval) > tolerance) return false;
+        return FrameCaptureReadback.getLatestFrameAgeNanos()
+                <= Math.max(100_000_000L, realInterval * 2L);
     }
 
     public static GpuTextureView getFirstGpuOutputView() {
