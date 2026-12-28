@@ -31,6 +31,7 @@ public final class RifeNeuralSession implements AutoCloseable {
                                          int sourceWidth, int sourceHeight) throws IOException {
         Objects.requireNonNull(modelDirectory, "modelDirectory");
         Objects.requireNonNull(expectedSha256, "expectedSha256");
+        NeuralFrameWorker.validateSourceDimensions(sourceWidth, sourceHeight);
 
         Path verifiedModel = RifeModelStore.downloadOrVerify(modelDirectory, expectedSha256);
         RifeLiteRtCpuBackend backend =
