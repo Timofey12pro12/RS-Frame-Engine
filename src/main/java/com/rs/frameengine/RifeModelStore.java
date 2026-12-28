@@ -56,7 +56,7 @@ public final class RifeModelStore {
             return destination;
         }
 
-        Files.deleteIfExists(destination);
+        // Keep any previous file untouched until the replacement is fully verified.
         Files.deleteIfExists(temporary);
 
         HttpURLConnection connection = null;
