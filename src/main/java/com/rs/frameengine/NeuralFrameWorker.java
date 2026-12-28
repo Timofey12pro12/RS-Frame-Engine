@@ -118,10 +118,10 @@ public final class NeuralFrameWorker implements AutoCloseable {
     private static void copyInto(ByteBuffer source, ByteBuffer destination, int byteCount) {
         ByteBuffer view = source.duplicate();
         view.limit(view.position() + byteCount);
-        int originalLimit = destination.limit();
-        destination.limit(destination.position() + byteCount);
+        destination.clear();
+        destination.limit(byteCount);
         destination.put(view);
-        destination.limit(originalLimit);
+        destination.flip();
     }
 
     private void runWorker() {
@@ -250,8 +250,9 @@ public final class NeuralFrameWorker implements AutoCloseable {
     }
 
     /**
-     * Copies the latest generated pair to caller-owned buffers.
-     * This operation is short and synchronized; it never waits for inference.
+     * Copies the latest generated pair to caller-owned buffers. Destination buffers
+     * are cleared and flipped by this method. This operation is short and
+     * synchronized; it never waits for inference.
      */
     public boolean copyLatestPair(ByteBuffer firstDestination, ByteBuffer secondDestination,
                                   long[] sequenceOut) {
