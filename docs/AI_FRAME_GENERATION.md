@@ -67,7 +67,7 @@ The previous direct-resize approach was replaced: the codec now fits the full so
 
 `RifeInferenceBackend` defines the boundary between the frame engine and a future inference runtime. It requires a one-time `load`, one-timestep `infer`, an explicit selected-accelerator report, a runtime diagnostic name, and `close`. Its contract requires adapters to validate the actual model signature and to use caller-owned reusable tensors without retaining their arrays. It also distinguishes CPU, GPU, MediaTek NPU, and Qualcomm NPU as separate runtime-reported capabilities.
 
-A reflection-only standalone LiteRT CPU adapter now implements this interface in source. It verifies the local model SHA-256, creates the standalone CPU runtime, checks the live tensor metadata against the exact RIFE contract, reuses the model and TensorBuffers, and enforces single-thread ownership. It is not instantiated by the client entrypoint or connected to the worker/render path. It does not provide GPU/NPU acceleration and has not been run against a packaged LiteRT runtime or the actual model on-device.
+A reflection-only standalone LiteRT CPU adapter now implements this interface in source. It verifies the local model SHA-256, creates the standalone CPU runtime, checks the live tensor metadata against the exact RIFE contract, reuses the model and TensorBuffers, and enforces single-thread ownership. It is composed with `NeuralFrameWorker` by `RifeNeuralSession`, but the session is not instantiated by the client entrypoint or connected to Minecraft capture/rendering. It does not provide GPU/NPU acceleration and has not been run against a packaged LiteRT runtime or the actual model on-device.
 
 ## LiteRT classpath preflight now present
 
@@ -85,7 +85,7 @@ The current standalone Android quickstart documents `CompiledModel.create(filePa
 
 `NeuralFrameWorker` now provides a runtime-neutral worker implementation. It loads the supplied backend on a daemon worker thread, accepts only packed RGBA8 pairs matching its fixed output dimensions, copies submissions into preallocated buffers, drops submissions while loading or busy, and performs two sequential RIFE evaluations at timesteps 1/3 and 2/3. It measures preprocessing, inference, and output conversion separately, decodes generated images to compact 512×256 RGBA8 model-canvas buffers, publishes both generated images together, and exposes a non-waiting copy method for a future render-thread consumer. Its staging workspace is bounded to 32 MiB: two source-resolution input buffers, four 512×256 RGBA output buffers, and three reusable model tensors. Generated outputs remain at model resolution; the future renderer must crop the aspect-fit padding with matching UV coordinates instead of upscaling the padded canvas.
 
-This worker is not connected to `FrameCaptureReadback`, Minecraft lifecycle events, GPU texture upload, or the render hook. `RifeLiteRtCpuBackend` now provides a concrete reflection-based CPU implementation, but no client code constructs the backend or supplies a verified model path/hash, so the worker is still not instantiated by the mod. It is source groundwork, not active AI generation.
+This worker is not connected to `FrameCaptureReadback`, Minecraft lifecycle events, GPU texture upload, or the render hook. `RifeNeuralSession` now composes the model store, CPU backend, and worker, but no client code creates the session or supplies a trusted model checksum. It is source groundwork, not active AI generation.
 
 ## Intended frame path
 
@@ -123,8 +123,8 @@ The worker's output memory is now independent of the Minecraft source resolution
 
 - Existing connected generator: two-frame GPU color blend with a pixel-disagreement heuristic.
 - Neural model selected for integration: RIFE 4.25 Lite FP32 LiteRT export.
-- Neural runtime integration: a reflection-based standalone LiteRT CPU adapter, runtime-neutral worker, and backend contract exist in source; none is instantiated or connected to rendering.
-- Neural inference: not running; the CPU backend is source-only and is not supplied with a verified model/runtime or connected to the worker.
+- Neural runtime integration: a reflection-based standalone LiteRT CPU adapter, explicit session composition, runtime-neutral worker, and backend contract exist in source; the session is not instantiated by the client or connected to rendering.
+- Neural inference: not running; the session has not been given a trusted model checksum/runtime and is not connected to Minecraft capture/rendering.
 - Helio/Mali NPU adapter: not implemented or validated.
 - Snapdragon/Adreno NPU adapter: not implemented or validated.
 - Neural output presentation: not implemented.
@@ -160,7 +160,7 @@ The adapter:
 - Requires a caller-supplied SHA-256 and rejects a missing, oversized, or mismatched model file before loading.
 - Requests `Accelerator.CPU` only; it does not pretend that Mali/Adreno renderer detection means GPU or NPU inference.
 - Supports the documented single-accelerator and varargs `CompiledModel.Options` constructor shapes.
-- Creates one standalone `Environment` and one `CompiledModel` on the worker thread.
+- Creates one `CompiledModel` on the worker thread, using the standalone two-argument factory where available or an explicit `Environment` when required.
 - Reads the actual named tensor metadata and rejects any mismatch in names, float32 element type, or fixed shapes.
 - Allocates input/output TensorBuffers once and reuses them for each inference.
 - Enforces that load, inference, and teardown stay on the same thread, and releases partially initialized native resources on failure.
