@@ -427,6 +427,12 @@ public final class FrameCaptureReadback {
         return latestFrameIndex < 0 ? 0L : cpuFrameSequences[latestFrameIndex];
     }
 
+    /** Age of the newest completed readback frame, in nanoseconds. */
+    public static long getLatestFrameAgeNanos() {
+        if (latestFrameIndex < 0) return Long.MAX_VALUE;
+        return Math.max(0L, System.nanoTime() - cpuFrameTimestampsNanos[latestFrameIndex]);
+    }
+
     public static double getFramePairIntervalMs() {
         if (!hasFramePair()) return 0.0;
         long interval = cpuFrameTimestampsNanos[latestFrameIndex]
@@ -443,7 +449,9 @@ public final class FrameCaptureReadback {
         double averageCopyMs = getRecentAverageMapCopyMs();
         if (averageCopyMs >= 8.0) return 200_000_000L; // 5 FPS under heavy CPU readback cost
         if (averageCopyMs >= 4.0) return 133_333_334L; // 7.5 FPS under moderate cost
-        return BASE_CAPTURE_INTERVAL_NANOS;
+        // Neural interpolation needs a consecutive real-frame pair. Raise the
+        // opt-in capture ceiling to 20 Hz while a RIFE session is active.
+        return RifeFramePipeline.isActive() ? 50_000_000L : BASE_CAPTURE_INTERVAL_NANOS;
     }
 
     public static double getAdaptiveCaptureRateLimitFps() {
