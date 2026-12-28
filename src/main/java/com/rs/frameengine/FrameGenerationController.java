@@ -263,7 +263,11 @@ public final class FrameGenerationController {
                 float profileBias = switch (EngineConfig.getRenderProfile()) {
                     case HELIO_MALI -> -0.035f;
                     case ADRENO -> 0.035f;
-                    case AUTO -> 0.0f;
+                    case AUTO -> switch (RendererProbe.getGpuFamily()) {
+                        case "HELIO_MALI" -> -0.035f;
+                        case "SNAPDRAGON_ADRENO" -> 0.035f;
+                        default -> 0.0f;
+                    };
                 };
                 float motionThreshold = Math.max(0.04f, Math.min(0.45f,
                         0.12f + strength * 0.18f + profileBias));
