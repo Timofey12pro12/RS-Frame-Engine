@@ -7,8 +7,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -29,8 +28,8 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     private Thread ownerThread;
     private Object environment;
     private Object model;
-    private Map<String, Object> inputBuffers = new LinkedHashMap<>();
-    private Map<String, Object> outputBuffers = new LinkedHashMap<>();
+    private List<?> inputBuffers = List.of();
+    private List<?> outputBuffers = List.of();
     private Method writeFloat;
     private Method readFloat;
     private Method run;
@@ -88,22 +87,17 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             validateTensor(modelClass, "getOutputTensorType",
                     "interpolated_frame", true);
 
-            Method createInput = modelClass.getMethod(
-                    "createInputBuffer", String.class, String.class);
-            Method createOutput = modelClass.getMethod(
-                    "createOutputBuffer", String.class, String.class);
-            inputBuffers.put("frame0", invoke(createInput, model,
-                    "frame0", RifeModelContract.SIGNATURE));
-            inputBuffers.put("frame1", invoke(createInput, model,
-                    "frame1", RifeModelContract.SIGNATURE));
-            inputBuffers.put("timestep", invoke(createInput, model,
-                    "timestep", RifeModelContract.SIGNATURE));
-            outputBuffers.put("interpolated_frame", invoke(createOutput, model,
-                    "interpolated_frame", RifeModelContract.SIGNATURE));
+            Method createInputs = modelClass.getMethod("createInputBuffers", String.class);
+            Method createOutputs = modelClass.getMethod("createOutputBuffers", String.class);
+            inputBuffers = (List<?>) invoke(createInputs, model, RifeModelContract.SIGNATURE);
+            outputBuffers = (List<?>) invoke(createOutputs, model, RifeModelContract.SIGNATURE);
+            if (inputBuffers.size() != 3 || outputBuffers.size() != 1) {
+                throw new IllegalStateException("LiteRT returned an unexpected RIFE buffer count");
+            }
 
             writeFloat = tensorBufferClass.getMethod("writeFloat", float[].class);
             readFloat = tensorBufferClass.getMethod("readFloat");
-            run = modelClass.getMethod("run", Map.class, Map.class, String.class);
+            run = modelClass.getMethod("run", List.class, List.class, String.class);
             loaded = true;
         } catch (Throwable failure) {
             releaseResources();
@@ -121,13 +115,13 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
         requireTensor(outputNchw, "output");
         RifeModelContract.validateTimestep(timestep);
 
-        invoke(writeFloat, inputBuffers.get("frame0"), (Object) frame0Nchw);
-        invoke(writeFloat, inputBuffers.get("frame1"), (Object) frame1Nchw);
+        invoke(writeFloat, inputBuffers.get(0), (Object) frame0Nchw);
+        invoke(writeFloat, inputBuffers.get(1), (Object) frame1Nchw);
         timestepTensor[0] = timestep;
-        invoke(writeFloat, inputBuffers.get("timestep"), (Object) timestepTensor);
+        invoke(writeFloat, inputBuffers.get(2), (Object) timestepTensor);
         invoke(run, model, inputBuffers, outputBuffers, RifeModelContract.SIGNATURE);
 
-        float[] result = (float[]) invoke(readFloat, outputBuffers.get("interpolated_frame"));
+        float[] result = (float[]) invoke(readFloat, outputBuffers.get(0));
         if (result == null || result.length != RifeFrameCodec.FLOATS_PER_FRAME) {
             throw new IllegalStateException("LiteRT returned an invalid RIFE output tensor");
         }
@@ -217,17 +211,17 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     private void releaseResources() {
         closeBuffers(outputBuffers);
         closeBuffers(inputBuffers);
-        outputBuffers.clear();
-        inputBuffers.clear();
+        outputBuffers = List.of();
+        inputBuffers = List.of();
         closeQuietly(model, closeModel);
         closeQuietly(environment, closeEnvironment);
         model = null;
         environment = null;
     }
 
-    private void closeBuffers(Map<String, Object> buffers) {
+    private void closeBuffers(List<?> buffers) {
         if (closeBuffer == null || buffers == null) return;
-        for (Object buffer : buffers.values()) closeQuietly(buffer, closeBuffer);
+        for (Object buffer : buffers) closeQuietly(buffer, closeBuffer);
     }
 
     private static void closeQuietly(Object target, Method close) {
