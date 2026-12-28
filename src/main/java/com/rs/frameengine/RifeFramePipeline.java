@@ -40,6 +40,7 @@ public final class RifeFramePipeline {
 
     private static RifeNeuralSession session;
     private static Thread setupThread;
+    private static Path pendingModelDirectory;
     private static ByteBuffer generatedFirst;
     private static ByteBuffer generatedSecond;
     private static GpuDevice textureOwnerDevice;
@@ -72,9 +73,21 @@ public final class RifeFramePipeline {
      * @return false when capture is not ready, setup is already active, or
      *         dimensions/workspace are invalid.
      */
+    public static boolean requestStart(Path modelDirectory) {
+        if (modelDirectory == null) return false;
+        synchronized (LOCK) {
+            if (session != null || (setupThread != null && setupThread.isAlive())) return false;
+            pendingModelDirectory = modelDirectory;
+            status = "waiting for two captured frames; RIFE model will be verified";
+        }
+        return true;
+    }
+
+    /** Starts with a publisher-provided checksum manifest when expected SHA is null. */
     public static boolean start(Path modelDirectory, String verifiedModelSha256) {
-        if (modelDirectory == null || verifiedModelSha256 == null
-                || verifiedModelSha256.isBlank() || !FrameCaptureReadback.hasFramePair()) {
+        if (modelDirectory == null
+                || (verifiedModelSha256 != null && verifiedModelSha256.isBlank())
+                || !FrameCaptureReadback.hasFramePair()) {
             return false;
         }
 
@@ -121,7 +134,9 @@ public final class RifeFramePipeline {
                                     int width, int height) {
         RifeNeuralSession opened = null;
         try {
-            opened = RifeNeuralSession.open(modelDirectory, sha256, width, height);
+            opened = sha256 == null
+                    ? RifeNeuralSession.openLatest(modelDirectory, width, height)
+                    : RifeNeuralSession.open(modelDirectory, sha256, width, height);
             synchronized (LOCK) {
                 if (generation != lifecycleGeneration) {
                     opened.close();
@@ -153,6 +168,13 @@ public final class RifeFramePipeline {
         synchronized (LOCK) {
             if (gpuCleanupPending) releaseGpuTexturesOnCurrentDevice();
             if (client == null || client.noRender || client.level == null || client.player == null) return;
+            if (pendingModelDirectory != null && session == null
+                    && (setupThread == null || !setupThread.isAlive())
+                    && FrameCaptureReadback.hasFramePair()) {
+                Path requestedDirectory = pendingModelDirectory;
+                pendingModelDirectory = null;
+                start(requestedDirectory, null);
+            }
             if (session == null || generatedFirst == null || generatedSecond == null) return;
 
             if (FrameCaptureReadback.getWidth() != sourceWidth
@@ -485,6 +507,7 @@ public final class RifeFramePipeline {
         RifeNeuralSession oldSession;
         synchronized (LOCK) {
             lifecycleGeneration++;
+            pendingModelDirectory = null;
             oldSession = session;
             session = null;
             gpuCleanupPending = true;
@@ -504,9 +527,16 @@ public final class RifeFramePipeline {
         sourceHeight = 0;
     }
 
+    public static boolean isRequested() {
+        synchronized (LOCK) {
+            return pendingModelDirectory != null || setupThread != null && setupThread.isAlive()
+                    || session != null;
+        }
+    }
+
     public static boolean isActive() {
         synchronized (LOCK) {
-            if (setupThread != null && setupThread.isAlive()) return true;
+            if (pendingModelDirectory != null || setupThread != null && setupThread.isAlive()) return true;
             return session != null && !session.getStatus().startsWith("runtime unavailable");
         }
     }
