@@ -248,11 +248,11 @@ public final class EngineSettingsScreen extends Screen {
         renderBackground(graphics, mouseX, mouseY, delta);
 
         int center = this.width / 2;
-        int panelWidth = Math.min(244, this.width - 16);
-        int panelLeft = center - panelWidth / 2;
-        graphics.fill(panelLeft, 4, panelLeft + panelWidth, 30, 0xD91B2028);
-        graphics.fill(panelLeft, 4, panelLeft + panelWidth, 6, 0xFFFF3333);
-        graphics.fill(panelLeft, 28, panelLeft + panelWidth, 30, 0xFFD8B45A);
+        int headerPanelWidth = Math.max(1, Math.min(244, this.width - 16));
+        int headerPanelLeft = center - headerPanelWidth / 2;
+        graphics.fill(headerPanelLeft, 4, headerPanelLeft + headerPanelWidth, 30, 0xD91B2028);
+        graphics.fill(headerPanelLeft, 4, headerPanelLeft + headerPanelWidth, 6, 0xFFFF3333);
+        graphics.fill(headerPanelLeft, 28, headerPanelLeft + headerPanelWidth, 30, 0xFFD8B45A);
         graphics.drawCenteredString(this.font, "❄ RS FRAME ENGINE • WINTER ❄",
                 center, 13, 0xFFFFE6B0);
         graphics.drawCenteredString(this.font, "HOLIDAY PERFORMANCE LAB",
