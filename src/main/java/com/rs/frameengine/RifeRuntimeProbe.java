@@ -128,13 +128,13 @@ public final class RifeRuntimeProbe {
     private static boolean hasCompiledModelExecutionMethods(ClassLoader loader) {
         try {
             Class<?> model = Class.forName(COMPILED_MODEL, false, loader);
-            return hasMethod(model, "createInputBuffer", String.class, String.class)
-                    && hasMethod(model, "createOutputBuffer", String.class, String.class)
-                    && hasMethod(model, "getInputTensorType", String.class, String.class)
-                    && hasMethod(model, "getOutputTensorType", String.class, String.class)
-                    && hasMethod(model, "run", java.util.Map.class,
-                            java.util.Map.class, String.class)
-                    && hasMethod(model, "close");
+            boolean inputFactory = hasMethod(model, "createInputBuffers")
+                    || hasMethod(model, "createInputBuffers", String.class);
+            boolean outputFactory = hasMethod(model, "createOutputBuffers")
+                    || hasMethod(model, "createOutputBuffers", String.class);
+            boolean listRun = hasMethod(model, "run", List.class, List.class)
+                    || hasMethod(model, "run", List.class, List.class, String.class);
+            return inputFactory && outputFactory && listRun && hasMethod(model, "close");
         } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
             return false;
         }
@@ -165,12 +165,14 @@ public final class RifeRuntimeProbe {
         try {
             Class<?> model = Class.forName(COMPILED_MODEL, false, loader);
             Class<?> options = Class.forName(MODEL_OPTIONS, false, loader);
-            Class<?> environment = Class.forName(ENVIRONMENT, false, loader);
+            Class<?> environment = null;
+            try { environment = Class.forName(ENVIRONMENT, false, loader); }
+            catch (ClassNotFoundException optionalEnvironment) { /* standalone two-argument API */ }
             for (Method method : model.getMethods()) {
                 Class<?>[] p = method.getParameterTypes();
                 boolean pathAndOptions = p.length == 2 && p[0] == String.class
                         && p[1] == options;
-                boolean pathOptionsAndEnvironment = p.length == 3
+                boolean pathOptionsAndEnvironment = environment != null && p.length == 3
                         && p[0] == String.class && p[1] == options && p[2] == environment;
                 if (method.getName().equals("create") && Modifier.isStatic(method.getModifiers())
                         && (pathAndOptions || pathOptionsAndEnvironment)
