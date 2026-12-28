@@ -200,7 +200,7 @@ public final class RifeFramePipeline {
                 if (uploadGeneratedPair()) {
                     lastPublishedSequence = readySequence;
                     published++;
-                    status = "two RIFE textures uploaded; waiting for render integration";
+                    status = "RIFE GPU textures ready";
                 } else {
                     status = "RIFE output ready; GPU texture upload failed";
                 }
