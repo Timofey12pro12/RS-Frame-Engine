@@ -67,7 +67,7 @@ The previous direct-resize approach was replaced: the codec now fits the full so
 
 `RifeInferenceBackend` defines the boundary between the frame engine and a future inference runtime. It requires a one-time `load`, one-timestep `infer`, an explicit selected-accelerator report, a runtime diagnostic name, and `close`. Its contract requires adapters to validate the actual model signature and to use caller-owned reusable tensors without retaining their arrays. It also distinguishes CPU, GPU, MediaTek NPU, and Qualcomm NPU as separate runtime-reported capabilities.
 
-This is an interface only: no LiteRT implementation, model loader, or accelerator delegate is connected yet. The interface must not be interpreted as proof that any accelerator works on the target device.
+A reflection-only standalone LiteRT CPU adapter now implements this interface in source. It verifies the local model SHA-256, creates the standalone CPU runtime, checks the live tensor metadata against the exact RIFE contract, reuses the model and TensorBuffers, and enforces single-thread ownership. It is not instantiated by the client entrypoint or connected to the worker/render path. It does not provide GPU/NPU acceleration and has not been run against a packaged LiteRT runtime or the actual model on-device.
 
 ## LiteRT classpath preflight now present
 
@@ -77,7 +77,7 @@ This is an interface only: no LiteRT implementation, model loader, or accelerato
 
 The launcher hand-off is now explicit. A compatible Android launcher can implement `RifeAndroidContextProvider` and register it with `RifeAndroidContextBridge.register(...)` before Fabric client initialization. The bridge validates the returned object against the Android `Context` class and resolves its application Context only when requested from a background runtime initialization path. No hidden `ActivityThread` lookup is used. This repository does not include a launcher-side provider, so the bridge currently reports as unregistered unless the host integrates it.
 
-`RifeRuntimeProbe` now checks more than class names: it looks for the documented file-path model factory signature, model tensor-type query methods, tensor layout dimensions, reusable input/output buffer methods, float read/write methods, and close methods. This is still a classpath/API-shape preflight only. It does not instantiate the runtime, inspect a real model's tensor metadata, prove that the selected GPU/NPU delegate works, or execute inference.
+`RifeRuntimeProbe` now checks more than class names: it looks for the documented file-path model factory signature, model tensor-type query methods, tensor layout dimensions, reusable input/output buffer methods, float read/write methods, close methods, and the standalone CPU bootstrap surface. This is still a classpath/API-shape preflight only. It does not instantiate the runtime, inspect a real model's tensor metadata, prove that the selected GPU/NPU delegate works, or execute inference.
 
 The documented Java API exposes `CompiledModel.create(filePath, options, optionalEnv)`, `getInputTensorType(name, signature)`, `getOutputTensorType(name, signature)`, and named-signature `run(inputs, outputs, signature)`. `TensorType` reports its element type and layout; the adapter must translate the actual runtime values into `RifeModelContract.TensorSpec` and reject anything other than the exact RIFE signature before accepting frames. See the [official Java API reference](https://developers.google.com/edge/api/litert/kotlin/java/com/google/ai/edge/litert/CompiledModel) and [Android integration guide](https://developers.google.com/edge/litert/android/compiled_model_java).
 
@@ -85,7 +85,7 @@ The documented Java API exposes `CompiledModel.create(filePath, options, optiona
 
 `NeuralFrameWorker` now provides a runtime-neutral worker implementation. It loads the supplied backend on a daemon worker thread, accepts only packed RGBA8 pairs matching its fixed output dimensions, copies submissions into preallocated buffers, drops submissions while loading or busy, and performs two sequential RIFE evaluations at timesteps 1/3 and 2/3. It measures preprocessing, inference, and output conversion separately, decodes generated images to compact 512×256 RGBA8 model-canvas buffers, publishes both generated images together, and exposes a non-waiting copy method for a future render-thread consumer. Its staging workspace is bounded to 32 MiB: two source-resolution input buffers, four 512×256 RGBA output buffers, and three reusable model tensors. Generated outputs remain at model resolution; the future renderer must crop the aspect-fit padding with matching UV coordinates instead of upscaling the padded canvas.
 
-This worker is not connected to `FrameCaptureReadback`, Minecraft lifecycle events, GPU texture upload, or the render hook. No concrete LiteRT backend exists yet, so the worker cannot currently be instantiated by the mod. It is source groundwork, not active AI generation.
+This worker is not connected to `FrameCaptureReadback`, Minecraft lifecycle events, GPU texture upload, or the render hook. `RifeLiteRtCpuBackend` now provides a concrete reflection-based CPU implementation, but no client code constructs the backend or supplies a verified model path/hash, so the worker is still not instantiated by the mod. It is source groundwork, not active AI generation.
 
 ## Intended frame path
 
@@ -112,7 +112,7 @@ The worker's output memory is now independent of the Minecraft source resolution
 
 ## Integration blockers before calling AI generation implemented
 
-1. Implement and validate a concrete `RifeInferenceBackend` adapter. Confirm the LiteRT Java/native runtime can be packaged as a Fabric mod dependency and loaded inside the target Android Java launcher process. The repository currently has no LiteRT dependency or Android runtime bridge.
+1. Supply a compatible standalone LiteRT Java/native runtime through the Android launcher process and confirm its classes and native libraries are visible to the game class loader. A reflection-based CPU adapter is present, but the repository still has no LiteRT dependency, runtime packaging, launcher runtime provider, or successful model-load/inference validation.
 2. Confirm the RIFE TFLite model loads and all four tensor shapes match the model signature.
 3. Validate GPU execution on the actual Mali-G57 driver. Measure CPU fallback separately. Do not label renderer-string detection as proof of NPU availability.
 4. Implement bounded asynchronous capture → preprocessing → inference → upload → render consumption.
@@ -123,8 +123,8 @@ The worker's output memory is now independent of the Minecraft source resolution
 
 - Existing connected generator: two-frame GPU color blend with a pixel-disagreement heuristic.
 - Neural model selected for integration: RIFE 4.25 Lite FP32 LiteRT export.
-- Neural runtime integration: no concrete LiteRT adapter; the runtime-neutral worker and backend contract exist in source.
-- Neural inference: not running; no backend is supplied or connected.
+- Neural runtime integration: a reflection-based standalone LiteRT CPU adapter, runtime-neutral worker, and backend contract exist in source; none is instantiated or connected to rendering.
+- Neural inference: not running; the CPU backend is source-only and is not supplied with a verified model/runtime or connected to the worker.
 - Helio/Mali NPU adapter: not implemented or validated.
 - Snapdragon/Adreno NPU adapter: not implemented or validated.
 - Neural output presentation: not implemented.
@@ -149,3 +149,21 @@ The entrypoint logs both runtime-classpath and Android-host preflight results. T
 The classpath probe now checks not only whether the CompiledModel and Accelerator classes are visible, but also whether the expected CompiledModel buffer/run/close methods and TensorBuffer float read/write/close methods are exposed. This remains a method-name preflight only: overload compatibility, runtime initialization, model metadata, delegate selection, and successful inference still require a concrete adapter and device validation.
 
 Current official LiteRT Android guidance recommends the CompiledModel API. The bundled Android runtime is distributed as Android AAR dependencies (with a separate GPU artifact), while Google Play services uses a different initialization path. This Fabric mod is not an Android Gradle application, so adding those AAR coordinates to the current Loom build would not by itself package or initialize the Android runtime correctly. The integration must first establish how the target launcher exposes a compatible runtime and, if needed, a supported Context bridge. No LiteRT dependency has been added to the mod build.
+
+
+## Standalone LiteRT CPU adapter groundwork
+
+`RifeLiteRtCpuBackend` is now a concrete reflection-based implementation of `RifeInferenceBackend`. It intentionally has no compile-time Android or LiteRT dependency, so the Fabric mod can still compile independently of an Android SDK. At runtime it requires the launcher to expose the standalone LiteRT Java classes and their matching native libraries in the game process.
+
+The adapter:
+- Requires a caller-supplied SHA-256 and rejects a missing, oversized, or mismatched model file before loading.
+- Requests `Accelerator.CPU` only; it does not pretend that Mali/Adreno renderer detection means GPU or NPU inference.
+- Supports the documented single-accelerator and varargs `CompiledModel.Options` constructor shapes.
+- Creates one standalone `Environment` and one `CompiledModel` on the worker thread.
+- Reads the actual named tensor metadata and rejects any mismatch in names, float32 element type, or fixed shapes.
+- Allocates input/output TensorBuffers once and reuses them for each inference.
+- Enforces that load, inference, and teardown stay on the same thread, and releases partially initialized native resources on failure.
+
+One remaining allocation is imposed by the public `TensorBuffer.readFloat()` API used here: it returns a fresh output float array for each inference, which is copied into the worker-owned destination. That means two temporary output arrays per generated pair at the current two-timestep schedule. This is a known memory/GC optimization target, not a claim of allocation-free inference.
+
+The adapter is not yet created by `RSFrameEngineClient`, is not wired into `NeuralFrameWorker`, and does not upload or display generated frames. It has not been compiled, loaded against a real LiteRT distribution, run with the RIFE artifact, or measured on the Helio G99. A successful classpath probe is not runtime validation.
