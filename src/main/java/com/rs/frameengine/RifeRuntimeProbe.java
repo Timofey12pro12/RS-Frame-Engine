@@ -41,7 +41,7 @@ public final class RifeRuntimeProbe {
                        List<String> acceleratorSymbols) {
             this.distribution = distribution;
             this.compiledModelApi = compiledModelApi;
-            this.acceleratorApi = acceleratoratorApi;
+            this.acceleratorApi = acceleratorApi;
             this.playServicesEntryPoint = playServicesEntryPoint;
             this.acceleratorSymbols = Collections.unmodifiableList(
                     new ArrayList<>(acceleratorSymbols));
