@@ -168,9 +168,12 @@ public final class RifeRuntimeProbe {
             Class<?> environment = Class.forName(ENVIRONMENT, false, loader);
             for (Method method : model.getMethods()) {
                 Class<?>[] p = method.getParameterTypes();
+                boolean pathAndOptions = p.length == 2 && p[0] == String.class
+                        && p[1] == options;
+                boolean pathOptionsAndEnvironment = p.length == 3
+                        && p[0] == String.class && p[1] == options && p[2] == environment;
                 if (method.getName().equals("create") && Modifier.isStatic(method.getModifiers())
-                        && p.length == 3 && p[0] == String.class
-                        && p[1] == options && p[2] == environment
+                        && (pathAndOptions || pathOptionsAndEnvironment)
                         && method.getReturnType() == model) return true;
             }
         } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
@@ -183,7 +186,10 @@ public final class RifeRuntimeProbe {
         try {
             Class<?> accelerator = Class.forName(ACCELERATOR, false, loader);
             Class<?> options = Class.forName(MODEL_OPTIONS, false, loader);
-            Class<?> environment = Class.forName(ENVIRONMENT, false, loader);
+            Class<?> environment = null;
+            try { environment = Class.forName(ENVIRONMENT, false, loader); }
+            catch (ClassNotFoundException optionalEnvironment) { /* two-argument factory may not need it */ }
+            Class<?> model = Class.forName(COMPILED_MODEL, false, loader);
             Field cpu = accelerator.getField("CPU");
             if (!Modifier.isStatic(cpu.getModifiers()) || cpu.getType() != accelerator) {
                 return false;
@@ -199,9 +205,11 @@ public final class RifeRuntimeProbe {
                     break;
                 }
             }
-            Method createEnvironment = environment.getMethod("create");
-            return optionsConstructor && Modifier.isStatic(createEnvironment.getModifiers())
-                    && createEnvironment.getParameterCount() == 0;
+            boolean twoArgumentFactory = hasMethod(model, "create", String.class, options);
+            boolean threeArgumentFactory = environment != null
+                    && hasMethod(model, "create", String.class, options, environment)
+                    && hasMethod(environment, "create");
+            return optionsConstructor && (twoArgumentFactory || threeArgumentFactory);
         } catch (ClassNotFoundException | NoSuchFieldException | NoSuchMethodException
                  | LinkageError | SecurityException unavailable) {
             return false;
@@ -214,7 +222,13 @@ public final class RifeRuntimeProbe {
             Class<?> layoutType = Class.forName(TENSOR_LAYOUT, false, loader);
             boolean elementType = hasNoArgMethod(tensorType, "getElementType");
             boolean layout = hasNoArgMethod(tensorType, "getLayout");
-            return elementType && layout && hasNoArgMethod(layoutType, "getDimensions");
+            Class<?> model = Class.forName(COMPILED_MODEL, false, loader);
+            boolean inputMetadata = hasMethod(model, "getInputTensorType", String.class)
+                    || hasMethod(model, "getInputTensorType", String.class, String.class);
+            boolean outputMetadata = hasMethod(model, "getOutputTensorType", String.class)
+                    || hasMethod(model, "getOutputTensorType", String.class, String.class);
+            return elementType && layout && hasNoArgMethod(layoutType, "getDimensions")
+                    && inputMetadata && outputMetadata;
         } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
             return false;
         }
