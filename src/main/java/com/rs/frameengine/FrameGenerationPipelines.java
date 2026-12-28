@@ -24,12 +24,27 @@ public final class FrameGenerationPipelines {
 
     private FrameGenerationPipelines() {}
 
-    public static RenderPipeline forCurrentProfile() {
+    /**
+     * Selects a compiled variant. AUTO falls back to the other compiled shader
+     * when renderer identification is unavailable or one driver rejects a variant.
+     * Explicit profiles remain strict so a manual choice is never silently ignored.
+     */
+    public static RenderPipeline forCurrentProfile(boolean helioReady, boolean adrenoReady) {
         return switch (EngineConfig.getRenderProfile()) {
-            case HELIO_MALI -> HELIO_MALI_INTERPOLATION;
-            case ADRENO -> ADRENO_INTERPOLATION;
-            case AUTO -> "HELIO_MALI".equals(RendererProbe.getGpuFamily())
-                    ? HELIO_MALI_INTERPOLATION : ADRENO_INTERPOLATION;
+            case HELIO_MALI -> helioReady ? HELIO_MALI_INTERPOLATION : null;
+            case ADRENO -> adrenoReady ? ADRENO_INTERPOLATION : null;
+            case AUTO -> {
+                if ("HELIO_MALI".equals(RendererProbe.getGpuFamily())) {
+                    yield helioReady ? HELIO_MALI_INTERPOLATION
+                            : adrenoReady ? ADRENO_INTERPOLATION : null;
+                }
+                if ("SNAPDRAGON_ADRENO".equals(RendererProbe.getGpuFamily())) {
+                    yield adrenoReady ? ADRENO_INTERPOLATION
+                            : helioReady ? HELIO_MALI_INTERPOLATION : null;
+                }
+                yield helioReady ? HELIO_MALI_INTERPOLATION
+                        : adrenoReady ? ADRENO_INTERPOLATION : null;
+            }
         };
     }
 
