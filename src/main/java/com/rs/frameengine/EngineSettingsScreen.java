@@ -84,7 +84,14 @@ public final class EngineSettingsScreen extends Screen {
                 EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
                 button.setMessage(captureLabel());
             }
-        }).bounds(left, y + 186, buttonWidth, 20).build());
+        }).bounds(left, y + 186, half, 20).build());
+
+        addRenderableWidget(Button.builder(frameGenerationLabel(), button -> {
+            if (!BenchmarkRecorder.isActive()) {
+                FrameGenerationController.toggle();
+                button.setMessage(frameGenerationLabel());
+            }
+        }).bounds(left + half + 6, y + 186, half, 20).build());
 
         addRenderableWidget(Button.builder(analysisLabel(), button -> {
             if (FrameAnalysisWorker.isEnabled()) {
@@ -96,11 +103,6 @@ public final class EngineSettingsScreen extends Screen {
             }
             button.setMessage(analysisLabel());
         }).bounds(left, y + 212, buttonWidth, 20).build());
-
-        addRenderableWidget(Button.builder(frameGenerationLabel(), button -> {
-            FrameGenerationController.toggle();
-            button.setMessage(frameGenerationLabel());
-        }).bounds(left, y + 238, buttonWidth, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
                 .bounds(left, y + 132, buttonWidth, 20).build());
