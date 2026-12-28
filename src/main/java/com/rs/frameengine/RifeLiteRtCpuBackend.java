@@ -6,7 +6,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,6 +36,7 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     private Method closeModel;
     private Method closeEnvironment;
     private boolean loaded;
+    private final float[] timestepTensor = new float[1];
 
     public RifeLiteRtCpuBackend(Path modelPath, String expectedSha256) {
         this.modelPath = Objects.requireNonNull(modelPath, "modelPath");
@@ -61,6 +61,9 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             Class<?> modelClass = Class.forName(PREFIX + "CompiledModel", true, loader);
             Class<?> tensorBufferClass = Class.forName(PREFIX + "TensorBuffer", true, loader);
 
+            // Resolve teardown methods before allocating native runtime objects,
+            // so partial initialization can still release everything it created.
+
             Object cpu = readStaticField(acceleratorClass, "CPU");
             Constructor<?> optionsConstructor = optionsClass.getConstructor(acceleratorClass);
             Object options = optionsConstructor.newInstance(cpu);
@@ -75,11 +78,11 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             model = invoke(modelFactory, null, modelPath.toAbsolutePath().toString(),
                     options, environment);
 
-            validateTensor(modelClass, "getInputTensorType", "frame0", true, loader);
-            validateTensor(modelClass, "getInputTensorType", "frame1", true, loader);
-            validateTensor(modelClass, "getInputTensorType", "timestep", false, loader);
+            validateTensor(modelClass, "getInputTensorType", "frame0", true);
+            validateTensor(modelClass, "getInputTensorType", "frame1", true);
+            validateTensor(modelClass, "getInputTensorType", "timestep", false);
             validateTensor(modelClass, "getOutputTensorType",
-                    "interpolated_frame", true, loader);
+                    "interpolated_frame", true);
 
             Method createInputs = modelClass.getMethod("createInputBuffers", String.class);
             Method createOutputs = modelClass.getMethod("createOutputBuffers", String.class);
@@ -144,7 +147,7 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     }
 
     private void validateTensor(Class<?> modelClass, String methodName, String tensorName,
-                                boolean frame, ClassLoader loader) throws Exception {
+                                boolean frame) throws Exception {
         Method metadataMethod = modelClass.getMethod(
                 methodName, String.class, String.class);
         Object metadata = invoke(metadataMethod, model, tensorName, RifeModelContract.SIGNATURE);
