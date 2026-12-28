@@ -50,6 +50,7 @@ public final class FrameGenerationController {
     private static int generatedRemaining;
     private static int generatedIndex;
     private static long lastRealCaptureNs;
+    private static long lastRealFrameIntervalNanos;
     private static long generatedFrames;
     private static long realFrames;
     private static long failedPasses;
@@ -93,7 +94,8 @@ public final class FrameGenerationController {
         }
 
         float alpha = (generatedIndex + 1.0f) / OUTPUT_FACTOR;
-        if (!presentGenerated(client, alpha)) {
+        boolean neuralPresented = RifeFramePipeline.presentGeneratedSlot(client, generatedIndex);
+        if (!neuralPresented && !presentGenerated(client, alpha)) {
             failedPasses++;
             resetHistory();
             return false;
@@ -103,7 +105,9 @@ public final class FrameGenerationController {
         generatedIndex++;
         generatedRemaining--;
         generatedFrames++;
-        status = "GPU interpolation x3 • synthetic " + generatedFrames + " • не motion-compensated";
+        status = neuralPresented
+                ? "RIFE neural interpolation x3 • synthetic " + generatedFrames
+                : "GPU interpolation x3 • synthetic " + generatedFrames + " • fallback";
         return true;
     }
 
@@ -161,7 +165,11 @@ public final class FrameGenerationController {
                 status = "первый GPU-кадр сохранён";
             }
             lastRealTarget = destination;
-            lastRealCaptureNs = System.nanoTime();
+            long completedAt = System.nanoTime();
+            if (lastRealCaptureNs > 0L) {
+                lastRealFrameIntervalNanos = Math.max(0L, completedAt - lastRealCaptureNs);
+            }
+            lastRealCaptureNs = completedAt;
             realFrames++;
         } catch (RuntimeException | OutOfMemoryError exception) {
             broken = true;
@@ -435,10 +443,12 @@ public final class FrameGenerationController {
         generatedRemaining = 0;
         generatedIndex = 0;
         lastRealCaptureNs = 0L;
+        lastRealFrameIntervalNanos = 0L;
     }
 
     public static boolean isEnabled() { return EngineConfig.isFrameGenerationEnabled(); }
     public static long getGeneratedFrames() { return generatedFrames; }
+    public static long getLastRealFrameIntervalNanos() { return lastRealFrameIntervalNanos; }
     public static long getRealFrames() { return realFrames; }
     public static long getFailedPasses() { return failedPasses; }
     public static long getSkippedSlots() { return skippedSlots; }
