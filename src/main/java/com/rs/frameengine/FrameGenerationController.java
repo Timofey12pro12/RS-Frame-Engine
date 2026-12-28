@@ -107,7 +107,9 @@ public final class FrameGenerationController {
         generatedFrames++;
         status = neuralPresented
                 ? "RIFE neural interpolation x3 • synthetic " + generatedFrames
-                : "GPU interpolation x3 • synthetic " + generatedFrames + " • fallback";
+                : RifeFramePipeline.isActive()
+                        ? "GPU interpolation x3 • RIFE fallback • synthetic " + generatedFrames
+                        : "GPU interpolation x3 • non-AI • synthetic " + generatedFrames;
         return true;
     }
 
