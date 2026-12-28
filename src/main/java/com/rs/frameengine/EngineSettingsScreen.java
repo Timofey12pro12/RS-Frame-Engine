@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.lwjgl.glfw.GLFW;
 import net.minecraft.network.chat.Component;
+import net.fabricmc.loader.api.FabricLoader;
 
 /** HUD settings with a draggable live preview. */
 public final class EngineSettingsScreen extends Screen {
@@ -118,6 +119,23 @@ public final class EngineSettingsScreen extends Screen {
             EngineConfig.changeSmoothingStrength(-10);
             refreshScreen();
         }).bounds(left, y + 290, half, 20).build());
+
+        addRenderableWidget(Button.builder(rifeLabel(), button -> {
+            if (BenchmarkRecorder.isActive()) {
+                button.setMessage(Component.literal("RIFE AI: недоступно во время Benchmark"));
+                return;
+            }
+            if (RifeFramePipeline.isRequested()) {
+                RifeFramePipeline.stop();
+                button.setMessage(rifeLabel());
+                return;
+            }
+            EngineConfig.setFrameCaptureEnabled(true);
+            if (!FrameGenerationController.isEnabled()) FrameGenerationController.toggle();
+            boolean queued = RifeFramePipeline.requestStart(
+                    FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine/models"));
+            button.setMessage(queued ? Component.literal("RIFE AI: запуск…") : rifeLabel());
+        }).bounds(left, y + 316, buttonWidth, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Сглаживание +"), button -> {
             EngineConfig.changeSmoothingStrength(10);
             refreshScreen();
@@ -171,6 +189,11 @@ public final class EngineSettingsScreen extends Screen {
         return Component.literal("Адаптивное сглаживание: "
                 + (EngineConfig.isFrameSmoothingEnabled() ? "ВКЛ" : "ВЫКЛ")
                 + " • " + EngineConfig.getSmoothingStrength() + "%");
+    }
+
+    private static Component rifeLabel() {
+        return Component.literal("RIFE AI: "
+                + (RifeFramePipeline.isRequested() ? RifeFramePipeline.getStatus() : "ВЫКЛ"));
     }
 
     private int previewWidth() {
