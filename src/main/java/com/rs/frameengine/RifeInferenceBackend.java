@@ -23,8 +23,10 @@ public interface RifeInferenceBackend extends AutoCloseable {
 
     /**
      * Loads and initializes the model/runtime. Called once on the worker thread.
-     * Must throw when the model, tensor signature, runtime, or selected delegate
-     * is unavailable; callers then keep the non-neural fallback active.
+     * Must inspect the selected model signature and validate its actual tensor
+     * metadata with RifeModelContract before reporting a successful load. Must
+     * throw when the model, tensor signature, runtime, or selected delegate is
+     * unavailable; callers then keep the non-neural fallback active.
      */
     void load() throws Exception;
 
