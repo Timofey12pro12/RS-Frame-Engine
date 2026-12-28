@@ -25,6 +25,7 @@ public final class RSFrameEngineClient implements ClientModInitializer {
         RifeRuntimeEnvironmentProbe.Result androidHost =
                 RifeRuntimeEnvironmentProbe.inspect(RSFrameEngineClient.class.getClassLoader());
         LOGGER.info("RS Frame Engine Android host preflight: {}", androidHost.describe());
+        LOGGER.info("RS Frame Engine launcher Context bridge: {}", RifeAndroidContextBridge.describe());
 
         WorldRenderEvents.START_MAIN.register(context -> GpuTimerQueryRing.beginMainPass());
         WorldRenderEvents.END_MAIN.register(context -> GpuTimerQueryRing.endMainPass());
