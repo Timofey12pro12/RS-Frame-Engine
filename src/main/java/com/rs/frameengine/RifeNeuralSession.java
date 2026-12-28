@@ -74,6 +74,10 @@ public final class RifeNeuralSession implements AutoCloseable {
     public RifeInferenceBackend.Accelerator getAccelerator() {
         return worker.getAccelerator();
     }
+    public int getSourceWidth() { return worker.getWidth(); }
+    public int getSourceHeight() { return worker.getHeight(); }
+    public int getSourceFrameBytes() { return worker.getFrameBytes(); }
+    public long getWorkspaceBytes() { return worker.getWorkspaceBytes(); }
     public int getOutputWidth() { return worker.getOutputWidth(); }
     public int getOutputHeight() { return worker.getOutputHeight(); }
     public int getOutputFrameBytes() { return worker.getOutputFrameBytes(); }
