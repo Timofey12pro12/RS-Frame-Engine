@@ -72,6 +72,7 @@ public final class RSFrameEngineClient implements ClientModInitializer {
             }
             BenchmarkRecorder.tick(client);
             FrameCaptureReadback.tick(client);
+            RifeFramePipeline.tick(client);
             if (FrameAnalysisWorker.isEnabled() && FrameCaptureReadback.hasFramePair()) {
                 long sequence = FrameCaptureReadback.getLatestFrameSequence();
                 if (sequence > 0L && sequence != lastAnalysisSequence) {
