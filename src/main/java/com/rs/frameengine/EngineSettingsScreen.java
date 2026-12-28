@@ -97,6 +97,11 @@ public final class EngineSettingsScreen extends Screen {
             button.setMessage(analysisLabel());
         }).bounds(left, y + 212, buttonWidth, 20).build());
 
+        addRenderableWidget(Button.builder(frameGenerationLabel(), button -> {
+            FrameGenerationController.toggle();
+            button.setMessage(frameGenerationLabel());
+        }).bounds(left, y + 238, buttonWidth, 20).build());
+
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
                 .bounds(left, y + 132, buttonWidth, 20).build());
     }
@@ -115,6 +120,11 @@ public final class EngineSettingsScreen extends Screen {
 
     private static Component captureLabel() {
         return Component.literal("GPU Readback: " + (EngineConfig.isFrameCaptureEnabled() ? "ВКЛ" : "ВЫКЛ"));
+    }
+
+    private static Component frameGenerationLabel() {
+        return Component.literal("GPU Frame Generation x3: "
+                + (FrameGenerationController.isEnabled() ? "ВКЛ" : "ВЫКЛ"));
     }
 
     private static Component analysisLabel() {
@@ -229,7 +239,7 @@ public final class EngineSettingsScreen extends Screen {
                     : "--";
             graphics.drawString(this.font, "GPU MAIN  " + gpuMain,
                     panelLeft + 8, panelTop + 66, 0xFFCCCCCC, true);
-            graphics.drawString(this.font, "GENERATED  --   OUTPUT  --",
+            graphics.drawString(this.font, "GPU GEN SUBMITTED  " + FrameGenerationController.getGeneratedFrames(),
                     panelLeft + 8, panelTop + 78, 0xFFFF6666, true);
         }
 
