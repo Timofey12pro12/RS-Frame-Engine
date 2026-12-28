@@ -10,7 +10,7 @@ The renderer probe checks for timestamp-query support, and a four-slot asynchron
 
 ## Mobile frame-generation profiles and winter UI
 
-The settings screen and in-game Benchmark assistant now use a winter holiday palette. F9 includes an AUTO / MediaTek-Mali / Snapdragon-Adreno tuning selector, adaptive smoothing enable/strength controls, and the GPU generation toggle. AUTO makes a best-effort classification from the active GL renderer/vendor strings; the manual profiles tune the same color-interpolation shader and are not separate vendor-native renderer implementations.
+The settings screen and in-game Benchmark assistant now use a winter holiday palette. F9 includes an AUTO / MediaTek-Mali / Snapdragon-Adreno tuning selector, adaptive smoothing enable/strength controls, and the GPU generation toggle. AUTO makes a best-effort classification from the active GL renderer/vendor strings; the manual profiles select separate Mali-oriented and Adreno-oriented GLSL variants on the same Minecraft GPU backend; they are not vendor-native renderer APIs.
 
 The shader now rejects pixels with large color disagreement in favor of the current frame and blends lower-disagreement pixels. This is a lightweight artifact-reduction heuristic, not optical flow or neural AI. Helio AI and Snapdragon AI are not active: there is no trained model, model package, or validated NPU/DSP adapter in this repository. The settings UI states this rather than reporting fake AI acceleration. See [FRAME_GENERATION.md](docs/FRAME_GENERATION.md) for the exact capability and limitation inventory.
 
