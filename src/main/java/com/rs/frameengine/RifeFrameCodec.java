@@ -65,6 +65,28 @@ public final class RifeFrameCodec {
     }
 
     /**
+     * Decodes the model tensor directly to a tightly packed 512x256 RGBA8 image.
+     * The image remains in model-canvas coordinates; callers must apply the
+     * source-aspect UV rectangle when presenting it, so padded edge columns or
+     * rows are not stretched into the Minecraft viewport.
+     */
+    public static void decodeNchwToModelRgba(float[] rgbNchw, ByteBuffer rgbaDestination) {
+        if (rgbNchw == null || rgbaDestination == null
+                || rgbNchw.length < FLOATS_PER_FRAME
+                || rgbaDestination.remaining() < BYTES_PER_RGBA_FRAME) {
+            throw new IllegalArgumentException("Invalid RIFE model output or destination");
+        }
+        final int base = rgbaDestination.position();
+        for (int pixel = 0; pixel < PIXELS; pixel++) {
+            int out = base + pixel * 4;
+            rgbaDestination.put(out, toByte(rgbNchw[pixel]));
+            rgbaDestination.put(out + 1, toByte(rgbNchw[PIXELS + pixel]));
+            rgbaDestination.put(out + 2, toByte(rgbNchw[PIXELS * 2 + pixel]));
+            rgbaDestination.put(out + 3, (byte) 0xFF);
+        }
+    }
+
+    /**
      * Decodes the model output to a tightly packed RGBA8 frame at the original
      * source dimensions. The model's padded edge area is excluded by the exact
      * inverse aspect transform. Destination position is not modified.
