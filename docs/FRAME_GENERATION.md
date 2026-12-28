@@ -12,7 +12,7 @@ RS Frame Engine now has a first implementation of that route:
 2. At `GameRenderer.renderLevel(DeltaTracker)` HEAD, a cancellable hook can draw a generated image into the main target and skip only that world-render invocation. Minecraft continues through post-processing and GUI composition.
 3. Two GPU-generated images are scheduled between real frames, at alpha 1/3 and 2/3 (intended 3x output cadence).
 4. The shader uses two texture samples and one color blend. It does not read pixels back to the CPU, call JNI, or depend on a private MobileGlues EGL function.
-5. F6 toggles frame generation. It is enabled by default and the setting is saved in `config/rs-frame-engine.properties` as `framegen.enabled`.
+5. F6 or the GPU Frame Generation x3 button in the F9 settings screen toggles frame generation. The control is locked while Benchmark is active. It is enabled by default and the setting is saved in `config/rs-frame-engine.properties` as `framegen.enabled`.
 6. Benchmark CSV records whether frame generation was enabled and the deltas of real-frame captures, GPU interpolation draw submissions, failed passes, and skipped generated slots.
 
 ## Important quality and performance limits
