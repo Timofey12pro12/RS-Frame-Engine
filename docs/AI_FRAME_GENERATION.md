@@ -73,7 +73,7 @@ This is an interface only: no LiteRT implementation, model loader, or accelerato
 
 ## Single-flight worker groundwork now present
 
-`NeuralFrameWorker` now provides a runtime-neutral worker implementation. It loads the supplied backend on a daemon worker thread, accepts only packed RGBA8 pairs matching its fixed output dimensions, copies submissions into preallocated buffers, drops submissions while loading or busy, and performs two sequential RIFE evaluations at timesteps 1/3 and 2/3. It measures preprocessing, inference, and output conversion separately, publishes both generated images together, and exposes a non-waiting copy method for a future render-thread consumer. Its staging workspace is bounded to 32 MiB.
+`NeuralFrameWorker` now provides a runtime-neutral worker implementation. It loads the supplied backend on a daemon worker thread, accepts only packed RGBA8 pairs matching its fixed output dimensions, copies submissions into preallocated buffers, drops submissions while loading or busy, and performs two sequential RIFE evaluations at timesteps 1/3 and 2/3. It measures preprocessing, inference, and output conversion separately, decodes generated images to compact 512×256 RGBA8 model-canvas buffers, publishes both generated images together, and exposes a non-waiting copy method for a future render-thread consumer. Its staging workspace is bounded to 32 MiB: two source-resolution input buffers, four 512×256 RGBA output buffers, and three reusable model tensors. Generated outputs remain at model resolution; the future renderer must crop the aspect-fit padding with matching UV coordinates instead of upscaling the padded canvas.
 
 This worker is not connected to `FrameCaptureReadback`, Minecraft lifecycle events, GPU texture upload, or the render hook. No concrete LiteRT backend exists yet, so the worker cannot currently be instantiated by the mod. It is source groundwork, not active AI generation.
 
@@ -83,11 +83,11 @@ This worker is not connected to `FrameCaptureReadback`, Minecraft lifecycle even
 2. Submit the pair to a single-flight worker. Never wait for inference on Minecraft's render thread and never build an unbounded queue.
 3. Convert/resample RGB to the model's 512×256 NCHW float input. Reuse all tensor and staging buffers.
 4. Run RIFE at the required timestep(s). For two synthetic slots at 1/3 and 2/3, the initial design requires two inferences per real-frame pair unless the model/runtime provides a verified batched path.
-5. Convert the result to a GPU-uploadable representation and publish it only if it still belongs to the newest valid frame pair.
+5. Keep the generated result at 512×256 RGBA8, upload it to a GPU texture, and crop the aspect-fit padding with a source-aspect UV rectangle. Publish it only if it still belongs to the newest valid frame pair.
 6. The render hook consumes a ready result without blocking. If inference is late, failed, or stale, skip that AI slot and use the explicitly selected non-AI fallback; never display an old generated frame as if it were current.
 7. Reset pending work on world changes, render-target resize, device/context replacement, scene cuts, model unload, or generation disable.
 
-The current GPU history path and the neural path are separate implementations. The current Minecraft GPU API does not automatically make LiteRT tensors zero-copy. The first implementation may require GPU readback, CPU preprocessing, inference, and GPU upload; every transfer must be timed because it can erase the benefit of interpolation.
+The worker's output memory is now independent of the Minecraft source resolution: two full-resolution inputs are retained, while working and published generated images are fixed at 512×256. This avoids allocating four additional full-resolution output frames; the 32 MiB cap still rejects oversized capture resolutions. The model-canvas output includes edge-extended padding, so GPU presentation must apply the inverse aspect-fit UV crop before it can look correct.\n\nThe current GPU history path and the neural path are separate implementations. The current Minecraft GPU API does not automatically make LiteRT tensors zero-copy. The first implementation may require GPU readback, CPU preprocessing, inference, and GPU upload; every transfer must be timed because it can erase the benefit of interpolation.
 
 ## Performance and memory policy
 
