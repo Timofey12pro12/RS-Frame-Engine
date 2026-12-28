@@ -66,7 +66,7 @@ public final class RendererProbe {
             String vendorName = GL11.glGetString(GL11.GL_VENDOR);
             String identity = ((renderer == null ? "" : renderer) + " "
                     + (vendorName == null ? "" : vendorName)).toLowerCase(java.util.Locale.ROOT);
-            if (identity.contains("mali") || identity.contains("arm")) gpuFamily = "HELIO_MALI";
+            if (identity.contains("mali")) gpuFamily = "HELIO_MALI";
             else if (identity.contains("adreno") || identity.contains("qualcomm")) gpuFamily = "SNAPDRAGON_ADRENO";
             else gpuFamily = "UNKNOWN";
             ownerCapabilities = capabilities;
