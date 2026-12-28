@@ -1,0 +1,51 @@
+name: Build RS Frame Engine
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rs-frame-engine-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compile and package Fabric mod
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Build remapped Fabric mod
+        run: gradle --no-daemon clean build
+
+      - name: Verify remapped mod archive exists
+        shell: bash
+        run: |
+          test -s build/libs/rs-frame-engine-0.1.0-dev.jar
+          jar tf build/libs/rs-frame-engine-0.1.0-dev.jar >/dev/null
+
+      - name: Upload single mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: rs-frame-engine-mod
+          path: build/libs/rs-frame-engine-0.1.0-dev.jar
+          if-no-files-found: error
+          retention-days: 14
