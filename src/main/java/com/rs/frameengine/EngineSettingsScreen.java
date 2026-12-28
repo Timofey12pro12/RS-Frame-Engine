@@ -345,6 +345,10 @@ public final class EngineSettingsScreen extends Screen {
                         + " • skipped " + FrameGenerationController.getSkippedSlots()
                         + " • failed " + FrameGenerationController.getFailedPasses(),
                 center, 278, 0xFFCCCCCC);
+        graphics.drawCenteredString(this.font, "GPU HISTORY: "
+                        + Math.round(FrameGenerationController.getHistoryBytes() / 1024.0 / 1024.0 * 10.0) / 10.0
+                        + " / 24 MiB • 2 × RGBA8",
+                center, 292, 0xFFCCCCCC);
         graphics.drawCenteredString(this.font, "SCENE: mean " + FrameAnalysisWorker.getLastSceneMean()
                         + " • changed " + FrameAnalysisWorker.getLastSceneChangedPermille() + "‰"
                         + " • valid " + FrameAnalysisWorker.getLastValidBlocks() + "/" + FrameAnalysisWorker.getLastTotalBlocks()
