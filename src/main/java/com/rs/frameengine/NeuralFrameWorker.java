@@ -258,7 +258,8 @@ public final class NeuralFrameWorker implements AutoCloseable {
     public boolean copyLatestPair(ByteBuffer firstDestination, ByteBuffer secondDestination,
                                   long[] sequenceOut) {
         synchronized (lock) {
-            if (publishedSequence == 0L || firstDestination == null || secondDestination == null
+            if (stopping || !loaded || publishedSequence == 0L
+                    || firstDestination == null || secondDestination == null
                     || sequenceOut == null || sequenceOut.length == 0
                     || firstDestination.isReadOnly() || secondDestination.isReadOnly()
                     || firstDestination == secondDestination
@@ -288,7 +289,7 @@ public final class NeuralFrameWorker implements AutoCloseable {
     public long getFailed() { synchronized (lock) { return failed; } }
     public long getPublishedSequence() { synchronized (lock) { return publishedSequence; } }
     public double getPreprocessMs() { synchronized (lock) { return preprocessNanos / 1_000_000.0; } }
-    public double getInferenceAndDecodeMs() { synchronized (lock) { return inferenceNanos / 1_000_000.0; } }
+    public double getInferenceMs() { synchronized (lock) { return inferenceNanos / 1_000_000.0; } }
     public double getPostprocessMs() { synchronized (lock) { return postprocessNanos / 1_000_000.0; } }
     public String getStatus() { synchronized (lock) { return status; } }
     public String getRuntimeName() { synchronized (lock) { return runtimeName; } }
