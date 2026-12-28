@@ -55,6 +55,8 @@ public final class FrameGenerationController {
     private static long skippedSlots;
     private static boolean pipelineTried;
     private static boolean pipelineReady;
+    private static boolean helioPipelineReady;
+    private static boolean adrenoPipelineReady;
     private static boolean broken;
     private static boolean lastRenderGenerated;
     private static String status = "ожидание двух реальных кадров";
@@ -221,14 +223,29 @@ public final class FrameGenerationController {
         if (!pipelineTried) {
             pipelineTried = true;
             try {
-                pipelineReady = device.precompilePipeline(FrameGenerationPipelines.MOBILE_INTERPOLATION).isValid();
+                helioPipelineReady = device.precompilePipeline(
+                        FrameGenerationPipelines.HELIO_MALI_INTERPOLATION).isValid();
             } catch (RuntimeException exception) {
-                pipelineReady = false;
-                RSFrameEngineClient.LOGGER.warn("RS Frame Engine interpolation pipeline compilation failed", exception);
+                helioPipelineReady = false;
+                RSFrameEngineClient.LOGGER.warn("RS Frame Engine Mali shader compilation failed", exception);
             }
+            try {
+                adrenoPipelineReady = device.precompilePipeline(
+                        FrameGenerationPipelines.ADRENO_INTERPOLATION).isValid();
+            } catch (RuntimeException exception) {
+                adrenoPipelineReady = false;
+                RSFrameEngineClient.LOGGER.warn("RS Frame Engine Adreno shader compilation failed", exception);
+            }
+            pipelineReady = helioPipelineReady || adrenoPipelineReady;
         }
-        if (!pipelineReady) {
-            status = "GPU interpolation shader не скомпилирован";
+        boolean selectedReady = switch (EngineConfig.getRenderProfile()) {
+            case HELIO_MALI -> helioPipelineReady;
+            case ADRENO -> adrenoPipelineReady;
+            case AUTO -> "HELIO_MALI".equals(RendererProbe.getGpuFamily())
+                    ? helioPipelineReady : adrenoPipelineReady;
+        };
+        if (!pipelineReady || !selectedReady) {
+            status = "выбранный GPU shader не скомпилирован";
             return false;
         }
         return true;
@@ -279,7 +296,7 @@ public final class FrameGenerationController {
                 encoder.writeToBuffer(frameConfig.slice(), data);
                 try (RenderPass pass = encoder.createRenderPass(
                         () -> "RS Frame Engine generated frame", outputView, OptionalInt.empty())) {
-                    pass.setPipeline(FrameGenerationPipelines.MOBILE_INTERPOLATION);
+                    pass.setPipeline(FrameGenerationPipelines.forCurrentProfile());
                     pass.bindTexture("FramePrevious", older.getColorTextureView(), linearSampler);
                     pass.bindTexture("FrameCurrent", newer.getColorTextureView(), linearSampler);
                     pass.setUniform("FrameConfig", frameConfig);
@@ -308,6 +325,8 @@ public final class FrameGenerationController {
         broken = false;
         pipelineTried = false;
         pipelineReady = false;
+        helioPipelineReady = false;
+        adrenoPipelineReady = false;
         resetHistory();
         if (!enabled) {
             if (frameA != null) frameA.destroyBuffers();
