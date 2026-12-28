@@ -15,6 +15,7 @@ import java.util.Set;
 public final class RendererProbe {
     private static boolean captured;
     private static String displayName = "Определяется...";
+    private static String gpuFamily = "UNKNOWN";
     private static boolean gpuTimerQueryAvailable;
     private static boolean pixelPackBufferAvailable;
     private static boolean syncObjectsAvailable;
@@ -62,6 +63,12 @@ public final class RendererProbe {
                     || extensions.contains("GL_APPLE_sync");
             capabilitiesCaptured = true;
             displayName = mobileGlues ? "MobileGlues" : shorten(renderer, 30);
+            String vendorName = GL11.glGetString(GL11.GL_VENDOR);
+            String identity = ((renderer == null ? "" : renderer) + " "
+                    + (vendorName == null ? "" : vendorName)).toLowerCase(java.util.Locale.ROOT);
+            if (identity.contains("mali") || identity.contains("arm")) gpuFamily = "HELIO_MALI";
+            else if (identity.contains("adreno") || identity.contains("qualcomm")) gpuFamily = "SNAPDRAGON_ADRENO";
+            else gpuFamily = "UNKNOWN";
             ownerCapabilities = capabilities;
             captured = true;
 
@@ -89,6 +96,7 @@ public final class RendererProbe {
         syncObjectsAvailable = false;
         ownerCapabilities = null;
         displayName = label;
+        gpuFamily = "UNKNOWN";
     }
 
     private static Set<String> readExtensions(GLCapabilities capabilities) {
@@ -119,6 +127,11 @@ public final class RendererProbe {
 
     public static String getDisplayName() {
         return displayName;
+    }
+
+    /** Best-effort renderer family hint; never a verified SoC identity. */
+    public static String getGpuFamily() {
+        return gpuFamily;
     }
 
     public static boolean isCaptured() {
