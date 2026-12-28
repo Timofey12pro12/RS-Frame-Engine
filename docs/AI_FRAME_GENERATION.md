@@ -132,17 +132,17 @@ The worker's output memory is now independent of the Minecraft source resolution
 
 ## Model artifact storage groundwork now present
 
-`RifeModelStore` defines the official Hugging Face model URL and MIT attribution, and provides a background-call-only download/cache helper. It caps the artifact at 32 MiB, enforces HTTPS after redirects, streams through a bounded buffer, checks the exact byte count when supplied, verifies a caller-provided SHA-256, writes to a temporary file, and replaces the cached model only after verification. A previously cached model is preserved if a replacement download fails.
+`RifeModelStore` defines the official Hugging Face model URL and MIT attribution, and provides a background-call-only download/cache helper. It caps the artifact at 32 MiB, enforces HTTPS after redirects, streams through a bounded buffer, checks the exact byte count when supplied, verifies a caller-provided SHA-256, writes to a temporary file, and replaces the cached model only after verification. A previously cached model is preserved if a replacement download fails. Downloads are serialized within the game process so two simultaneous session opens cannot overwrite the same temporary `.part` file.
 
 The converted TFLite file's own SHA-256 must be supplied from its published `SHA256SUMS` manifest. The model card's separately listed checkpoint-archive hash is not interchangeable and is deliberately not hardcoded. No checksum has been assumed, no model is downloaded automatically, and this storage helper is not yet called by the mod.
 
 ## Android host preflight and strict tensor contract
 
-RifeRuntimeEnvironmentProbe now checks whether the running VM identifies as Android and whether Android Context/Application API classes and an ActivityThread accessor are visible to the mod class loader. It only inspects class metadata; it does not invoke hidden Android APIs or obtain an application object. This distinction matters because a Fabric client mod is not itself an Android application component. Android classes being present is not proof that the mod can obtain a usable Context.
+RifeRuntimeEnvironmentProbe now checks whether the running VM identifies as Android and whether Android Context/Application API classes and an ActivityThread accessor are visible to the mod class loader. It only inspects class metadata; it does not invoke hidden Android APIs or obtain an application object. The explicit `RifeAndroidContextBridge` exists in source, but this probe does not call it and no launcher provider is registered by this repository. This distinction matters because a Fabric client mod is not itself an Android application component. Android classes being present is not proof that the mod can obtain a usable Context.
 
 RifeModelContract records the exact public model signature and validates runtime-reported tensor metadata before inference: three float32 inputs (frame0, frame1, timestep) and one float32 output (interpolated_frame), with fixed NCHW shapes. A future adapter must translate the actual runtime metadata into these specs; the contract does not inspect a model file by itself.
 
-The entrypoint logs both runtime-classpath and Android-host preflight results. These are diagnostics only. No Android context bridge, LiteRT adapter, model load, or inference has been connected.
+The entrypoint logs both runtime-classpath and Android-host preflight results. These are diagnostics only. The context bridge and CPU adapter exist as source components, but no launcher provider, model session, model load, or inference is connected to the client entrypoint.
 
 ## LiteRT API surface preflight
 
