@@ -128,12 +128,12 @@ public final class RifeRuntimeProbe {
     private static boolean hasCompiledModelExecutionMethods(ClassLoader loader) {
         try {
             Class<?> model = Class.forName(COMPILED_MODEL, false, loader);
-            Class<?> list = List.class;
-            return hasMethod(model, "createInputBuffers", String.class)
-                    && hasMethod(model, "createOutputBuffers", String.class)
+            return hasMethod(model, "createInputBuffer", String.class, String.class)
+                    && hasMethod(model, "createOutputBuffer", String.class, String.class)
                     && hasMethod(model, "getInputTensorType", String.class, String.class)
                     && hasMethod(model, "getOutputTensorType", String.class, String.class)
-                    && hasMethod(model, "run", list, list, String.class)
+                    && hasMethod(model, "run", java.util.Map.class,
+                            java.util.Map.class, String.class)
                     && hasMethod(model, "close");
         } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
             return false;
