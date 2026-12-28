@@ -4,7 +4,6 @@ uniform sampler2D RifeFrame;
 
 layout(std140) uniform RifeFrameConfig {
     vec4 CropRect;
-    vec4 Controls;
 };
 
 in vec2 texCoord;
