@@ -104,8 +104,8 @@ public final class NeuralFrameWorker implements AutoCloseable {
                 return false;
             }
 
-            copyInto(previous, inputPrevious);
-            copyInto(latest, inputLatest);
+            copyInto(previous, inputPrevious, frameBytes);
+            copyInto(latest, inputLatest, frameBytes);
             lastSubmittedSequence = sequence;
             submitted++;
             pending = true;
@@ -115,12 +115,13 @@ public final class NeuralFrameWorker implements AutoCloseable {
         }
     }
 
-    private static void copyInto(ByteBuffer source, ByteBuffer destination) {
+    private static void copyInto(ByteBuffer source, ByteBuffer destination, int byteCount) {
         ByteBuffer view = source.duplicate();
-        view.limit(view.position() + destination.capacity());
-        destination.clear();
+        view.limit(view.position() + byteCount);
+        int originalLimit = destination.limit();
+        destination.limit(destination.position() + byteCount);
         destination.put(view);
-        destination.flip();
+        destination.limit(originalLimit);
     }
 
     private void runWorker() {
@@ -203,21 +204,29 @@ public final class NeuralFrameWorker implements AutoCloseable {
             return false;
         }
         long preprocessed = System.nanoTime();
-        long inferenceStarted = preprocessed;
+        long inferenceTotal = 0L;
+        long postprocessTotal = 0L;
         try {
+            long inferenceStart = System.nanoTime();
             backend.infer(tensorPrevious, tensorLatest, FIRST_TIMESTEP, tensorOutput);
+            inferenceTotal += Math.max(0L, System.nanoTime() - inferenceStart);
+            long decodeStart = System.nanoTime();
             RifeFrameCodec.decodeNchwToRgba(tensorOutput, width, height, workingFirst);
+            postprocessTotal += Math.max(0L, System.nanoTime() - decodeStart);
+
+            inferenceStart = System.nanoTime();
             backend.infer(tensorPrevious, tensorLatest, SECOND_TIMESTEP, tensorOutput);
+            inferenceTotal += Math.max(0L, System.nanoTime() - inferenceStart);
+            decodeStart = System.nanoTime();
             RifeFrameCodec.decodeNchwToRgba(tensorOutput, width, height, workingSecond);
+            postprocessTotal += Math.max(0L, System.nanoTime() - decodeStart);
         } catch (Exception | LinkageError failure) {
             return false;
         }
-        long finished = System.nanoTime();
         synchronized (lock) {
             preprocessNanos = Math.max(0L, preprocessed - started);
-            // Includes output conversion between the two sequential inference calls.
-            inferenceNanos = Math.max(0L, finished - inferenceStarted);
-            postprocessNanos = 0L;
+            inferenceNanos = inferenceTotal;
+            postprocessNanos = postprocessTotal;
         }
         return !Thread.currentThread().isInterrupted() && sequence == lastSubmittedSequence;
     }
@@ -255,8 +264,8 @@ public final class NeuralFrameWorker implements AutoCloseable {
                     || secondDestination.remaining() < frameBytes) {
                 return false;
             }
-            copyInto(publishedFirst, firstDestination);
-            copyInto(publishedSecond, secondDestination);
+            copyInto(publishedFirst, firstDestination, frameBytes);
+            copyInto(publishedSecond, secondDestination, frameBytes);
             sequenceOut[0] = publishedSequence;
             return true;
         }
