@@ -506,7 +506,10 @@ public final class RifeFramePipeline {
     }
 
     public static boolean isActive() {
-        synchronized (LOCK) { return session != null || (setupThread != null && setupThread.isAlive()); }
+        synchronized (LOCK) {
+            if (setupThread != null && setupThread.isAlive()) return true;
+            return session != null && !session.getStatus().startsWith("runtime unavailable");
+        }
     }
     public static long getSubmitted() { synchronized (LOCK) { return submitted; } }
     public static long getRejected() { synchronized (LOCK) { return rejected; } }
