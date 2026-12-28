@@ -30,7 +30,7 @@ public final class EngineSettingsScreen extends Screen {
         int buttonWidth = Math.min(220, this.width - 24);
         int left = center - buttonWidth / 2;
         int half = (buttonWidth - 6) / 2;
-        int y = Math.max(132, this.height / 2 - 42);
+        int y = Math.max(58, Math.min(this.height - 310, this.height / 2 - 145));
 
         addRenderableWidget(Button.builder(overlayLabel(), button -> {
             EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
@@ -104,6 +104,25 @@ public final class EngineSettingsScreen extends Screen {
             button.setMessage(analysisLabel());
         }).bounds(left, y + 212, buttonWidth, 20).build());
 
+        addRenderableWidget(Button.builder(profileLabel(), button -> {
+            EngineConfig.nextRenderProfile();
+            button.setMessage(profileLabel());
+        }).bounds(left, y + 238, buttonWidth, 20).build());
+
+        addRenderableWidget(Button.builder(smoothingLabel(), button -> {
+            EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
+            button.setMessage(smoothingLabel());
+        }).bounds(left, y + 264, buttonWidth, 20).build());
+
+        addRenderableWidget(Button.builder(Component.literal("− Сглаживание"), button -> {
+            EngineConfig.changeSmoothingStrength(-10);
+            refreshScreen();
+        }).bounds(left, y + 290, half, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Сглаживание +"), button -> {
+            EngineConfig.changeSmoothingStrength(10);
+            refreshScreen();
+        }).bounds(left + half + 6, y + 290, half, 20).build());
+
         addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
                 .bounds(left, y + 132, buttonWidth, 20).build());
     }
@@ -137,6 +156,21 @@ public final class EngineSettingsScreen extends Screen {
             return Component.literal("Native Analysis: JNI НЕДОСТУПЕН");
         }
         return Component.literal("Native Analysis: ВКЛЮЧИТЬ");
+    }
+
+    private static Component profileLabel() {
+        String profile = switch (EngineConfig.getRenderProfile()) {
+            case AUTO -> "AUTO";
+            case HELIO_MALI -> "Helio / Mali";
+            case ADRENO -> "Snapdragon / Adreno";
+        };
+        return Component.literal("GPU профиль: " + profile);
+    }
+
+    private static Component smoothingLabel() {
+        return Component.literal("Адаптивное сглаживание: "
+                + (EngineConfig.isFrameSmoothingEnabled() ? "ВКЛ" : "ВЫКЛ")
+                + " • " + EngineConfig.getSmoothingStrength() + "%");
     }
 
     private int previewWidth() {
@@ -214,6 +248,20 @@ public final class EngineSettingsScreen extends Screen {
         renderBackground(graphics, mouseX, mouseY, delta);
 
         int center = this.width / 2;
+        int panelWidth = Math.min(244, this.width - 16);
+        int panelLeft = center - panelWidth / 2;
+        graphics.fill(panelLeft, 4, panelLeft + panelWidth, 30, 0xD91B2028);
+        graphics.fill(panelLeft, 4, panelLeft + panelWidth, 6, 0xFFFF3333);
+        graphics.fill(panelLeft, 28, panelLeft + panelWidth, 30, 0xFFD8B45A);
+        graphics.drawCenteredString(this.font, "❄ RS FRAME ENGINE • WINTER ❄",
+                center, 13, 0xFFFFE6B0);
+        graphics.drawCenteredString(this.font, "HOLIDAY PERFORMANCE LAB",
+                center, 34, 0xFFB8D8C8);
+        for (int i = 0; i < 9; i++) {
+            int sx = 8 + (i * 37 + 13) % Math.max(1, this.width - 16);
+            int sy = 42 + (i * 29) % Math.max(1, this.height - 52);
+            graphics.fill(sx, sy, sx + 2, sy + 2, i % 2 == 0 ? 0xFFB8D8E8 : 0xFFD8B45A);
+        }
         int panelLeft = previewLeft();
         int panelTop = previewTop();
         int panelWidth = previewWidth();
@@ -290,6 +338,8 @@ public final class EngineSettingsScreen extends Screen {
         graphics.drawCenteredString(this.font, "FRAME GEN: " + FrameGenerationController.getStatus()
                         + " • " + (FrameGenerationController.isEnabled() ? "F6 ON" : "F6 OFF"),
                 center, 264, 0xFFFFAA66);
+        graphics.drawCenteredString(this.font, "AI frame generation: нейросетевого ядра пока нет",
+                center, 292, 0xFFFFD080);
         graphics.drawCenteredString(this.font, "GEN COUNTERS: real " + FrameGenerationController.getRealFrames()
                         + " • submitted " + FrameGenerationController.getGeneratedFrames()
                         + " • skipped " + FrameGenerationController.getSkippedSlots()
