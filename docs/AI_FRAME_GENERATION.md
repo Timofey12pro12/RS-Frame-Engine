@@ -34,17 +34,17 @@ References:
 - LiteRT migration and standalone NPU guidance: https://developers.google.com/edge/litert/migration
 
 
-Use the current LiteRT CompiledModel API as the first Android runtime candidate. Request GPU execution with CPU fallback. At runtime, inspect the accelerators actually exposed by the runtime; never infer NPU support solely from a Mali/Adreno renderer string.
+Runtime selection must happen only after the launcher integration path is confirmed:
 
-- Mali-G57 / Helio profile: attempt the supported LiteRT GPU path first; CPU fallback is diagnostic/safety fallback, not an assumption that CPU inference will meet frame deadlines.
-- Adreno / Snapdragon profile: use the same capability-driven runtime selection initially. A Qualcomm NPU path is a separate adapter and must only be enabled when the installed runtime exposes it and the exact model is accepted.
-- MediaTek NPU/APU and Qualcomm NPU acceleration are not interchangeable. They require separate tested delegates/adapters and model compatibility checks.
-- If the required LiteRT runtime or Android services are unavailable in the launcher process, report AI unavailable and keep the existing GPU shader fallback.
+- **MediaTek Helio G99 / Mali-G57:** first verify standalone LiteRT packaging and the GPU delegate. Treat MediaTek NPU as a separate capability that requires a supported vendor runtime and successful model initialization.
+- **Snapdragon / Adreno:** first verify the same generic GPU path. Qualcomm NPU requires its own compatible runtime and model support.
+- **Google Play services LiteRT:** use only when the launcher can provide a valid Android Context and the runtime is present; this is a CPU/GPU route, not the NPU route.
+- Never map a Mali/Adreno renderer string to an NPU accelerator. The runtime's selected delegate and a successful inference are the only acceptable evidence.
 
 References:
-- LiteRT CompiledModel Java API: https://developers.google.com/edge/litert/android/compiled_model_java
-- LiteRT overview and GPU runtime: https://developers.google.com/edge/litert/overview
-- LiteRT accelerator guidance: https://developers.google.com/edge/litert/performance/delegates
+- LiteRT CompiledModel Java / Play services API: https://developers.google.com/edge/litert/android/compiled_model_java
+- LiteRT Android standalone runtime and accelerator choices: https://developers.google.com/edge/litert/android
+- LiteRT current Android setup and NPU runtime packages: https://developers.google.com/edge/litert/overview
 
 ## Source groundwork now present
 
