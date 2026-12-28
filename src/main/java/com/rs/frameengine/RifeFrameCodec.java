@@ -143,6 +143,42 @@ public final class RifeFrameCodec {
         }
     }
 
+    /** Normalized left edge of the source image inside the 2:1 model canvas. */
+    public static float contentUvLeft(int sourceWidth, int sourceHeight) {
+        validateDimensions(sourceWidth, sourceHeight);
+        float scale = fitScale(sourceWidth, sourceHeight);
+        return ((MODEL_WIDTH - sourceWidth * scale) * 0.5f) / MODEL_WIDTH;
+    }
+
+    /** Normalized top edge in top-left-origin image coordinates. */
+    public static float contentUvTop(int sourceWidth, int sourceHeight) {
+        validateDimensions(sourceWidth, sourceHeight);
+        float scale = fitScale(sourceWidth, sourceHeight);
+        return ((MODEL_HEIGHT - sourceHeight * scale) * 0.5f) / MODEL_HEIGHT;
+    }
+
+    /** Normalized right edge of the source image inside the model canvas. */
+    public static float contentUvRight(int sourceWidth, int sourceHeight) {
+        validateDimensions(sourceWidth, sourceHeight);
+        float scale = fitScale(sourceWidth, sourceHeight);
+        float offset = (MODEL_WIDTH - sourceWidth * scale) * 0.5f;
+        return (offset + sourceWidth * scale) / MODEL_WIDTH;
+    }
+
+    /** Normalized bottom edge in top-left-origin image coordinates. */
+    public static float contentUvBottom(int sourceWidth, int sourceHeight) {
+        validateDimensions(sourceWidth, sourceHeight);
+        float scale = fitScale(sourceWidth, sourceHeight);
+        float offset = (MODEL_HEIGHT - sourceHeight * scale) * 0.5f;
+        return (offset + sourceHeight * scale) / MODEL_HEIGHT;
+    }
+
+    private static void validateDimensions(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Source dimensions must be positive");
+        }
+    }
+
     private static float fitScale(int width, int height) {
         return Math.min((float) MODEL_WIDTH / width, (float) MODEL_HEIGHT / height);
     }
