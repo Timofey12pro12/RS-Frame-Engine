@@ -24,8 +24,9 @@ public final class RifeFrameCodec {
     private RifeFrameCodec() {}
 
     /**
-     * Encodes an RGBA8 frame into RGB NCHW float32 [0,1].
-     * Source position is treated as the start of the image and is not modified.
+     * Encodes a bottom-row-first RGBA8 readback frame into top-left-origin RGB
+     * NCHW float32 [0,1]. Source position is treated as the start of the image
+     * and is not modified.
      * The destination array is caller-owned and should be reused.
      */
     public static void encodeRgbaToNchw(
@@ -52,10 +53,14 @@ public final class RifeFrameCodec {
                 int x1 = Math.min(x0 + 1, sourceWidth - 1);
                 float fx = sourceX - x0;
 
-                int p00 = sourceBase + y0 * sourceStrideBytes + x0 * 4;
-                int p10 = sourceBase + y0 * sourceStrideBytes + x1 * 4;
-                int p01 = sourceBase + y1 * sourceStrideBytes + x0 * 4;
-                int p11 = sourceBase + y1 * sourceStrideBytes + x1 * 4;
+                // Minecraft's asynchronous texture readback is bottom-row first.
+                // RIFE tensors use conventional top-left image row order.
+                int bufferY0 = sourceHeight - 1 - y0;
+                int bufferY1 = sourceHeight - 1 - y1;
+                int p00 = sourceBase + bufferY0 * sourceStrideBytes + x0 * 4;
+                int p10 = sourceBase + bufferY0 * sourceStrideBytes + x1 * 4;
+                int p01 = sourceBase + bufferY1 * sourceStrideBytes + x0 * 4;
+                int p11 = sourceBase + bufferY1 * sourceStrideBytes + x1 * 4;
                 int out = y * MODEL_WIDTH + x;
                 destination[out] = sample(rgba, p00, p10, p01, p11, 0, fx, fy) / 255.0f;
                 destination[plane + out] = sample(rgba, p00, p10, p01, p11, 1, fx, fy) / 255.0f;
