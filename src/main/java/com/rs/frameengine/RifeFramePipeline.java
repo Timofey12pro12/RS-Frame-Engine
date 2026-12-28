@@ -513,4 +513,18 @@ public final class RifeFramePipeline {
     public static long getPublished() { synchronized (LOCK) { return published; } }
     public static long getLastPublishedSequence() { synchronized (LOCK) { return lastPublishedSequence; } }
     public static String getStatus() { synchronized (LOCK) { return status; } }
+    public static double getInferenceMs() {
+        synchronized (LOCK) { return session == null ? 0.0 : session.getInferenceMs(); }
+    }
+    public static double getPreprocessMs() {
+        synchronized (LOCK) { return session == null ? 0.0 : session.getPreprocessMs(); }
+    }
+    public static String getRuntimeName() {
+        synchronized (LOCK) { return session == null ? "not loaded" : session.getRuntimeName(); }
+    }
+    public static String getAcceleratorName() {
+        synchronized (LOCK) {
+            return session == null ? "UNKNOWN" : session.getAccelerator().name();
+        }
+    }
 }
