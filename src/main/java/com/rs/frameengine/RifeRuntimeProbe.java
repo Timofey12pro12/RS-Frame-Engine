@@ -43,13 +43,14 @@ public final class RifeRuntimeProbe {
         private final boolean tensorBufferMethods;
         private final boolean modelFactoryMethod;
         private final boolean tensorMetadataMethods;
+        private final boolean standaloneCpuBootstrap;
         private final List<String> acceleratorSymbols;
 
         private Result(Distribution distribution, boolean compiledModelApi,
                        boolean acceleratorApi, boolean playServicesEntryPoint,
                        boolean compiledModelMethods, boolean tensorBufferMethods,
                        boolean modelFactoryMethod, boolean tensorMetadataMethods,
-                       List<String> acceleratorSymbols) {
+                       boolean standaloneCpuBootstrap, List<String> acceleratorSymbols) {
             this.distribution = distribution;
             this.compiledModelApi = compiledModelApi;
             this.acceleratorApi = acceleratorApi;
@@ -58,6 +59,7 @@ public final class RifeRuntimeProbe {
             this.tensorBufferMethods = tensorBufferMethods;
             this.modelFactoryMethod = modelFactoryMethod;
             this.tensorMetadataMethods = tensorMetadataMethods;
+            this.standaloneCpuBootstrap = standaloneCpuBootstrap;
             this.acceleratorSymbols = Collections.unmodifiableList(
                     new ArrayList<>(acceleratorSymbols));
         }
@@ -70,6 +72,7 @@ public final class RifeRuntimeProbe {
         public boolean hasTensorBufferMethods() { return tensorBufferMethods; }
         public boolean hasModelFactoryMethod() { return modelFactoryMethod; }
         public boolean hasTensorMetadataMethods() { return tensorMetadataMethods; }
+        public boolean hasStandaloneCpuBootstrap() { return standaloneCpuBootstrap; }
         public List<String> getAcceleratorSymbols() { return acceleratorSymbols; }
 
         public boolean isNpuSymbolPresent() {
@@ -85,6 +88,7 @@ public final class RifeRuntimeProbe {
                     + "; TensorBuffer methods=" + tensorBufferMethods
                     + "; model factory=" + modelFactoryMethod
                     + "; tensor metadata=" + tensorMetadataMethods
+                    + "; standalone CPU bootstrap=" + standaloneCpuBootstrap
                     + "; accelerator symbols=" + acceleratorSymbols
                     + "; runtime/device/model execution is not yet verified";
         }
@@ -106,6 +110,7 @@ public final class RifeRuntimeProbe {
         boolean tensorMethods = hasTensorBufferExecutionMethods(effectiveLoader);
         boolean modelFactory = compiled && hasModelFactoryMethod(effectiveLoader);
         boolean tensorMetadata = hasTensorMetadataMethods(effectiveLoader);
+        boolean cpuBootstrap = hasStandaloneCpuBootstrap(effectiveLoader);
 
         Distribution distribution;
         if (!compiled || !accelerator) {
@@ -117,7 +122,7 @@ public final class RifeRuntimeProbe {
         }
 
         return new Result(distribution, compiled, accelerator, playServices,
-                modelMethods, tensorMethods, modelFactory, tensorMetadata, symbols);
+                modelMethods, tensorMethods, modelFactory, tensorMetadata, cpuBootstrap, symbols);
     }
 
     private static boolean hasCompiledModelExecutionMethods(ClassLoader loader) {
@@ -172,6 +177,35 @@ public final class RifeRuntimeProbe {
             return false;
         }
         return false;
+    }
+
+    private static boolean hasStandaloneCpuBootstrap(ClassLoader loader) {
+        try {
+            Class<?> accelerator = Class.forName(ACCELERATOR, false, loader);
+            Class<?> options = Class.forName(MODEL_OPTIONS, false, loader);
+            Class<?> environment = Class.forName(ENVIRONMENT, false, loader);
+            Field cpu = accelerator.getField("CPU");
+            if (!Modifier.isStatic(cpu.getModifiers()) || cpu.getType() != accelerator) {
+                return false;
+            }
+            boolean optionsConstructor = false;
+            for (java.lang.reflect.Constructor<?> constructor : options.getConstructors()) {
+                Class<?>[] parameters = constructor.getParameterTypes();
+                if (parameters.length == 1
+                        && (parameters[0] == accelerator
+                        || (parameters[0].isArray()
+                        && parameters[0].getComponentType() == accelerator))) {
+                    optionsConstructor = true;
+                    break;
+                }
+            }
+            Method createEnvironment = environment.getMethod("create");
+            return optionsConstructor && Modifier.isStatic(createEnvironment.getModifiers())
+                    && createEnvironment.getParameterCount() == 0;
+        } catch (ClassNotFoundException | NoSuchFieldException | NoSuchMethodException
+                 | LinkageError | SecurityException unavailable) {
+            return false;
+        }
     }
 
     private static boolean hasTensorMetadataMethods(ClassLoader loader) {
