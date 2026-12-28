@@ -238,13 +238,8 @@ public final class FrameGenerationController {
             }
             pipelineReady = helioPipelineReady || adrenoPipelineReady;
         }
-        boolean selectedReady = switch (EngineConfig.getRenderProfile()) {
-            case HELIO_MALI -> helioPipelineReady;
-            case ADRENO -> adrenoPipelineReady;
-            case AUTO -> "HELIO_MALI".equals(RendererProbe.getGpuFamily())
-                    ? helioPipelineReady : adrenoPipelineReady;
-        };
-        if (!pipelineReady || !selectedReady) {
+        if (!pipelineReady || FrameGenerationPipelines.forCurrentProfile(
+                helioPipelineReady, adrenoPipelineReady) == null) {
             status = "выбранный GPU shader не скомпилирован";
             return false;
         }
@@ -296,7 +291,13 @@ public final class FrameGenerationController {
                 encoder.writeToBuffer(frameConfig.slice(), data);
                 try (RenderPass pass = encoder.createRenderPass(
                         () -> "RS Frame Engine generated frame", outputView, OptionalInt.empty())) {
-                    pass.setPipeline(FrameGenerationPipelines.forCurrentProfile());
+                    var selectedPipeline = FrameGenerationPipelines.forCurrentProfile(
+                            helioPipelineReady, adrenoPipelineReady);
+                    if (selectedPipeline == null) {
+                        status = "нет совместимого скомпилированного GPU shader";
+                        return false;
+                    }
+                    pass.setPipeline(selectedPipeline);
                     pass.bindTexture("FramePrevious", older.getColorTextureView(), linearSampler);
                     pass.bindTexture("FrameCurrent", newer.getColorTextureView(), linearSampler);
                     pass.setUniform("FrameConfig", frameConfig);
