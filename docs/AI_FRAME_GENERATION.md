@@ -58,7 +58,19 @@ This is preprocessing/postprocessing only. It does not load the model, execute i
 
 The previous direct-resize approach was replaced: the codec now fits the full source image into the 2:1 model canvas without geometric stretching, extends edge pixels into unused margins, and applies the inverse mapping when decoding to the original aspect ratio. This is source-level groundwork only; visual edge behavior still needs validation with Minecraft scenes. The chosen model also needs two timestep evaluations (1/3 and 2/3) for two generated slots; no batched two-timestep execution has been demonstrated, so both inference calls and all transfers must meet the real-frame deadline independently.
 
-## Runtime adapter contract now present\n\n`RifeInferenceBackend` defines the boundary between the frame engine and a future inference runtime. It requires a one-time `load`, one-timestep `infer`, an explicit selected-accelerator report, a runtime diagnostic name, and `close`. Its contract requires adapters to validate the actual model signature and to use caller-owned reusable tensors without retaining their arrays. It also distinguishes CPU, GPU, MediaTek NPU, and Qualcomm NPU as separate runtime-reported capabilities.\n\nThis is an interface only: no LiteRT implementation, model loader, inference worker, or accelerator delegate is connected yet. The interface must not be interpreted as proof that any accelerator works on the target device.\n\n## Intended frame path
+## Runtime adapter contract now present
+
+`RifeInferenceBackend` defines the boundary between the frame engine and a future inference runtime. It requires a one-time `load`, one-timestep `infer`, an explicit selected-accelerator report, a runtime diagnostic name, and `close`. Its contract requires adapters to validate the actual model signature and to use caller-owned reusable tensors without retaining their arrays. It also distinguishes CPU, GPU, MediaTek NPU, and Qualcomm NPU as separate runtime-reported capabilities.
+
+This is an interface only: no LiteRT implementation, model loader, or accelerator delegate is connected yet. The interface must not be interpreted as proof that any accelerator works on the target device.
+
+## Single-flight worker groundwork now present
+
+`NeuralFrameWorker` now provides a runtime-neutral worker implementation. It loads the supplied backend on a daemon worker thread, accepts only packed RGBA8 pairs matching its fixed output dimensions, copies submissions into preallocated buffers, drops submissions while loading or busy, and performs two sequential RIFE evaluations at timesteps 1/3 and 2/3. It measures preprocessing, inference, and output conversion separately, publishes both generated images together, and exposes a non-waiting copy method for a future render-thread consumer. Its staging workspace is bounded to 32 MiB.
+
+This worker is not connected to `FrameCaptureReadback`, Minecraft lifecycle events, GPU texture upload, or the render hook. No concrete LiteRT backend exists yet, so the worker cannot currently be instantiated by the mod. It is source groundwork, not active AI generation.
+
+## Intended frame path
 
 1. Capture two completed real world color frames. Do not include GUI/HUD layers in the model input.
 2. Submit the pair to a single-flight worker. Never wait for inference on Minecraft's render thread and never build an unbounded queue.
@@ -94,8 +106,8 @@ The current GPU history path and the neural path are separate implementations. T
 
 - Existing connected generator: two-frame GPU color blend with a pixel-disagreement heuristic.
 - Neural model selected for integration: RIFE 4.25 Lite FP32 LiteRT export.
-- Neural runtime integration: not implemented.
-- Neural inference: not running.
+- Neural runtime integration: no concrete LiteRT adapter; the runtime-neutral worker and backend contract exist in source.
+- Neural inference: not running; no backend is supplied or connected.
 - Helio/Mali NPU adapter: not implemented or validated.
 - Snapdragon/Adreno NPU adapter: not implemented or validated.
 - Neural output presentation: not implemented.
