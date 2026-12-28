@@ -54,6 +54,8 @@ References:
 
 This is preprocessing/postprocessing only. It does not load the model, execute inference, allocate a GPU texture, or present a generated frame. It must run on a worker thread because its resampling loops are CPU work.
 
+Known codec limitation: the current fixed-size resampler maps the complete source image directly to 512×256, so a 16:9 Minecraft frame is geometrically stretched to 2:1. This is not acceptable as a final visual path. Before connecting inference to rendering, implement an aspect-preserving crop/pad strategy with a matching inverse output transform, and validate HUD/world framing. The chosen model also needs two timestep evaluations (1/3 and 2/3) for two generated slots; no batched two-timestep execution has been demonstrated, so both inference calls and all transfers must meet the real-frame deadline independently.
+
 ## Intended frame path
 
 1. Capture two completed real world color frames. Do not include GUI/HUD layers in the model input.
