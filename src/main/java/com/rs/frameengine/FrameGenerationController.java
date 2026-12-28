@@ -258,9 +258,18 @@ public final class FrameGenerationController {
             }
 
             try (MemoryStack stack = MemoryStack.stackPush()) {
+                float strength = EngineConfig.isFrameSmoothingEnabled()
+                        ? EngineConfig.getSmoothingStrength() / 100.0f : 0.0f;
+                float profileBias = switch (EngineConfig.getRenderProfile()) {
+                    case HELIO_MALI -> -0.035f;
+                    case ADRENO -> 0.035f;
+                    case AUTO -> 0.0f;
+                };
+                float motionThreshold = Math.max(0.04f, Math.min(0.45f,
+                        0.12f + strength * 0.18f + profileBias));
                 var data = Std140Builder.onStack(stack, UNIFORM_BYTES)
                         .putVec4(width, height, alpha, 0.0f)
-                        .putVec4(0.0f, 0.0f, 0.0f, 0.0f)
+                        .putVec4(motionThreshold, strength, profileBias, 0.0f)
                         .get();
                 CommandEncoder encoder = device.createCommandEncoder();
                 encoder.writeToBuffer(frameConfig.slice(), data);
