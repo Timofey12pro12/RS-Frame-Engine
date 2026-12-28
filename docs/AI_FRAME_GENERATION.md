@@ -46,15 +46,17 @@ References:
 ## Source groundwork now present
 
 `RifeFrameCodec` implements the model's host-side tensor conversion:
-- Bilinear resampling from RGBA8 source frames to 512×256.
+- Bilinear resampling from RGBA8 source frames to the fixed 512×256 model canvas.
+- Aspect-preserving fit: the full source view is retained, and unused canvas margins extend the nearest edge pixels instead of stretching or cropping the image.
+- Matching inverse transform when decoding model output back to the original source dimensions.
 - RGB channel ordering and NCHW float32 layout in [0,1].
 - Conversion of NCHW RGB float output back to tightly packed RGBA8 with opaque alpha.
 - Caller-owned reusable arrays/buffers; the codec itself does not allocate per frame.
-- Input dimensions, stride, and buffer capacities are validated.
+- Input dimensions, stride, buffer positions, and remaining capacities are validated.
 
 This is preprocessing/postprocessing only. It does not load the model, execute inference, allocate a GPU texture, or present a generated frame. It must run on a worker thread because its resampling loops are CPU work.
 
-Known codec limitation: the current fixed-size resampler maps the complete source image directly to 512×256, so a 16:9 Minecraft frame is geometrically stretched to 2:1. This is not acceptable as a final visual path. Before connecting inference to rendering, implement an aspect-preserving crop/pad strategy with a matching inverse output transform, and validate HUD/world framing. The chosen model also needs two timestep evaluations (1/3 and 2/3) for two generated slots; no batched two-timestep execution has been demonstrated, so both inference calls and all transfers must meet the real-frame deadline independently.
+The previous direct-resize approach was replaced: the codec now fits the full source image into the 2:1 model canvas without geometric stretching, extends edge pixels into unused margins, and applies the inverse mapping when decoding to the original aspect ratio. This is source-level groundwork only; visual edge behavior still needs validation with Minecraft scenes. The chosen model also needs two timestep evaluations (1/3 and 2/3) for two generated slots; no batched two-timestep execution has been demonstrated, so both inference calls and all transfers must meet the real-frame deadline independently.
 
 ## Intended frame path
 
