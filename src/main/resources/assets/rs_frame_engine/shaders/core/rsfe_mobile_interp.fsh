@@ -5,7 +5,7 @@ uniform sampler2D FrameCurrent;
 
 layout(std140) uniform FrameConfig {
     vec4 SizeAlpha; // xy = output size, z = interpolation alpha, w = reserved
-    vec4 Controls;  // reserved for future artifact controls
+    vec4 Controls;  // x = scene-change threshold, y = smoothing strength, z = profile bias
 };
 
 in vec2 texCoord;
@@ -17,7 +17,16 @@ void main() {
     vec3 currentColor = texture(FrameCurrent, uv).rgb;
     float alpha = clamp(SizeAlpha.z, 0.0, 1.0);
 
-    // Low-cost MobileGL path: two texture samples and one blend.
-    // This is color interpolation, not optical flow; moving objects can show ghosting.
-    fragColor = vec4(mix(previousColor, currentColor, alpha), 1.0);
+    // Low-cost temporal disagreement rejection. This is not optical flow or AI:
+    // pixels with large color changes prefer the current frame to reduce trails.
+    float difference = max(max(abs(previousColor.r - currentColor.r),
+                               abs(previousColor.g - currentColor.g)),
+                               abs(previousColor.b - currentColor.b));
+    float threshold = max(0.02, Controls.x);
+    float smoothing = clamp(Controls.y, 0.0, 1.0);
+    float adaptiveAlpha = mix(alpha, 0.5, smoothing * 0.18);
+    vec3 blended = mix(previousColor, currentColor, adaptiveAlpha);
+    vec3 result = difference > threshold ? currentColor : blended;
+
+    fragColor = vec4(result, 1.0);
 }
