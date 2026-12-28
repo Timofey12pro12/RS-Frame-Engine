@@ -37,6 +37,9 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     private Method createOutputs;
     private Method inputTensorMetadata;
     private Method outputTensorMetadata;
+    private Method tensorElementType;
+    private Method tensorLayout;
+    private Method layoutDimensions;
     private boolean signatureAwareBuffers;
     private boolean signatureAwareMetadata;
     private boolean signatureAwareRun;
@@ -68,6 +71,14 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             Class<?> environmentClass = loadOptionalClass(PREFIX + "Environment", loader);
             Class<?> modelClass = Class.forName(PREFIX + "CompiledModel", true, loader);
             Class<?> tensorBufferClass = Class.forName(PREFIX + "TensorBuffer", true, loader);
+            Class<?> tensorTypeClass = Class.forName(PREFIX + "TensorType", false, loader);
+            Class<?> tensorLayoutClass = Class.forName(PREFIX + "TensorType$Layout", false, loader);
+            // Resolve methods from the public API classes, not the concrete runtime
+            // implementation classes returned by JNI. Kotlin Layout exposes dimensions
+            // as List<Integer> in current LiteRT releases.
+            tensorElementType = tensorTypeClass.getMethod("getElementType");
+            tensorLayout = tensorTypeClass.getMethod("getLayout");
+            layoutDimensions = tensorLayoutClass.getMethod("getDimensions");
 
             // Resolve teardown methods before allocating native runtime objects,
             // so partial initialization can still release everything it created.
@@ -203,13 +214,13 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     private static void validateTensorMetadata(Object metadata, String tensorName,
                                                boolean frame) throws Exception {
         if (metadata == null) throw new IllegalStateException("Missing tensor metadata: " + tensorName);
-        Object elementType = invoke(metadata.getClass().getMethod("getElementType"), metadata);
+        Object elementType = invoke(tensorElementType, metadata);
         String typeName = String.valueOf(elementType).toUpperCase(java.util.Locale.ROOT);
         String dataType = typeName.contains("FLOAT") || typeName.contains("FP32")
                 ? RifeModelContract.FLOAT32 : typeName;
-        Object layout = invoke(metadata.getClass().getMethod("getLayout"), metadata);
+        Object layout = invoke(tensorLayout, metadata);
         if (layout == null) throw new IllegalStateException("Missing tensor layout: " + tensorName);
-        Object dimensions = invoke(layout.getClass().getMethod("getDimensions"), layout);
+        Object dimensions = invoke(layoutDimensions, layout);
         int[] shape = dimensionsToInts(dimensions);
         int[] expected = frame ? RifeModelContract.frameShape()
                 : RifeModelContract.timestepShape();
@@ -232,6 +243,22 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
                     throw new IllegalStateException("Tensor dimension is out of range");
                 }
                 result[i] = (int) values[i];
+            }
+            return result;
+        }
+        if (dimensions instanceof List<?> values) {
+            int[] result = new int[values.size()];
+            for (int i = 0; i < values.size(); i++) {
+                Object value = values.get(i);
+                if (!(value instanceof Number number)) {
+                    throw new IllegalStateException("LiteRT tensor dimension is not numeric");
+                }
+                long dimension = number.longValue();
+                if (dimension < Integer.MIN_VALUE || dimension > Integer.MAX_VALUE
+                        || number.doubleValue() != (double) dimension) {
+                    throw new IllegalStateException("Tensor dimension is out of integer range");
+                }
+                result[i] = (int) dimension;
             }
             return result;
         }
