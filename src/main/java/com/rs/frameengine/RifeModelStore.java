@@ -28,12 +28,72 @@ public final class RifeModelStore {
             "https://huggingface.co/litert-community/RIFE-4.25-Lite/resolve/main/"
                     + MODEL_FILE_NAME;
     public static final String MODEL_LICENSE = "MIT";
+    public static final String CHECKSUM_SOURCE =
+            "https://huggingface.co/litert-community/RIFE-4.25-Lite/resolve/main/SHA256SUMS";
     public static final long MAX_MODEL_BYTES = 32L * 1024L * 1024L;
     private static final int CONNECT_TIMEOUT_MS = 15_000;
     private static final int READ_TIMEOUT_MS = 30_000;
     private static final int BUFFER_BYTES = 64 * 1024;
 
+    public record VerifiedArtifact(Path path, String sha256) {}
+
     private RifeModelStore() {}
+
+    /**
+     * Fetches the publisher's SHA256SUMS manifest over HTTPS, extracts only the
+     * exact RIFE TFLite filename, then downloads and verifies that artifact.
+     * The manifest is bounded and never treated as executable content.
+     */
+    public static VerifiedArtifact downloadLatestOrVerify(Path directory) throws IOException {
+        String expected = fetchPublishedSha256();
+        return new VerifiedArtifact(downloadOrVerify(directory, expected), expected);
+    }
+
+    private static String fetchPublishedSha256() throws IOException {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) URI.create(CHECKSUM_SOURCE).toURL().openConnection();
+            connection.setInstanceFollowRedirects(true);
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            connection.setRequestProperty("User-Agent", "RS-Frame-Engine/0.1");
+            connection.setRequestProperty("Accept", "text/plain");
+            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                throw new IOException("RIFE checksum manifest returned HTTP " + connection.getResponseCode());
+            }
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) {
+                throw new IOException("RIFE checksum manifest redirected away from HTTPS");
+            }
+            if (connection.getContentLengthLong() > 16L * 1024L) {
+                throw new IOException("RIFE checksum manifest is unexpectedly large");
+            }
+            StringBuilder manifest = new StringBuilder();
+            try (InputStream input = connection.getInputStream()) {
+                byte[] buffer = new byte[1024];
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    if (manifest.length() + read > 16 * 1024) {
+                        throw new IOException("RIFE checksum manifest exceeded its size limit");
+                    }
+                    manifest.append(new String(buffer, 0, read, java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            String expectedName = MODEL_FILE_NAME;
+            for (String line : manifest.toString().split("\\R")) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                String[] parts = trimmed.split("\\s+", 2);
+                if (parts.length == 2 && parts[1].replaceFirst("^\\*", "").equals(expectedName)) {
+                    return normalizeSha256(parts[0]);
+                }
+            }
+            throw new IOException("Publisher manifest does not contain " + expectedName);
+        } catch (RuntimeException failure) {
+            throw new IOException("Could not read the RIFE checksum manifest", failure);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
 
     /**
      * Verifies an existing model or downloads it to a temporary file, verifies
