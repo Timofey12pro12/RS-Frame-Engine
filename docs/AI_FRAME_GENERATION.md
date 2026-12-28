@@ -21,6 +21,16 @@ This is a candidate model for the first implementation, not a claim that it alre
 
 ## Runtime direction
 
+The current preferred Java API is LiteRT CompiledModel. The Play services distribution exposes GPU and CPU accelerators through one API and documents GPU→CPU fallback. It does not currently provide NPU acceleration through the Play services runtime; NPU execution requires a suitable standalone LiteRT runtime and a supported device/model combination. Therefore the Play services route is a GPU/CPU candidate, not the promised Helio APU or Snapdragon NPU route.
+
+A sideloaded Minecraft launcher may not expose a usable Android Context or Google Play services runtime to Fabric mods. The integration must probe this at runtime and fail closed. It must not crash Minecraft or assume that a normal Android application API is available inside the launcher's game process.
+
+References:
+- LiteRT CompiledModel Java / Play services API: https://developers.google.com/edge/litert/android/compiled_model_java
+- LiteRT Android runtime and accelerator choices: https://developers.google.com/edge/litert/android
+- LiteRT migration and standalone NPU guidance: https://developers.google.com/edge/litert/migration
+
+
 Use the current LiteRT CompiledModel API as the first Android runtime candidate. Request GPU execution with CPU fallback. At runtime, inspect the accelerators actually exposed by the runtime; never infer NPU support solely from a Mali/Adreno renderer string.
 
 - Mali-G57 / Helio profile: attempt the supported LiteRT GPU path first; CPU fallback is diagnostic/safety fallback, not an assumption that CPU inference will meet frame deadlines.
@@ -32,6 +42,17 @@ References:
 - LiteRT CompiledModel Java API: https://developers.google.com/edge/litert/android/compiled_model_java
 - LiteRT overview and GPU runtime: https://developers.google.com/edge/litert/overview
 - LiteRT accelerator guidance: https://developers.google.com/edge/litert/performance/delegates
+
+## Source groundwork now present
+
+`RifeFrameCodec` implements the model's host-side tensor conversion:
+- Bilinear resampling from RGBA8 source frames to 512×256.
+- RGB channel ordering and NCHW float32 layout in [0,1].
+- Conversion of NCHW RGB float output back to tightly packed RGBA8 with opaque alpha.
+- Caller-owned reusable arrays/buffers; the codec itself does not allocate per frame.
+- Input dimensions, stride, and buffer capacities are validated.
+
+This is preprocessing/postprocessing only. It does not load the model, execute inference, allocate a GPU texture, or present a generated frame. It must run on a worker thread because its resampling loops are CPU work.
 
 ## Intended frame path
 
