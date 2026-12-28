@@ -64,6 +64,9 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
 
             // Resolve teardown methods before allocating native runtime objects,
             // so partial initialization can still release everything it created.
+            closeModel = modelClass.getMethod("close");
+            closeEnvironment = environmentClass.getMethod("close");
+            closeBuffer = tensorBufferClass.getMethod("close");
 
             Object cpu = readStaticField(acceleratorClass, "CPU");
             Object options = createCpuOptions(optionsClass, acceleratorClass, cpu);
@@ -94,10 +97,7 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
 
             writeFloat = tensorBufferClass.getMethod("writeFloat", float[].class);
             readFloat = tensorBufferClass.getMethod("readFloat");
-            closeBuffer = tensorBufferClass.getMethod("close");
             run = modelClass.getMethod("run", List.class, List.class, String.class);
-            closeModel = modelClass.getMethod("close");
-            closeEnvironment = environmentClass.getMethod("close");
             loaded = true;
         } catch (Throwable failure) {
             releaseResources();
@@ -117,7 +117,8 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
 
         invoke(writeFloat, inputBuffers.get(0), (Object) frame0Nchw);
         invoke(writeFloat, inputBuffers.get(1), (Object) frame1Nchw);
-        invoke(writeFloat, inputBuffers.get(2), (Object) new float[]{timestep});
+        timestepTensor[0] = timestep;
+        invoke(writeFloat, inputBuffers.get(2), (Object) timestepTensor);
         invoke(run, model, inputBuffers, outputBuffers, RifeModelContract.SIGNATURE);
 
         float[] result = (float[]) invoke(readFloat, outputBuffers.get(0));
