@@ -12,6 +12,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Objects;
 
 /**
  * Bounded, checksum-verified storage for the optional RIFE model artifact.
@@ -43,8 +44,9 @@ public final class RifeModelStore {
      *                       RIFE-4.25-Lite-fp32.tflite file (not source archive)
      * @return verified model path
      */
-    public static Path downloadOrVerify(Path directory, String expectedSha256)
+    public static synchronized Path downloadOrVerify(Path directory, String expectedSha256)
             throws IOException {
+        Objects.requireNonNull(directory, "directory");
         String expected = normalizeSha256(expectedSha256);
         Files.createDirectories(directory);
         Path destination = directory.resolve(MODEL_FILE_NAME);
