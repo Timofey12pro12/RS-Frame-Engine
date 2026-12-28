@@ -27,6 +27,7 @@ public final class NeuralFrameWorker implements AutoCloseable {
     private final int height;
     private final int rgbaStride;
     private final int frameBytes;
+    private final int outputFrameBytes;
     private final ByteBuffer inputPrevious;
     private final ByteBuffer inputLatest;
     private final float[] tensorPrevious;
@@ -62,8 +63,10 @@ public final class NeuralFrameWorker implements AutoCloseable {
         long stride = (long) width * 4L;
         long bytes = stride * height;
         long tensorBytes = (long) RifeFrameCodec.FLOATS_PER_FRAME * Float.BYTES * 3L;
-        // Two input RGBA buffers, two working outputs, and two published outputs.
-        long workspace = bytes * 6L + tensorBytes;
+        // Keep source-sized inputs, but retain generated frames at model resolution.
+        // The render hook can upload these small images and crop padded UV margins.
+        long outputBytes = (long) RifeFrameCodec.BYTES_PER_RGBA_FRAME;
+        long workspace = bytes * 2L + outputBytes * 4L + tensorBytes;
         if (stride > Integer.MAX_VALUE || bytes > Integer.MAX_VALUE
                 || workspace > MAX_WORKSPACE_BYTES) {
             throw new IllegalArgumentException("Neural worker workspace exceeds 32 MiB");
@@ -74,15 +77,16 @@ public final class NeuralFrameWorker implements AutoCloseable {
         this.height = height;
         this.rgbaStride = (int) stride;
         this.frameBytes = (int) bytes;
+        this.outputFrameBytes = RifeFrameCodec.BYTES_PER_RGBA_FRAME;
         this.inputPrevious = ByteBuffer.allocateDirect(frameBytes);
         this.inputLatest = ByteBuffer.allocateDirect(frameBytes);
         this.tensorPrevious = new float[RifeFrameCodec.FLOATS_PER_FRAME];
         this.tensorLatest = new float[RifeFrameCodec.FLOATS_PER_FRAME];
         this.tensorOutput = new float[RifeFrameCodec.FLOATS_PER_FRAME];
-        this.workingFirst = ByteBuffer.allocateDirect(frameBytes);
-        this.workingSecond = ByteBuffer.allocateDirect(frameBytes);
-        this.publishedFirst = ByteBuffer.allocateDirect(frameBytes);
-        this.publishedSecond = ByteBuffer.allocateDirect(frameBytes);
+        this.workingFirst = ByteBuffer.allocateDirect(outputFrameBytes);
+        this.workingSecond = ByteBuffer.allocateDirect(outputFrameBytes);
+        this.publishedFirst = ByteBuffer.allocateDirect(outputFrameBytes);
+        this.publishedSecond = ByteBuffer.allocateDirect(outputFrameBytes);
         this.thread = new Thread(this::runWorker, "RS-RIFE-Inference");
         this.thread.setDaemon(true);
         this.thread.start();
@@ -213,7 +217,7 @@ public final class NeuralFrameWorker implements AutoCloseable {
             backend.infer(tensorPrevious, tensorLatest, FIRST_TIMESTEP, tensorOutput);
             inferenceTotal += Math.max(0L, System.nanoTime() - inferenceStart);
             long decodeStart = System.nanoTime();
-            RifeFrameCodec.decodeNchwToRgba(tensorOutput, width, height, workingFirst);
+            RifeFrameCodec.decodeNchwToModelRgba(tensorOutput, workingFirst);
             postprocessTotal += Math.max(0L, System.nanoTime() - decodeStart);
 
             RifeModelContract.validateTimestep(SECOND_TIMESTEP);
@@ -221,7 +225,7 @@ public final class NeuralFrameWorker implements AutoCloseable {
             backend.infer(tensorPrevious, tensorLatest, SECOND_TIMESTEP, tensorOutput);
             inferenceTotal += Math.max(0L, System.nanoTime() - inferenceStart);
             decodeStart = System.nanoTime();
-            RifeFrameCodec.decodeNchwToRgba(tensorOutput, width, height, workingSecond);
+            RifeFrameCodec.decodeNchwToModelRgba(tensorOutput, workingSecond);
             postprocessTotal += Math.max(0L, System.nanoTime() - decodeStart);
         } catch (Exception | LinkageError failure) {
             return false;
@@ -265,12 +269,12 @@ public final class NeuralFrameWorker implements AutoCloseable {
                     || sequenceOut == null || sequenceOut.length == 0
                     || firstDestination.isReadOnly() || secondDestination.isReadOnly()
                     || firstDestination == secondDestination
-                    || firstDestination.remaining() < frameBytes
-                    || secondDestination.remaining() < frameBytes) {
+                    || firstDestination.remaining() < outputFrameBytes
+                    || secondDestination.remaining() < outputFrameBytes) {
                 return false;
             }
-            copyInto(publishedFirst, firstDestination, frameBytes);
-            copyInto(publishedSecond, secondDestination, frameBytes);
+            copyInto(publishedFirst, firstDestination, outputFrameBytes);
+            copyInto(publishedSecond, secondDestination, outputFrameBytes);
             sequenceOut[0] = publishedSequence;
             return true;
         }
@@ -278,9 +282,14 @@ public final class NeuralFrameWorker implements AutoCloseable {
 
     public int getWidth() { return width; }
     public int getHeight() { return height; }
+    /** Packed RGBA8 byte count for each submitted source frame. */
     public int getFrameBytes() { return frameBytes; }
+    /** Packed RGBA8 byte count for each published 512x256 model-canvas frame. */
+    public int getOutputFrameBytes() { return outputFrameBytes; }
+    public int getOutputWidth() { return RifeFrameCodec.MODEL_WIDTH; }
+    public int getOutputHeight() { return RifeFrameCodec.MODEL_HEIGHT; }
     public long getWorkspaceBytes() {
-        return (long) frameBytes * 6L
+        return (long) frameBytes * 2L + (long) outputFrameBytes * 4L
                 + (long) RifeFrameCodec.FLOATS_PER_FRAME * Float.BYTES * 3L;
     }
     public boolean isReady() { synchronized (lock) { return loaded && !stopping; } }
