@@ -11,7 +11,7 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
-import net.minecraft.client.gl.GpuSampler;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.TextureFormat;
 import net.minecraft.client.Minecraft;
 
@@ -418,8 +418,10 @@ public final class RifeFramePipeline {
     }
 
     private static boolean isCurrentPairAligned() {
+        long latestSequence = FrameCaptureReadback.getLatestFrameSequence();
         if (lastPublishedSequence == 0L
-                || FrameCaptureReadback.getLatestFrameSequence() != lastPublishedSequence) {
+                || latestSequence < lastPublishedSequence
+                || latestSequence - lastPublishedSequence > 1L) {
             return false;
         }
         long realInterval = FrameGenerationController.getLastRealFrameIntervalNanos();
@@ -538,6 +540,12 @@ public final class RifeFramePipeline {
         synchronized (LOCK) {
             if (pendingModelDirectory != null || setupThread != null && setupThread.isAlive()) return true;
             return session != null && !session.getStatus().startsWith("runtime unavailable");
+        }
+    }
+
+    public static boolean isInferenceReady() {
+        synchronized (LOCK) {
+            return session != null && session.isReady();
         }
     }
     public static long getSubmitted() { synchronized (LOCK) { return submitted; } }
