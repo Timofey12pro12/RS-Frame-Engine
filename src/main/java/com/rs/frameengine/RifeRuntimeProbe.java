@@ -22,6 +22,10 @@ public final class RifeRuntimeProbe {
             "com.google.ai.edge.litert.Accelerator";
     private static final String PLAY_SERVICES_ENTRY =
             "com.google.android.gms.litert.LiteRt";
+    private static final String TENSOR_TYPE = "com.google.ai.edge.litert.TensorType";
+    private static final String TENSOR_LAYOUT = "com.google.ai.edge.litert.TensorType$Layout";
+    private static final String MODEL_OPTIONS = "com.google.ai.edge.litert.CompiledModel$Options";
+    private static final String ENVIRONMENT = "com.google.ai.edge.litert.Environment";
 
     public enum Distribution {
         UNAVAILABLE,
@@ -37,11 +41,14 @@ public final class RifeRuntimeProbe {
         private final boolean playServicesEntryPoint;
         private final boolean compiledModelMethods;
         private final boolean tensorBufferMethods;
+        private final boolean modelFactoryMethod;
+        private final boolean tensorMetadataMethods;
         private final List<String> acceleratorSymbols;
 
         private Result(Distribution distribution, boolean compiledModelApi,
                        boolean acceleratorApi, boolean playServicesEntryPoint,
                        boolean compiledModelMethods, boolean tensorBufferMethods,
+                       boolean modelFactoryMethod, boolean tensorMetadataMethods,
                        List<String> acceleratorSymbols) {
             this.distribution = distribution;
             this.compiledModelApi = compiledModelApi;
@@ -49,6 +56,8 @@ public final class RifeRuntimeProbe {
             this.playServicesEntryPoint = playServicesEntryPoint;
             this.compiledModelMethods = compiledModelMethods;
             this.tensorBufferMethods = tensorBufferMethods;
+            this.modelFactoryMethod = modelFactoryMethod;
+            this.tensorMetadataMethods = tensorMetadataMethods;
             this.acceleratorSymbols = Collections.unmodifiableList(
                     new ArrayList<>(acceleratorSymbols));
         }
@@ -59,6 +68,8 @@ public final class RifeRuntimeProbe {
         public boolean hasPlayServicesEntryPoint() { return playServicesEntryPoint; }
         public boolean hasCompiledModelMethods() { return compiledModelMethods; }
         public boolean hasTensorBufferMethods() { return tensorBufferMethods; }
+        public boolean hasModelFactoryMethod() { return modelFactoryMethod; }
+        public boolean hasTensorMetadataMethods() { return tensorMetadataMethods; }
         public List<String> getAcceleratorSymbols() { return acceleratorSymbols; }
 
         public boolean isNpuSymbolPresent() {
@@ -72,6 +83,8 @@ public final class RifeRuntimeProbe {
             return "LiteRT classpath candidate: " + distribution
                     + "; CompiledModel methods=" + compiledModelMethods
                     + "; TensorBuffer methods=" + tensorBufferMethods
+                    + "; model factory=" + modelFactoryMethod
+                    + "; tensor metadata=" + tensorMetadataMethods
                     + "; accelerator symbols=" + acceleratorSymbols
                     + "; runtime/device/model execution is not yet verified";
         }
@@ -90,10 +103,13 @@ public final class RifeRuntimeProbe {
                 ? readPublicStaticSymbols(ACCELERATOR, effectiveLoader)
                 : List.of();
         boolean modelMethods = compiled && hasMethods(COMPILED_MODEL, effectiveLoader,
-                "createInputBuffers", "createOutputBuffers", "run", "close");
+                "createInputBuffers", "createOutputBuffers", "getInputTensorType",
+                "getOutputTensorType", "run", "close");
         boolean tensorMethods = hasClass("com.google.ai.edge.litert.TensorBuffer", effectiveLoader)
                 && hasMethods("com.google.ai.edge.litert.TensorBuffer", effectiveLoader,
                 "writeFloat", "readFloat", "close");
+        boolean modelFactory = compiled && hasModelFactoryMethod(effectiveLoader);
+        boolean tensorMetadata = hasTensorMetadataMethods(effectiveLoader);
 
         Distribution distribution;
         if (!compiled || !accelerator) {
@@ -105,7 +121,44 @@ public final class RifeRuntimeProbe {
         }
 
         return new Result(distribution, compiled, accelerator, playServices,
-                modelMethods, tensorMethods, symbols);
+                modelMethods, tensorMethods, modelFactory, tensorMetadata, symbols);
+    }
+
+    private static boolean hasModelFactoryMethod(ClassLoader loader) {
+        try {
+            Class<?> model = Class.forName(COMPILED_MODEL, false, loader);
+            Class<?> options = Class.forName(MODEL_OPTIONS, false, loader);
+            Class<?> environment = Class.forName(ENVIRONMENT, false, loader);
+            for (Method method : model.getMethods()) {
+                Class<?>[] p = method.getParameterTypes();
+                if (method.getName().equals("create") && Modifier.isStatic(method.getModifiers())
+                        && p.length == 3 && p[0] == String.class
+                        && p[1] == options && p[2] == environment
+                        && method.getReturnType() == model) return true;
+            }
+        } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
+            return false;
+        }
+        return false;
+    }
+
+    private static boolean hasTensorMetadataMethods(ClassLoader loader) {
+        try {
+            Class<?> tensorType = Class.forName(TENSOR_TYPE, false, loader);
+            Class<?> layoutType = Class.forName(TENSOR_LAYOUT, false, loader);
+            boolean elementType = hasNoArgMethod(tensorType, "getElementType");
+            boolean layout = hasNoArgMethod(tensorType, "getLayout");
+            return elementType && layout && hasNoArgMethod(layoutType, "getDimensions");
+        } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean hasNoArgMethod(Class<?> type, String name) {
+        for (Method method : type.getMethods()) {
+            if (method.getName().equals(name) && method.getParameterCount() == 0) return true;
+        }
+        return false;
     }
 
     private static boolean hasClass(String name, ClassLoader loader) {
