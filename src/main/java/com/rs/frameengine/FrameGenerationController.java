@@ -210,18 +210,28 @@ public final class FrameGenerationController {
             adrenoPipelineReady = false;
         }
 
-        if (frameA == null || frameB == null) {
-            frameA = new TextureTarget("RS Frame Engine history A", newWidth, newHeight, false);
-            frameB = new TextureTarget("RS Frame Engine history B", newWidth, newHeight, false);
+        if (frameA == null || frameB == null || width != newWidth || height != newHeight) {
+            // Allocate a complete replacement pair before publishing either target.
+            // If the second allocation fails, the first temporary target is released
+            // and the controller never exposes a half-sized/mismatched history pair.
+            TextureTarget replacementA = null;
+            TextureTarget replacementB = null;
+            try {
+                replacementA = new TextureTarget("RS Frame Engine history A", newWidth, newHeight, false);
+                replacementB = new TextureTarget("RS Frame Engine history B", newWidth, newHeight, false);
+            } catch (RuntimeException | OutOfMemoryError allocationFailure) {
+                releaseGpuResources(replacementA, replacementB, null, null);
+                throw allocationFailure;
+            }
+
+            TextureTarget previousA = frameA;
+            TextureTarget previousB = frameB;
+            frameA = replacementA;
+            frameB = replacementB;
             width = newWidth;
             height = newHeight;
             resetHistory();
-        } else if (width != newWidth || height != newHeight) {
-            frameA.resize(newWidth, newHeight);
-            frameB.resize(newWidth, newHeight);
-            width = newWidth;
-            height = newHeight;
-            resetHistory();
+            releaseGpuResources(previousA, previousB, null, null);
         }
 
         if (frameConfig == null || frameConfig.isClosed()) {
