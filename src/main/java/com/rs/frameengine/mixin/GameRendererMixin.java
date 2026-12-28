@@ -29,7 +29,10 @@ public abstract class GameRendererMixin {
             at = @At("RETURN")
     )
     private void rsFrameEngine$captureRealWorldFrame(DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
-        FrameGenerationController.onRealFrameCompleted(Minecraft.getInstance());
+        Minecraft client = Minecraft.getInstance();
+        FrameGenerationController.onRealFrameCompleted(client);
+        // Capture the world pass here, before GameRenderer.render() draws HUD/GUI layers.
+        FrameCaptureReadback.captureCompletedWorldFrame(client);
     }
 
     @Inject(
@@ -40,8 +43,7 @@ public abstract class GameRendererMixin {
         Minecraft client = Minecraft.getInstance();
         // Per-tick lifecycle handling clears stale state when this render hook is skipped.
         FrameCaptureDiagnostics.observeCompletedRender(client);
-        boolean generatedFrame = FrameGenerationController.consumeGeneratedFrameFlag();
-        if (!generatedFrame) FrameCaptureReadback.captureCompletedRender(client);
+        FrameGenerationController.consumeGeneratedFrameFlag();
         if (!client.noRender) {
             FrameTelemetry.onCompletedRenderFrame();
         }
