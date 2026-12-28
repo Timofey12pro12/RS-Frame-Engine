@@ -442,6 +442,15 @@ public final class FrameGenerationController {
     public static long getRealFrames() { return realFrames; }
     public static long getFailedPasses() { return failedPasses; }
     public static long getSkippedSlots() { return skippedSlots; }
+    /** Estimated bytes held by the two active RGBA8 history targets. */
+    public static long getHistoryBytes() {
+        if (frameA == null || frameB == null || width <= 0 || height <= 0) return 0L;
+        try {
+            return Math.multiplyExact(Math.multiplyExact((long) width, (long) height), 8L);
+        } catch (ArithmeticException overflow) {
+            return 0L;
+        }
+    }
     public static String getStatus() { return status; }
     public static int getOutputFactor() { return OUTPUT_FACTOR; }
 }
