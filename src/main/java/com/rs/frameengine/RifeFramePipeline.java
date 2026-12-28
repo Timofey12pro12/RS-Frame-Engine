@@ -30,6 +30,7 @@ public final class RifeFramePipeline {
     private static int sourceHeight;
     private static long lifecycleGeneration;
     private static long lastSubmittedSequence;
+    private static long lastRejectedSequence;
     private static long lastPublishedSequence;
     private static long submitted;
     private static long rejected;
@@ -65,7 +66,6 @@ public final class RifeFramePipeline {
         final long generation;
         synchronized (LOCK) {
             if (session != null || (setupThread != null && setupThread.isAlive())) return false;
-            long bytes = (long) width * height * 4L;
             try {
                 // Readback owns the source pair; only small model-output slots are duplicated here.
                 generatedFirst = ByteBuffer.allocateDirect(RifeFrameCodec.BYTES_PER_RGBA_FRAME);
@@ -78,6 +78,7 @@ public final class RifeFramePipeline {
             sourceWidth = width;
             sourceHeight = height;
             lastSubmittedSequence = 0L;
+            lastRejectedSequence = 0L;
             lastPublishedSequence = 0L;
             status = "opening model and LiteRT on background thread";
             generation = ++lifecycleGeneration;
@@ -105,7 +106,7 @@ public final class RifeFramePipeline {
                 setupThread = null;
                 status = "session created; waiting for LiteRT worker";
             }
-        } catch (IOException | RuntimeException | LinkageError failure) {
+        } catch (IOException | RuntimeException | LinkageError | OutOfMemoryError failure) {
             if (opened != null) opened.close();
             synchronized (LOCK) {
                 if (Thread.currentThread() == setupThread) setupThread = null;
@@ -144,16 +145,21 @@ public final class RifeFramePipeline {
             if (FrameCaptureReadback.hasFramePair()) {
                 long sequence = FrameCaptureReadback.getLatestFrameSequence();
                 if (sequence > lastSubmittedSequence) {
-                    // These are read-only views over the two reusable readback buffers;
-                    // NeuralFrameWorker copies them into its own staging pair immediately.
-                    ByteBuffer previous = FrameCaptureReadback.getPreviousFrame();
-                    ByteBuffer latest = FrameCaptureReadback.getLatestFrame();
-                    if (session.submit(previous, latest, sequence)) {
-                        lastSubmittedSequence = sequence;
-                        submitted++;
-                        status = "RIFE inference running";
-                    } else if (session.isBusy()) {
-                        rejected++;
+                    if (session.isBusy()) {
+                        if (sequence > lastRejectedSequence) {
+                            lastRejectedSequence = sequence;
+                            rejected++;
+                        }
+                    } else {
+                        // Read-only views wrap the two reusable readback buffers. The
+                        // worker copies them into its own staging pair immediately.
+                        ByteBuffer previous = FrameCaptureReadback.getPreviousFrame();
+                        ByteBuffer latest = FrameCaptureReadback.getLatestFrame();
+                        if (session.submit(previous, latest, sequence)) {
+                            lastSubmittedSequence = sequence;
+                            submitted++;
+                            status = "RIFE inference running";
+                        }
                     }
                 }
             }
@@ -214,6 +220,7 @@ public final class RifeFramePipeline {
             session = null;
             clearBuffersLocked();
             lastSubmittedSequence = 0L;
+            lastRejectedSequence = 0L;
             lastPublishedSequence = 0L;
             status = "OFF";
         }
