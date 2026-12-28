@@ -374,7 +374,10 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     }
 
     private static ClassLoader effectiveLoader() {
-        ClassLoader loader = Thread.currentThread().getContextClassLoader();
-        return loader != null ? loader : RifeLiteRtCpuBackend.class.getClassLoader();
+        // Match the loader used by the client-side preflight. In Fabric, the
+        // thread context loader may be a parent/system loader that cannot see
+        // mod/launcher runtime classes even though the mod loader can.
+        ClassLoader loader = RifeLiteRtCpuBackend.class.getClassLoader();
+        return loader != null ? loader : Thread.currentThread().getContextClassLoader();
     }
 }
