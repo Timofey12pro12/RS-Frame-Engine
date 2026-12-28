@@ -14,14 +14,32 @@ RS Frame Engine now has a first implementation of that route:
 4. The shader uses two texture samples and one color blend. It does not read pixels back to the CPU, call JNI, or depend on a private MobileGlues EGL function.
 5. F6 or the GPU Frame Generation x3 button in the F9 settings screen toggles frame generation. The control is locked while Benchmark is active. It is enabled by default and the setting is saved in `config/rs-frame-engine.properties` as `framegen.enabled`.
 6. Benchmark CSV records whether frame generation was enabled and the deltas of real-frame captures, GPU interpolation draw submissions, failed passes, and skipped generated slots.
+7. F9 exposes three selectable tuning profiles: AUTO, MediaTek/Helio Mali, and Snapdragon/Adreno. AUTO uses a best-effort GL renderer/vendor string classification; manual profiles change the adaptive interpolation thresholds. These are tuning profiles over the same Minecraft GPU pipeline, not separate vendor-native renderer implementations.
+8. Adaptive smoothing is configurable. The shader compares per-pixel RGB disagreement between the two source frames; high-disagreement pixels prefer the current frame to reduce obvious trails, while lower-disagreement pixels use a softened temporal blend. This is a lightweight heuristic, not motion-vector reconstruction.
+9. The UI and in-game assistant use a winter holiday palette with red, gold, evergreen and snowflake accents.
 
 ## Important quality and performance limits
 
-This is a low-cost color blend, **not optical flow or motion-compensated frame generation**. Moving objects, particles, the crosshair, text, and GUI elements can ghost or appear doubled. Shader packs and MobileGlues post-processing compatibility have not been verified. A draw submission is counted after the render pass closes; failed passes and discarded slots are tracked separately. No GPU completion fence is awaited, and these counters do not prove that the outer renderer swapped/presented the image or that the physical display showed it.
+This is a low-cost color blend with a pixel-disagreement rejection heuristic, **not optical flow or motion-compensated frame generation**. It cannot infer object motion, and moving objects, particles, the crosshair, text, and GUI elements can still ghost, switch abruptly, or appear doubled. The MediaTek/Mali and Snapdragon/Adreno choices currently tune thresholds in the same shader; they are not yet separate vendor-native renderers. Shader packs and MobileGlues post-processing compatibility have not been verified. A draw submission is counted after the render pass closes; failed passes and discarded slots are tracked separately. No GPU completion fence is awaited, and these counters do not prove that the outer renderer swapped/presented the image or that the physical display showed it.
 
 The x3 schedule is a target cadence, not a measured FPS result. If the real renderer sustains 20 FPS and the outer render loop presents both generated slots, x3 could theoretically approach 60 output frames per second. It can still fall short because of GPU copy/render cost, frame pacing, vsync, shader-pack cost, or renderer behavior. If the real render rate is below 20 FPS, x3 alone cannot mathematically reach 60 output FPS.
 
 The current implementation does not guarantee 60 FPS with shaders. It must be compiled and tested on the exact Redmi Note 14 4G / Android 16 / MobileGlues configuration, with the user's shader pack and actual resolution. No FPS result should be claimed until that test is completed.
+
+## AI frame-generation status
+
+The requested Helio AI and Snapdragon AI neural engines are **not implemented**. The repository does not contain a trained interpolation model, model weights, a neural runtime, or a validated Android NPU/DSP bridge. Calling the current shader "AI" would be misleading. A real AI path needs a small motion/interpolation model, supported acceleration (for example a device-validated NNAPI/vendor delegate or a GPU compute backend), memory and thermal budgets, and a safe way to hand its output back to Minecraft's render target. Helio and Snapdragon would need separate capability-tested adapters; the current profile selector does not activate either AI path. The settings screen explicitly reports this limitation rather than silently pretending AI is active.
+
+## Current feature inventory
+
+- GPU-only two-frame color interpolation prototype with intended x3 scheduling.
+- AUTO / MediaTek-Mali / Snapdragon-Adreno tuning profiles.
+- Configurable pixel-disagreement rejection and temporal blend strength.
+- Festive settings screen, HUD and guided Benchmark assistant.
+- Render telemetry, scoped GPU timer-query telemetry, GPU readback diagnostics and CSV Benchmark reports.
+- Conservative Minecraft/Sodium optimization with backup and rollback journaling.
+
+Not yet present: neural AI interpolation, motion vectors, depth reprojection, separate hand/UI layers, vendor-native NPU execution, confirmed physical-display FPS, or verified shader-pack compatibility.
 
 ## Safety and fallback behavior
 
