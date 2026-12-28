@@ -33,6 +33,13 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
     private Method writeFloat;
     private Method readFloat;
     private Method run;
+    private Method createInputs;
+    private Method createOutputs;
+    private Method inputTensorMetadata;
+    private Method outputTensorMetadata;
+    private boolean signatureAwareBuffers;
+    private boolean signatureAwareMetadata;
+    private boolean signatureAwareRun;
     private Method closeBuffer;
     private Method closeModel;
     private Method closeEnvironment;
@@ -58,46 +65,75 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             Class<?> acceleratorClass = Class.forName(PREFIX + "Accelerator", true, loader);
             Class<?> optionsClass = Class.forName(
                     PREFIX + "CompiledModel$Options", true, loader);
-            Class<?> environmentClass = Class.forName(PREFIX + "Environment", true, loader);
+            Class<?> environmentClass = loadOptionalClass(PREFIX + "Environment", loader);
             Class<?> modelClass = Class.forName(PREFIX + "CompiledModel", true, loader);
             Class<?> tensorBufferClass = Class.forName(PREFIX + "TensorBuffer", true, loader);
 
             // Resolve teardown methods before allocating native runtime objects,
             // so partial initialization can still release everything it created.
             closeModel = modelClass.getMethod("close");
-            closeEnvironment = environmentClass.getMethod("close");
+            if (environmentClass != null) closeEnvironment = findMethod(environmentClass, "close");
             closeBuffer = tensorBufferClass.getMethod("close");
 
             Object cpu = readStaticField(acceleratorClass, "CPU");
             Object options = createCpuOptions(optionsClass, acceleratorClass, cpu);
 
-            Method environmentFactory = environmentClass.getMethod("create");
-            requireStatic(environmentFactory, "Environment.create");
-            environment = invoke(environmentFactory, null);
+            if (environmentClass != null) {
+                Method environmentFactory = findMethod(environmentClass, "create");
+                if (environmentFactory != null && Modifier.isStatic(environmentFactory.getModifiers())) {
+                    environment = invoke(environmentFactory, null);
+                }
+            }
+            Method modelFactory = environment != null
+                    ? findMethod(modelClass, "create", String.class, optionsClass, environmentClass)
+                    : findMethod(modelClass, "create", String.class, optionsClass);
+            if (modelFactory == null) {
+                throw new NoSuchMethodException("No supported standalone CompiledModel.create overload");
+            }
+            requireStatic(modelFactory, "CompiledModel.create");
+            model = environment == null
+                    ? invoke(modelFactory, null, modelPath.toAbsolutePath().toString(), options)
+                    : invoke(modelFactory, null, modelPath.toAbsolutePath().toString(), options, environment);
 
-            Method modelFactory = modelClass.getMethod(
-                    "create", String.class, optionsClass, environmentClass);
-            requireStatic(modelFactory, "CompiledModel.create(filePath, options, environment)");
-            model = invoke(modelFactory, null, modelPath.toAbsolutePath().toString(),
-                    options, environment);
+            inputTensorMetadata = findMethod(modelClass, "getInputTensorType", String.class, String.class);
+            if (inputTensorMetadata == null) inputTensorMetadata = findMethod(modelClass, "getInputTensorType", String.class);
+            outputTensorMetadata = findMethod(modelClass, "getOutputTensorType", String.class, String.class);
+            if (outputTensorMetadata == null) outputTensorMetadata = findMethod(modelClass, "getOutputTensorType", String.class);
+            if (inputTensorMetadata == null || outputTensorMetadata == null) {
+                throw new NoSuchMethodException("LiteRT tensor metadata methods are unavailable");
+            }
+            signatureAwareMetadata = inputTensorMetadata.getParameterCount() == 2;
+            validateTensor("frame0", true);
+            validateTensor("frame1", true);
+            validateTensor("timestep", false);
+            validateOutputTensor("interpolated_frame");
 
-            validateTensor(modelClass, "getInputTensorType", "frame0", true);
-            validateTensor(modelClass, "getInputTensorType", "frame1", true);
-            validateTensor(modelClass, "getInputTensorType", "timestep", false);
-            validateTensor(modelClass, "getOutputTensorType",
-                    "interpolated_frame", true);
-
-            Method createInputs = modelClass.getMethod("createInputBuffers", String.class);
-            Method createOutputs = modelClass.getMethod("createOutputBuffers", String.class);
-            inputBuffers = (List<?>) invoke(createInputs, model, RifeModelContract.SIGNATURE);
-            outputBuffers = (List<?>) invoke(createOutputs, model, RifeModelContract.SIGNATURE);
+            createInputs = findMethod(modelClass, "createInputBuffers", String.class);
+            createOutputs = findMethod(modelClass, "createOutputBuffers", String.class);
+            signatureAwareBuffers = createInputs != null && createOutputs != null;
+            if (!signatureAwareBuffers) {
+                createInputs = findMethod(modelClass, "createInputBuffers");
+                createOutputs = findMethod(modelClass, "createOutputBuffers");
+            }
+            if (createInputs == null || createOutputs == null) {
+                throw new NoSuchMethodException("LiteRT input/output buffer factory methods are unavailable");
+            }
+            inputBuffers = (List<?>) (signatureAwareBuffers
+                    ? invoke(createInputs, model, RifeModelContract.SIGNATURE)
+                    : invoke(createInputs, model));
+            outputBuffers = (List<?>) (signatureAwareBuffers
+                    ? invoke(createOutputs, model, RifeModelContract.SIGNATURE)
+                    : invoke(createOutputs, model));
             if (inputBuffers.size() != 3 || outputBuffers.size() != 1) {
                 throw new IllegalStateException("LiteRT returned an unexpected RIFE buffer count");
             }
 
             writeFloat = tensorBufferClass.getMethod("writeFloat", float[].class);
             readFloat = tensorBufferClass.getMethod("readFloat");
-            run = modelClass.getMethod("run", List.class, List.class, String.class);
+            run = findMethod(modelClass, "run", List.class, List.class, String.class);
+            signatureAwareRun = run != null;
+            if (run == null) run = findMethod(modelClass, "run", List.class, List.class);
+            if (run == null) throw new NoSuchMethodException("LiteRT run(List,List) is unavailable");
             loaded = true;
         } catch (Throwable failure) {
             releaseResources();
@@ -119,7 +155,8 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
         invoke(writeFloat, inputBuffers.get(1), (Object) frame1Nchw);
         timestepTensor[0] = timestep;
         invoke(writeFloat, inputBuffers.get(2), (Object) timestepTensor);
-        invoke(run, model, inputBuffers, outputBuffers, RifeModelContract.SIGNATURE);
+        if (signatureAwareRun) invoke(run, model, inputBuffers, outputBuffers, RifeModelContract.SIGNATURE);
+        else invoke(run, model, inputBuffers, outputBuffers);
 
         float[] result = (float[]) invoke(readFloat, outputBuffers.get(0));
         if (result == null || result.length != RifeFrameCodec.FLOATS_PER_FRAME) {
@@ -147,31 +184,36 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
         loaded = false;
     }
 
-    private void validateTensor(Class<?> modelClass, String methodName, String tensorName,
-                                boolean frame) throws Exception {
-        Method metadataMethod = modelClass.getMethod(
-                methodName, String.class, String.class);
-        Object metadata = invoke(metadataMethod, model, tensorName, RifeModelContract.SIGNATURE);
-        if (metadata == null) throw new IllegalStateException("Missing tensor metadata: " + tensorName);
+    private void validateTensor(String tensorName, boolean frame) throws Exception {
+        Object metadata = signatureAwareMetadata
+                ? invoke(inputTensorMetadata, model, tensorName, RifeModelContract.SIGNATURE)
+                : invoke(inputTensorMetadata, model, tensorName);
+        validateTensorMetadata(metadata, tensorName, frame);
+    }
 
+    private void validateOutputTensor(String tensorName) throws Exception {
+        Object metadata = signatureAwareMetadata
+                ? invoke(outputTensorMetadata, model, tensorName, RifeModelContract.SIGNATURE)
+                : invoke(outputTensorMetadata, model, tensorName);
+        validateTensorMetadata(metadata, tensorName, true);
+    }
+
+    private static void validateTensorMetadata(Object metadata, String tensorName,
+                                               boolean frame) throws Exception {
+        if (metadata == null) throw new IllegalStateException("Missing tensor metadata: " + tensorName);
         Object elementType = invoke(metadata.getClass().getMethod("getElementType"), metadata);
         String typeName = String.valueOf(elementType).toUpperCase(java.util.Locale.ROOT);
         String dataType = typeName.contains("FLOAT") || typeName.contains("FP32")
                 ? RifeModelContract.FLOAT32 : typeName;
-
         Object layout = invoke(metadata.getClass().getMethod("getLayout"), metadata);
         if (layout == null) throw new IllegalStateException("Missing tensor layout: " + tensorName);
         Object dimensions = invoke(layout.getClass().getMethod("getDimensions"), layout);
         int[] shape = dimensionsToInts(dimensions);
-
         int[] expected = frame ? RifeModelContract.frameShape()
                 : RifeModelContract.timestepShape();
         RifeModelContract.TensorSpec spec =
                 new RifeModelContract.TensorSpec(tensorName, dataType, shape);
-        // Validate each tensor against the public contract without trusting
-        // buffer order or a renderer-specific assumption.
-        if (!tensorName.equals(spec.getName())
-                || !RifeModelContract.FLOAT32.equalsIgnoreCase(spec.getDataType())
+        if (!RifeModelContract.FLOAT32.equalsIgnoreCase(spec.getDataType())
                 || !java.util.Arrays.equals(expected, spec.getShape())) {
             throw new IllegalStateException("LiteRT tensor metadata mismatch for " + tensorName
                     + ": type=" + dataType + ", shape="
@@ -244,6 +286,23 @@ public final class RifeLiteRtCpuBackend implements RifeInferenceBackend {
             Object values = Array.newInstance(acceleratorClass, 1);
             Array.set(values, 0, cpu);
             return varargs.newInstance(values);
+        }
+    }
+
+    private static Class<?> loadOptionalClass(String name, ClassLoader loader) {
+        try {
+            return Class.forName(name, true, loader);
+        } catch (ClassNotFoundException unavailable) {
+            return null;
+        }
+    }
+
+    private static Method findMethod(Class<?> type, String name, Class<?>... parameters) {
+        if (type == null) return null;
+        try {
+            return type.getMethod(name, parameters);
+        } catch (NoSuchMethodException | SecurityException unavailable) {
+            return null;
         }
     }
 
