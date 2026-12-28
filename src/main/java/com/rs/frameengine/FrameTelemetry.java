@@ -5,9 +5,9 @@ import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 
 /**
- * Measures completed GameRenderer render passes after world and GUI composition; this is not a display-present counter.
- * Generated and presented-output counters remain unavailable until a real
- * frame-generation backend is connected.
+ * Measures completed GameRenderer render-loop callbacks after world and GUI
+ * composition. The count can include generated renderLevel slots, but it is
+ * not a physical display-present counter and does not prove a buffer swap.
  */
 public final class FrameTelemetry {
     private static final int SAMPLE_CAPACITY = 120;
