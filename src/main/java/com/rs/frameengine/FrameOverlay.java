@@ -59,8 +59,9 @@ public final class FrameOverlay {
             graphics.drawString(client.font, "GPU GEN SUBMITTED  " + FrameGenerationController.getGeneratedFrames()
                             + "  •  MODE x" + FrameGenerationController.getOutputFactor(),
                     left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF6666, true);
-            String rifeLine = RifeFramePipeline.isActive()
-                    ? "RIFE  " + RifeFramePipeline.getAcceleratorName()
+            String rifeLine = RifeFramePipeline.isRequested()
+                    ? "RIFE  " + RifeFramePipeline.getStatus()
+                            + "  •  " + RifeFramePipeline.getAcceleratorName()
                             + "  " + formatMs(RifeFramePipeline.getInferenceMs()) + " ms"
                             + "  OUT " + RifeFramePipeline.getPublished()
                     : "RIFE AI  OFF";
