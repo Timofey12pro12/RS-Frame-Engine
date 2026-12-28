@@ -21,9 +21,12 @@ This is a candidate model for the first implementation, not a claim that it alre
 
 ## Runtime direction
 
-The current preferred Java API is LiteRT CompiledModel. The Play services distribution exposes GPU and CPU accelerators through one API and documents GPU→CPU fallback. It does not currently provide NPU acceleration through the Play services runtime; NPU execution requires a suitable standalone LiteRT runtime and a supported device/model combination. Therefore the Play services route is a GPU/CPU candidate, not the promised Helio APU or Snapdragon NPU route.
+The current direction is capability-driven LiteRT CompiledModel, but there are two materially different Android distributions:
 
-A sideloaded Minecraft launcher may not expose a usable Android Context or Google Play services runtime to Fabric mods. The integration must probe this at runtime and fail closed. It must not crash Minecraft or assume that a normal Android application API is available inside the launcher's game process.
+- **LiteRT in Google Play services** uses the CompiledModel API with CPU/GPU and GPU→CPU fallback. Initialization requires an Android Context through `LiteRt.initialize(context)`. This route is not an NPU implementation.
+- **Standalone LiteRT** is bundled with the host application/runtime. Current Android documentation describes CPU/GPU/NPU support and file-path model loading. NPU execution still requires the correct vendor runtime package, a compatible driver, and a model accepted by that delegate. A generic `NPU` symbol is not proof that the MediaTek or Qualcomm delegate is available.
+
+A Fabric mod does not own the Android application lifecycle and cannot assume it can obtain an Android Context or add native runtime libraries to the launcher's process. Therefore the Play services route cannot be selected blindly. The new `RifeRuntimeProbe` only checks whether LiteRT API classes are visible to the game class loader and lists accelerator symbols exposed by the API; it does not initialize LiteRT, detect a working device delegate, load RIFE, or prove inference works. The next integration step needs an explicit launcher-side runtime bridge or a verified standalone runtime packaging path. Until then, AI must remain unavailable and the existing shader fallback must stay intact.
 
 References:
 - LiteRT CompiledModel Java / Play services API: https://developers.google.com/edge/litert/android/compiled_model_java
@@ -63,6 +66,10 @@ The previous direct-resize approach was replaced: the codec now fits the full so
 `RifeInferenceBackend` defines the boundary between the frame engine and a future inference runtime. It requires a one-time `load`, one-timestep `infer`, an explicit selected-accelerator report, a runtime diagnostic name, and `close`. Its contract requires adapters to validate the actual model signature and to use caller-owned reusable tensors without retaining their arrays. It also distinguishes CPU, GPU, MediaTek NPU, and Qualcomm NPU as separate runtime-reported capabilities.
 
 This is an interface only: no LiteRT implementation, model loader, or accelerator delegate is connected yet. The interface must not be interpreted as proof that any accelerator works on the target device.
+
+## LiteRT classpath preflight now present
+
+`RifeRuntimeProbe` performs a non-invasive classpath inspection for the CompiledModel API, Accelerator API, and Play services entry point. It reports only a runtime *candidate* and the accelerator symbols visible to the class loader. It deliberately does not initialize native libraries, create a model, request GPU/NPU access, or claim that a device delegate is operational. A successful preflight is only permission to attempt a later runtime initialization; model signature validation and an actual inference are still required.
 
 ## Single-flight worker groundwork now present
 
