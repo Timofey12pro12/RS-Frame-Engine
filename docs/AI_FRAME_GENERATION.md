@@ -153,7 +153,7 @@ Current official LiteRT Android guidance recommends the CompiledModel API. The b
 
 ## Standalone LiteRT CPU adapter groundwork
 
-`RifeLiteRtCpuBackend` is now a concrete reflection-based implementation of `RifeInferenceBackend`. It intentionally has no compile-time Android or LiteRT dependency, so the Fabric mod can still compile independently of an Android SDK. At runtime it requires the launcher to expose the standalone LiteRT Java classes and their matching native libraries in the game process.
+`RifeLiteRtCpuBackend` is now a concrete reflection-based implementation of `RifeInferenceBackend`. `RifeNeuralSession` composes the checksum-verified model store, this CPU backend, and the bounded worker behind one explicit background-setup entry point. It intentionally has no compile-time Android or LiteRT dependency, so the Fabric mod can still compile independently of an Android SDK. At runtime it requires the launcher to expose the standalone LiteRT Java classes and their matching native libraries in the game process.
 
 The adapter:
 - Supports standalone `CompiledModel.create(filePath, options)` and the optional-Environment overload where that is the only available factory; it supports no-argument and signature-aware input/output buffer factories and matching list-based run overloads.
@@ -167,4 +167,4 @@ The adapter:
 
 One remaining allocation is imposed by the public `TensorBuffer.readFloat()` API used here: it returns a fresh output float array for each inference, which is copied into the worker-owned destination. That means two temporary output arrays per generated pair at the current two-timestep schedule. This is a known memory/GC optimization target, not a claim of allocation-free inference.
 
-The adapter is not yet created by `RSFrameEngineClient`, is not wired into `NeuralFrameWorker`, and does not upload or display generated frames. It has not been compiled, loaded against a real LiteRT distribution, run with the RIFE artifact, or measured on the Helio G99. A successful classpath probe is not runtime validation.
+`RifeNeuralSession.open(...)` now performs the explicit model-store → backend → worker composition when a trusted artifact checksum and model directory are supplied. It must be called from a background setup task because model verification/download is synchronous. The session is still not created by `RSFrameEngineClient`, is not wired to Minecraft frame capture, and does not upload or display generated frames. It has not been compiled, loaded against a real LiteRT distribution, run with the RIFE artifact, or measured on the Helio G99. A successful classpath probe is not runtime validation.
