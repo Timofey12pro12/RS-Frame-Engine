@@ -14,12 +14,16 @@ import net.fabricmc.loader.api.FabricLoader;
 /** Small dependency-free client configuration persisted in config/rs-frame-engine.properties. */
 public final class EngineConfig {
     public enum Position { TOP_LEFT, TOP_CENTER, TOP_RIGHT, CENTER, BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT }
+    public enum RenderProfile { AUTO, HELIO_MALI, ADRENO }
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine.properties");
     private static boolean overlayEnabled = true;
     private static boolean compactHud = false;
     private static boolean frameCaptureEnabled = false;
     private static boolean frameGenerationEnabled = true;
+    private static boolean frameSmoothingEnabled = true;
+    private static RenderProfile renderProfile = RenderProfile.AUTO;
+    private static int smoothingStrength = 65;
     private static int scalePercent = 100;
     private static int opacityPercent = 85;
     private static int positionX = 8;
@@ -37,6 +41,10 @@ public final class EngineConfig {
             compactHud = Boolean.parseBoolean(p.getProperty("overlay.compact", "false"));
             frameCaptureEnabled = Boolean.parseBoolean(p.getProperty("capture.enabled", "false"));
             frameGenerationEnabled = Boolean.parseBoolean(p.getProperty("framegen.enabled", "true"));
+            frameSmoothingEnabled = Boolean.parseBoolean(p.getProperty("framegen.smoothing", "true"));
+            smoothingStrength = clamp(Integer.parseInt(p.getProperty("framegen.smoothing_strength", "65")), 25, 100);
+            try { renderProfile = RenderProfile.valueOf(p.getProperty("framegen.profile", "AUTO")); }
+            catch (IllegalArgumentException ignored) { renderProfile = RenderProfile.AUTO; }
             scalePercent = clamp(Integer.parseInt(p.getProperty("overlay.scale", "100")), 75, 150);
             opacityPercent = clamp(Integer.parseInt(p.getProperty("overlay.opacity", "85")), 30, 100);
             try { position = Position.valueOf(p.getProperty("overlay.position", "TOP_LEFT")); }
@@ -54,6 +62,9 @@ public final class EngineConfig {
         p.setProperty("overlay.compact", Boolean.toString(compactHud));
         p.setProperty("capture.enabled", Boolean.toString(frameCaptureEnabled));
         p.setProperty("framegen.enabled", Boolean.toString(frameGenerationEnabled));
+        p.setProperty("framegen.smoothing", Boolean.toString(frameSmoothingEnabled));
+        p.setProperty("framegen.smoothing_strength", Integer.toString(smoothingStrength));
+        p.setProperty("framegen.profile", renderProfile.name());
         p.setProperty("overlay.scale", Integer.toString(scalePercent));
         p.setProperty("overlay.opacity", Integer.toString(opacityPercent));
         p.setProperty("overlay.position", position.name());
@@ -84,6 +95,16 @@ public final class EngineConfig {
     public static boolean isFrameCaptureEnabled() { return frameCaptureEnabled; }
     public static boolean isFrameGenerationEnabled() { return frameGenerationEnabled; }
     public static void setFrameGenerationEnabled(boolean value) { frameGenerationEnabled = value; save(); }
+    public static boolean isFrameSmoothingEnabled() { return frameSmoothingEnabled; }
+    public static void setFrameSmoothingEnabled(boolean value) { frameSmoothingEnabled = value; save(); }
+    public static int getSmoothingStrength() { return smoothingStrength; }
+    public static void changeSmoothingStrength(int delta) { smoothingStrength = clamp(smoothingStrength + delta, 25, 100); save(); }
+    public static RenderProfile getRenderProfile() { return renderProfile; }
+    public static void nextRenderProfile() {
+        RenderProfile[] profiles = RenderProfile.values();
+        renderProfile = profiles[(renderProfile.ordinal() + 1) % profiles.length];
+        save();
+    }
     public static void setFrameCaptureEnabled(boolean value) { frameCaptureEnabled = value; save(); }
     public static void setCompactHud(boolean value) { compactHud = value; save(); }
     public static void setOverlayEnabled(boolean value) { overlayEnabled = value; save(); }
