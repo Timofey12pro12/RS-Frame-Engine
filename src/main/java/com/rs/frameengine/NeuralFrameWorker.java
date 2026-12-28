@@ -65,12 +65,15 @@ public final class NeuralFrameWorker implements AutoCloseable {
             throw new IllegalArgumentException("Neural worker source row is too large");
         }
         long bytes = stride * height;
+        if (bytes > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Neural worker source frame is too large");
+        }
         long tensorBytes = (long) RifeFrameCodec.FLOATS_PER_FRAME * Float.BYTES * 3L;
         // Keep source-sized inputs, but retain generated frames at model resolution.
         // The render hook can upload these small images and crop padded UV margins.
         long outputBytes = (long) RifeFrameCodec.BYTES_PER_RGBA_FRAME;
         long workspace = bytes * 2L + outputBytes * 4L + tensorBytes;
-        if (bytes > Integer.MAX_VALUE || workspace > MAX_WORKSPACE_BYTES) {
+        if (workspace > MAX_WORKSPACE_BYTES) {
             throw new IllegalArgumentException("Neural worker workspace exceeds 32 MiB");
         }
 
