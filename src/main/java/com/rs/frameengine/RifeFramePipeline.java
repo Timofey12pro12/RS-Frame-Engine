@@ -24,8 +24,6 @@ public final class RifeFramePipeline {
 
     private static RifeNeuralSession session;
     private static Thread setupThread;
-    private static ByteBuffer sourcePrevious;
-    private static ByteBuffer sourceLatest;
     private static ByteBuffer generatedFirst;
     private static ByteBuffer generatedSecond;
     private static int sourceWidth;
@@ -69,8 +67,7 @@ public final class RifeFramePipeline {
             if (session != null || (setupThread != null && setupThread.isAlive())) return false;
             long bytes = (long) width * height * 4L;
             try {
-                sourcePrevious = ByteBuffer.allocateDirect(Math.toIntExact(bytes));
-                sourceLatest = ByteBuffer.allocateDirect(Math.toIntExact(bytes));
+                // Readback owns the source pair; only small model-output slots are duplicated here.
                 generatedFirst = ByteBuffer.allocateDirect(RifeFrameCodec.BYTES_PER_RGBA_FRAME);
                 generatedSecond = ByteBuffer.allocateDirect(RifeFrameCodec.BYTES_PER_RGBA_FRAME);
             } catch (RuntimeException | OutOfMemoryError allocationFailure) {
@@ -127,7 +124,7 @@ public final class RifeFramePipeline {
     public static void tick(Minecraft client) {
         if (client == null || client.noRender || client.level == null || client.player == null) return;
         synchronized (LOCK) {
-            if (session == null || sourcePrevious == null || sourceLatest == null) return;
+            if (session == null || generatedFirst == null || generatedSecond == null) return;
 
             if (FrameCaptureReadback.getWidth() != sourceWidth
                     || FrameCaptureReadback.getHeight() != sourceHeight) {
@@ -146,11 +143,12 @@ public final class RifeFramePipeline {
 
             if (FrameCaptureReadback.hasFramePair()) {
                 long sequence = FrameCaptureReadback.getLatestFrameSequence();
-                if (sequence > lastSubmittedSequence
-                        && FrameCaptureReadback.copyLatestPair(sourcePrevious, sourceLatest)) {
-                    sourcePrevious.flip();
-                    sourceLatest.flip();
-                    if (session.submit(sourcePrevious, sourceLatest, sequence)) {
+                if (sequence > lastSubmittedSequence) {
+                    // These are read-only views over the two reusable readback buffers;
+                    // NeuralFrameWorker copies them into its own staging pair immediately.
+                    ByteBuffer previous = FrameCaptureReadback.getPreviousFrame();
+                    ByteBuffer latest = FrameCaptureReadback.getLatestFrame();
+                    if (session.submit(previous, latest, sequence)) {
                         lastSubmittedSequence = sequence;
                         submitted++;
                         status = "RIFE inference running";
@@ -223,8 +221,6 @@ public final class RifeFramePipeline {
     }
 
     private static void clearBuffersLocked() {
-        sourcePrevious = null;
-        sourceLatest = null;
         generatedFirst = null;
         generatedSecond = null;
         sourceWidth = 0;
