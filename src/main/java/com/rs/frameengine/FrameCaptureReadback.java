@@ -449,9 +449,10 @@ public final class FrameCaptureReadback {
         double averageCopyMs = getRecentAverageMapCopyMs();
         if (averageCopyMs >= 8.0) return 200_000_000L; // 5 FPS under heavy CPU readback cost
         if (averageCopyMs >= 4.0) return 133_333_334L; // 7.5 FPS under moderate cost
-        // Neural interpolation needs a consecutive real-frame pair. Raise the
-        // opt-in capture ceiling to 20 Hz while a RIFE session is active.
-        return RifeFramePipeline.isActive() ? 50_000_000L : BASE_CAPTURE_INTERVAL_NANOS;
+        // Once LiteRT is ready, capture every completed world frame so the
+        // neural pair cadence matches the real-frame cadence. Adaptive map-copy
+        // backoff above still throttles capture if readback becomes expensive.
+        return RifeFramePipeline.isInferenceReady() ? 0L : BASE_CAPTURE_INTERVAL_NANOS;
     }
 
     public static double getAdaptiveCaptureRateLimitFps() {
