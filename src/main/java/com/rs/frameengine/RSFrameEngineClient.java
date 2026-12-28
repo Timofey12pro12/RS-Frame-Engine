@@ -19,6 +19,10 @@ public final class RSFrameEngineClient implements ClientModInitializer {
     public void onInitializeClient() {
         EngineConfig.load();
 
+        RifeRuntimeProbe.Result rifeRuntime = RifeRuntimeProbe.inspect(
+                RSFrameEngineClient.class.getClassLoader());
+        LOGGER.info("RS Frame Engine RIFE runtime preflight: {}", rifeRuntime.describe());
+
         WorldRenderEvents.START_MAIN.register(context -> GpuTimerQueryRing.beginMainPass());
         WorldRenderEvents.END_MAIN.register(context -> GpuTimerQueryRing.endMainPass());
 
