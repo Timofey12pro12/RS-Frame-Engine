@@ -45,7 +45,7 @@ Not yet present: neural AI interpolation, motion vectors, depth reprojection, se
 ## Safety and fallback behavior
 
 - Frame history is reset when leaving gameplay or when the target size/device changes. A frame pair older than 250 ms is discarded before a generated slot.
-- Unsupported main-target formats or missing copy-source usage stop frame generation rather than attempting a CPU fallback.
+- Unsupported main-target formats or missing copy-source usage stop frame generation rather than attempting a CPU fallback. Before allocating history targets, the controller checks dimensions with overflow-safe `long` arithmetic and limits each RGBA8 frame to 12 MiB / the two-texture history to 24 MiB; larger targets are rejected instead of allocating unbounded GPU history.
 - A runtime GPU failure disables further generation attempts until F6 is toggled to retry.
 - Turning generation off with F6 releases the two history targets and uniform buffer. GPU failures schedule the same release for a subsequent render callback; cleanup failures are logged separately so one failed release does not prevent attempts to release the other resources.
 - Frame capture/readback and the experimental CPU analysis worker are not part of the generated-frame hot path.
@@ -53,10 +53,11 @@ Not yet present: neural AI interpolation, motion vectors, depth reprojection, se
 
 ## Next technical work
 
-1. Build once the user explicitly authorizes it; fix compile/API mismatches before any device test.
-2. Validate that the HEAD render cancellation actually yields an outer presentation on the installed Minecraft renderer.
-3. Verify history texture copies and shader compilation on MobileGlues with shaders enabled.
-4. Measure real render FPS, generated GPU draw time, total output cadence, frame pacing, memory use, and visual artifacts separately.
-5. Only after the color-only backend is stable, consider motion vectors, depth-aware reprojection, separate UI/hand handling, and better frame pacing.
+1. Audit GPU sampler ownership and close semantics across Minecraft context loss and normal disable.
+2. Build once the user explicitly authorizes it; fix compile/API mismatches before any device test.
+3. Validate that the HEAD render cancellation actually yields an outer presentation on the installed Minecraft renderer.
+4. Verify history texture copies and shader compilation on MobileGlues with shaders enabled.
+5. Measure real render FPS, generated GPU draw time, total output cadence, frame pacing, memory use, and visual artifacts separately.
+6. Only after the color-only backend is stable, consider motion vectors, depth-aware reprojection, separate UI/hand handling, and better frame pacing.
 
 No Gradle, Cargo, test, APK, or CI job has been run for this source update.
