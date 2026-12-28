@@ -133,3 +133,9 @@ RifeRuntimeEnvironmentProbe now checks whether the running VM identifies as Andr
 RifeModelContract records the exact public model signature and validates runtime-reported tensor metadata before inference: three float32 inputs (frame0, frame1, timestep) and one float32 output (interpolated_frame), with fixed NCHW shapes. A future adapter must translate the actual runtime metadata into these specs; the contract does not inspect a model file by itself.
 
 The entrypoint logs both runtime-classpath and Android-host preflight results. These are diagnostics only. No Android context bridge, LiteRT adapter, model load, or inference has been connected.
+
+## LiteRT API surface preflight
+
+The classpath probe now checks not only whether the CompiledModel and Accelerator classes are visible, but also whether the expected CompiledModel buffer/run/close methods and TensorBuffer float read/write/close methods are exposed. This remains a method-name preflight only: overload compatibility, runtime initialization, model metadata, delegate selection, and successful inference still require a concrete adapter and device validation.
+
+Current official LiteRT Android guidance recommends the CompiledModel API. The bundled Android runtime is distributed as Android AAR dependencies (with a separate GPU artifact), while Google Play services uses a different initialization path. This Fabric mod is not an Android Gradle application, so adding those AAR coordinates to the current Loom build would not by itself package or initialize the Android runtime correctly. The integration must first establish how the target launcher exposes a compatible runtime and, if needed, a supported Context bridge. No LiteRT dependency has been added to the mod build.
