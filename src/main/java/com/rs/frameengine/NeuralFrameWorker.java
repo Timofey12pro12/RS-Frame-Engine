@@ -62,7 +62,8 @@ public final class NeuralFrameWorker implements AutoCloseable {
         long stride = (long) width * 4L;
         long bytes = stride * height;
         long tensorBytes = (long) RifeFrameCodec.FLOATS_PER_FRAME * Float.BYTES * 3L;
-        long workspace = bytes * 4L + tensorBytes;
+        // Two input RGBA buffers, two working outputs, and two published outputs.
+        long workspace = bytes * 6L + tensorBytes;
         if (stride > Integer.MAX_VALUE || bytes > Integer.MAX_VALUE
                 || workspace > MAX_WORKSPACE_BYTES) {
             throw new IllegalArgumentException("Neural worker workspace exceeds 32 MiB");
@@ -275,6 +276,10 @@ public final class NeuralFrameWorker implements AutoCloseable {
     public int getWidth() { return width; }
     public int getHeight() { return height; }
     public int getFrameBytes() { return frameBytes; }
+    public long getWorkspaceBytes() {
+        return (long) frameBytes * 6L
+                + (long) RifeFrameCodec.FLOATS_PER_FRAME * Float.BYTES * 3L;
+    }
     public boolean isReady() { synchronized (lock) { return loaded && !stopping; } }
     public boolean isBusy() { synchronized (lock) { return busy || pending; } }
     public long getSubmitted() { synchronized (lock) { return submitted; } }
