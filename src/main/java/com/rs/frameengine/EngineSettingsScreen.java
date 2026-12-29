@@ -231,6 +231,9 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Readback", FrameCaptureReadback.getCompletedFrames() + " готово / " + FrameCaptureReadback.getDroppedFrames() + " пропусков", "Ошибок: " + FrameCaptureReadback.getFailedFrames(), mouseX, mouseY);
                 y = row(g, y, bottom, "Анализ", FrameAnalysisWorker.getStatus(), "Обработано " + FrameAnalysisWorker.getCompleted() + " / " + FrameAnalysisWorker.getSubmitted(), mouseX, mouseY);
                 y = row(g, y, bottom, "RIFE", rifeLabel(), "Время: " + fmt(RifeFramePipeline.getInferenceMs()) + " ms", mouseX, mouseY);
+                y = row(g, y, bottom, "Движение камеры",
+                        fmt(FrameGenerationController.getCameraMotionDegreesPerFrame()) + "° / кадр",
+                        "При быстром повороте генератор отдаёт приоритет реальному кадру", mouseX, mouseY);
                 y = row(g, y, bottom, "Сбросить прокрутку", "В начало", "Прокрутка этой страницы", mouseX, mouseY);
             }
             case 6 -> {
@@ -392,7 +395,7 @@ public final class EngineSettingsScreen extends Screen {
             }
             case 5 -> {
                 if (index == 0) BenchmarkRecorder.start();
-                if (index == 6) scroll = 0;
+                if (index == 7) scroll = 0;
             }
             case 6 -> {
                 switch (index) {
