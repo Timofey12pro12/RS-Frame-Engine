@@ -24,6 +24,7 @@ public final class EngineConfig {
     private static boolean frameSmoothingEnabled = true;
     private static RenderProfile renderProfile = RenderProfile.AUTO;
     private static int smoothingStrength = 65;
+    private static int smoothingFactorTenths = 25;
     // Stored in tenths so 1.5x and 2.5x are represented without floating-point config drift.
     private static int outputFactorTenths = 30;
     private static int scalePercent = 100;
@@ -45,6 +46,7 @@ public final class EngineConfig {
             frameGenerationEnabled = Boolean.parseBoolean(p.getProperty("framegen.enabled", "true"));
             frameSmoothingEnabled = Boolean.parseBoolean(p.getProperty("framegen.smoothing", "true"));
             smoothingStrength = clamp(Integer.parseInt(p.getProperty("framegen.smoothing_strength", "65")), 25, 100);
+            smoothingFactorTenths = normalizeSmoothingFactor(Integer.parseInt(p.getProperty("framegen.smoothing_factor_tenths", "25")));
             outputFactorTenths = normalizeOutputFactor(Integer.parseInt(p.getProperty("framegen.output_factor_tenths", "30")));
             try { renderProfile = RenderProfile.valueOf(p.getProperty("framegen.profile", "AUTO")); }
             catch (IllegalArgumentException ignored) { renderProfile = RenderProfile.AUTO; }
@@ -67,6 +69,7 @@ public final class EngineConfig {
         p.setProperty("framegen.enabled", Boolean.toString(frameGenerationEnabled));
         p.setProperty("framegen.smoothing", Boolean.toString(frameSmoothingEnabled));
         p.setProperty("framegen.smoothing_strength", Integer.toString(smoothingStrength));
+        p.setProperty("framegen.smoothing_factor_tenths", Integer.toString(smoothingFactorTenths));
         p.setProperty("framegen.output_factor_tenths", Integer.toString(outputFactorTenths));
         p.setProperty("framegen.profile", renderProfile.name());
         p.setProperty("overlay.scale", Integer.toString(scalePercent));
@@ -102,6 +105,19 @@ public final class EngineConfig {
     public static boolean isFrameSmoothingEnabled() { return frameSmoothingEnabled; }
     public static void setFrameSmoothingEnabled(boolean value) { frameSmoothingEnabled = value; save(); }
     public static int getSmoothingStrength() { return smoothingStrength; }
+    public static double getSmoothingFactor() { return smoothingFactorTenths / 10.0; }
+    public static void setSmoothingFactorTenths(int value) {
+        if (normalizeSmoothingFactor(value) == value && smoothingFactorTenths != value) {
+            smoothingFactorTenths = value;
+            save();
+        }
+    }
+    private static int normalizeSmoothingFactor(int value) {
+        return switch (value) {
+            case 15, 20, 25, 30, 35, 40 -> value;
+            default -> 25;
+        };
+    }
     public static void changeSmoothingStrength(int delta) { smoothingStrength = clamp(smoothingStrength + delta, 25, 100); save(); }
     public static RenderProfile getRenderProfile() { return renderProfile; }
     public static double getOutputFactor() { return outputFactorTenths / 10.0; }
