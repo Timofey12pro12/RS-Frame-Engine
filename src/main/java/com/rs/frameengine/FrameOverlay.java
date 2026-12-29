@@ -57,7 +57,7 @@ public final class FrameOverlay {
             graphics.drawString(client.font, "GPU MAIN  " + gpuMain,
                     left + 8 * unit / 100, top + 66 * unit / 100, 0xFFCCCCCC, true);
             graphics.drawString(client.font, "GPU GEN SUBMITTED  " + FrameGenerationController.getGeneratedFrames()
-                            + "  •  MODE x" + FrameGenerationController.getOutputFactor(),
+                            + "  •  MODE x" + formatFactor(FrameGenerationController.getOutputFactor()),
                     left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF6666, true);
             String rifeLine = RifeFramePipeline.isRequested()
                     ? "RIFE  " + RifeFramePipeline.getStatus()
@@ -143,6 +143,10 @@ public final class FrameOverlay {
         }
         graphics.drawString(client.font, "ШАГ " + Math.min(progress + 1, 8) + "/8",
                 left + width - 54, top + 53, 0xFFAAAAAA, true);
+    }
+
+    private static String formatFactor(double value) {
+        return value == Math.rint(value) ? Long.toString((long) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     private static String formatMs(double value) {
