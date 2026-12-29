@@ -1,6 +1,5 @@
 package com.rs.frameengine;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -437,17 +436,6 @@ public final class EngineSettingsScreen extends Screen {
             }
             default -> { }
         }
-    }
-
-    private void toggleRife() {
-        if (BenchmarkRecorder.isActive()) return;
-        if (RifeFramePipeline.isRequested()) {
-            RifeFramePipeline.stop();
-            return;
-        }
-        EngineConfig.setFrameCaptureEnabled(true);
-        if (!FrameGenerationController.isEnabled()) FrameGenerationController.toggle();
-        RifeFramePipeline.requestStart(FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine/models"));
     }
 
     @Override
