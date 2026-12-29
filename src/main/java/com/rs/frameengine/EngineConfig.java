@@ -45,7 +45,7 @@ public final class EngineConfig {
             frameCaptureEnabled = Boolean.parseBoolean(p.getProperty("capture.enabled", "false"));
             frameGenerationEnabled = Boolean.parseBoolean(p.getProperty("framegen.enabled", "true"));
             frameSmoothingEnabled = Boolean.parseBoolean(p.getProperty("framegen.smoothing", "true"));
-            smoothingStrength = clamp(Integer.parseInt(p.getProperty("framegen.smoothing_strength", "65")), 25, 100);
+            smoothingStrength = clamp(Integer.parseInt(p.getProperty("framegen.smoothing_strength", "50")), 0, 100);
             smoothingFactorTenths = normalizeSmoothingFactor(Integer.parseInt(p.getProperty("framegen.smoothing_factor_tenths", "25")));
             outputFactorTenths = normalizeOutputFactor(Integer.parseInt(p.getProperty("framegen.output_factor_tenths", "30")));
             try { renderProfile = RenderProfile.valueOf(p.getProperty("framegen.profile", "AUTO")); }
@@ -118,7 +118,18 @@ public final class EngineConfig {
             default -> 25;
         };
     }
-    public static void changeSmoothingStrength(int delta) { smoothingStrength = clamp(smoothingStrength + delta, 25, 100); save(); }
+    public static void changeSmoothingStrength(int delta) { smoothingStrength = clamp(smoothingStrength + delta, 0, 100); save(); }
+    /** Cycles through clearly selectable filter levels, including a true zero-strength setting. */
+    public static void cycleSmoothingStrength() {
+        int[] values = {0, 25, 50, 75, 100};
+        int next = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == smoothingStrength) { next = (i + 1) % values.length; break; }
+            if (values[i] > smoothingStrength) { next = i; break; }
+        }
+        smoothingStrength = values[next];
+        save();
+    }
     public static RenderProfile getRenderProfile() { return renderProfile; }
     public static double getOutputFactor() { return outputFactorTenths / 10.0; }
     public static void setOutputFactorTenths(int value) {
