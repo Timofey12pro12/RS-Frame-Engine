@@ -23,10 +23,11 @@ import java.util.OptionalInt;
 /**
  * GPU-only mobile frame interpolation.
  *
- * The controller keeps two completed RGBA8 frames on the GPU and emits two
- * color-interpolated frames between real renders (3x output cadence). It does
- * not read pixels back to the CPU and does not claim motion-compensated quality.
- * This deliberately mirrors PureScale's low-cost MobileGL color path.
+ * The controller keeps two completed RGBA8 frames on the GPU and schedules
+ * intermediate output slots according to the selected output factor. The
+ * mobile shaders use a small five-point local correspondence search; this is
+ * only a motion hint, not full optical flow or object-aware reprojection.
+ * No pixels are read back to the CPU.
  */
 public final class FrameGenerationController {
     private static final int UNIFORM_BYTES = 32;
@@ -165,7 +166,7 @@ public final class FrameGenerationController {
                 fractionalSlotCarry = requestedSlots - generatedTotal;
                 generatedRemaining = generatedTotal;
                 generatedIndex = 0;
-                status = "GPU-пара готова • два синтетических слота";
+                status = "GPU-пара готова • слотов: " + generatedTotal;
             } else {
                 generatedRemaining = 0;
                 generatedTotal = 0;
