@@ -24,7 +24,7 @@ public final class EngineConfig {
     private static boolean frameSmoothingEnabled = true;
     private static RenderProfile renderProfile = RenderProfile.AUTO;
     private static int smoothingStrength = 65;
-    private static int smoothingFactorTenths = 25;
+    private static int smoothingFactorTenths = 20;
     // Stored in tenths so 1.5x and 2.5x are represented without floating-point config drift.
     private static int outputFactorTenths = 30;
     private static int scalePercent = 100;
@@ -114,7 +114,7 @@ public final class EngineConfig {
     }
     private static int normalizeSmoothingFactor(int value) {
         return switch (value) {
-            case 15, 20, 25, 30, 35, 40 -> value;
+            case 15, 20, 30, 40 -> value;
             default -> 25;
         };
     }
