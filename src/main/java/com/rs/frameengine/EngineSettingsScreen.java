@@ -242,8 +242,8 @@ public final class EngineSettingsScreen extends Screen {
 
     private void section(GuiGraphics g, int y, String title, String subtitle) {
         if (y < contentTop() - 26 || y > contentBottom()) return;
-        g.drawString(font, title, contentLeft(), y, TEXT, true);
-        g.drawString(font, subtitle, contentLeft(), y + 14, MUTED, false);
+        g.drawString(font, fit(title, contentWidth() - 8), contentLeft(), y, TEXT, true);
+        g.drawString(font, fit(subtitle, contentWidth() - 8), contentLeft(), y + 14, MUTED, false);
     }
 
     private int row(GuiGraphics g, int y, int bottom, String title, String value, String hint,
@@ -255,8 +255,8 @@ public final class EngineSettingsScreen extends Screen {
             boolean hover = mouseX >= x && mouseX <= right && mouseY >= y && mouseY <= y + h;
             g.fill(x, y, right, y + h - 3, hover ? CARD_HOVER : CARD);
             g.fill(x, y + h - 3, right, y + h - 2, LINE);
-            g.drawString(font, trim(title, Math.max(10, contentWidth() / 2)), x + 8, y + 5, TEXT, true);
-            g.drawString(font, trim(value, Math.max(12, contentWidth() / 2)), x + 8, y + 19, RED, true);
+            g.drawString(font, fit(title, contentWidth() - 22), x + 8, y + 5, TEXT, true);
+            g.drawString(font, fit(value, contentWidth() - 22), x + 8, y + 19, RED, true);
             if (contentWidth() > 230) {
                 int hintWidth = font.width(hint);
                 if (hintWidth < contentWidth() - 20) g.drawString(font, hint, x + contentWidth() - hintWidth - 14, y + 7, MUTED, false);
@@ -265,9 +265,13 @@ public final class EngineSettingsScreen extends Screen {
         return y + h;
     }
 
-    private String trim(String s, int maxChars) {
-        if (s.length() <= maxChars) return s;
-        return s.substring(0, Math.max(1, maxChars - 1)) + "…";
+    private String fit(String value, int maxWidth) {
+        if (font.width(value) <= maxWidth) return value;
+        String shortened = value;
+        while (shortened.length() > 1 && font.width(shortened + "…") > maxWidth) {
+            shortened = shortened.substring(0, shortened.length() - 1);
+        }
+        return shortened + "…";
     }
 
     private void drawButton(GuiGraphics g, int x, int y, int w, int h, String label,
