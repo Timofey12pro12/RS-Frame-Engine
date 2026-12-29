@@ -98,11 +98,13 @@ public final class FrameGenerationController {
             return false;
         }
 
-        // Camera responsiveness takes priority over synthetic cadence. When the
-        // player turns quickly, render the real world instead of replaying a
-        // stale camera pose through several generated slots.
-        if (cameraMotionDegreesPerFrame >= 1.6) {
-            status = "реальный кадр • быстрый поворот камеры";
+        // Compare the live player view against the last REAL captured camera pose.
+        // Do not update the baseline while presenting synthetic frames: doing so
+        // would hide continuing touch input and allow stale frames to accumulate.
+        if (cameraMovedSinceRealFrame(client, 0.20f)) {
+            generatedRemaining = 0;
+            generatedIndex = 0;
+            status = "реальный кадр • камера движется";
             return false;
         }
 
@@ -493,6 +495,16 @@ public final class FrameGenerationController {
         }
         lastCameraYaw = yaw;
         lastCameraPitch = pitch;
+    }
+
+    private static boolean cameraMovedSinceRealFrame(Minecraft client, float thresholdDegrees) {
+        if (client == null || client.player == null || !cameraPoseInitialized) return false;
+        float yaw = client.player.getYRot();
+        float pitch = client.player.getXRot();
+        float yawDelta = Math.abs(yaw - lastCameraYaw) % 360.0f;
+        yawDelta = Math.min(yawDelta, 360.0f - yawDelta);
+        float pitchDelta = Math.abs(pitch - lastCameraPitch);
+        return Math.hypot(yawDelta, pitchDelta) >= thresholdDegrees;
     }
 
     public static double getCameraMotionDegreesPerFrame() {
