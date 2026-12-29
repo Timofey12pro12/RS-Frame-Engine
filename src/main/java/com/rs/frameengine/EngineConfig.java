@@ -105,6 +105,14 @@ public final class EngineConfig {
     public static void changeSmoothingStrength(int delta) { smoothingStrength = clamp(smoothingStrength + delta, 25, 100); save(); }
     public static RenderProfile getRenderProfile() { return renderProfile; }
     public static double getOutputFactor() { return outputFactorTenths / 10.0; }
+    public static void setOutputFactorTenths(int value) {
+        int normalized = normalizeOutputFactor(value);
+        if (normalized != value) return;
+        if (outputFactorTenths != value) {
+            outputFactorTenths = value;
+            save();
+        }
+    }
     public static void cycleOutputFactor() {
         int[] values = {15, 20, 25, 30, 40, 50, 60, 80, 100};
         int next = 0;
