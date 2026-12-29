@@ -331,7 +331,8 @@ public final class FrameGenerationController {
                         0.12f + strength * 0.18f + profileBias));
                 var data = Std140Builder.onStack(stack, UNIFORM_BYTES)
                         .putVec4(width, height, alpha, 0.0f)
-                        .putVec4(motionThreshold, strength, profileBias, 0.0f)
+                        .putVec4(motionThreshold, strength, profileBias,
+                                (float) EngineConfig.getSmoothingFactor())
                         .get();
                 CommandEncoder encoder = device.createCommandEncoder();
                 encoder.writeToBuffer(frameConfig.slice(), data);
