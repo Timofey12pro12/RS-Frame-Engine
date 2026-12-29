@@ -232,7 +232,7 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Прозрачность", EngineConfig.getOpacityPercent() + "%", "Нажми, чтобы увеличить; цикл 30–100%", mouseX, mouseY);
                 y = row(g, y, bottom, "Позиция", EngineConfig.getPositionX() + " / " + EngineConfig.getPositionY(), "Следующий пресет размещения", mouseX, mouseY);
                 y = row(g, y, bottom, "Центрировать", "Выполнить", "Вернуть HUD в центр", mouseX, mouseY);
-                y = row(g, y, bottom, "Переместить HUD", "Перетаскивание", "Перетащи рамку предпросмотра в игре после закрытия меню", mouseX, mouseY);
+                y = row(g, y, bottom, "Свободное перемещение HUD", "В разработке", "Сейчас доступны пресеты позиции и центрирование", mouseX, mouseY);
             }
             default -> {
                 section(g, y, "RS Frame Engine", "Minecraft Java • Fabric • Android");
