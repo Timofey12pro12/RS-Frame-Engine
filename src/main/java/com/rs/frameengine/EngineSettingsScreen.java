@@ -1,399 +1,380 @@
 package com.rs.frameengine;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import org.lwjgl.glfw.GLFW;
 import net.minecraft.network.chat.Component;
-import net.fabricmc.loader.api.FabricLoader;
+import org.lwjgl.glfw.GLFW;
 
-/** HUD settings with a draggable live preview. */
+/**
+ * Lightweight right-side RS control drawer.
+ * It deliberately avoids Minecraft's blur pass and widget re-creation while navigating.
+ */
 public final class EngineSettingsScreen extends Screen {
-    private static final int PREVIEW_BASE_WIDTH = 190;
-    private static final int PREVIEW_BASE_HEIGHT = 106;
+    private static final int BG = 0xF00A0D13;
+    private static final int PANEL = 0xFF10151F;
+    private static final int CARD = 0xFF171F2C;
+    private static final int CARD_HOVER = 0xFF222D3D;
+    private static final int LINE = 0xFF2A3546;
+    private static final int RED = 0xFFED303B;
+    private static final int TEXT = 0xFFF0F3F8;
+    private static final int MUTED = 0xFF929FB2;
+    private static final String[] IDS = {"overview", "generation", "primary", "secondary",
+            "smoothing", "diagnostics", "interface", "about"};
+    private static final String[] TITLES = {"Обзор", "Генерация", "Основной генератор",
+            "Доп. генератор", "Сглаживание", "Диагностика", "Интерфейс и HUD", "О движке"};
 
     private final Screen parent;
+    private int page;
+    private double scroll;
+    private long openedAt = System.nanoTime();
+    private long closingAt;
+    private boolean closing;
     private boolean draggingPreview;
-    private double dragOffsetX;
-    private double dragOffsetY;
-    private double pointerX;
-    private double pointerY;
+    private double dragOffsetX, dragOffsetY, pointerX, pointerY;
 
     public EngineSettingsScreen(Screen parent) {
         super(Component.literal("RS Frame Engine"));
         this.parent = parent;
     }
 
+    private int panelWidth() {
+        return Math.min(Math.max(280, this.width - 8), Math.min(540, Math.max(300, this.width * 52 / 100)));
+    }
+    private int panelLeft() { return this.width - (int) (panelWidth() * animation()); }
+    private int panelTop() { return 8; }
+    private int panelBottom() { return this.height - 8; }
+    private int sidebarWidth() { return Math.min(126, Math.max(94, panelWidth() / 3)); }
+    private int contentLeft() { return panelLeft() + sidebarWidth() + 12; }
+    private int contentRight() { return this.width - 14; }
+    private int contentTop() { return 91; }
+    private int contentBottom() { return this.height - 20; }
+    private int contentWidth() { return Math.max(120, contentRight() - contentLeft()); }
+
+    private double animation() {
+        long now = System.nanoTime();
+        long start = closing ? closingAt : openedAt;
+        double t = Math.min(1.0, Math.max(0.0, (now - start) / 190_000_000.0));
+        double eased = 1.0 - Math.pow(1.0 - t, 3.0);
+        return closing ? 1.0 - eased : eased;
+    }
+
+    private void beginClose() {
+        if (!closing) {
+            closing = true;
+            closingAt = System.nanoTime();
+        }
+    }
+
     @Override
-    protected void init() {
-        int center = this.width / 2;
-        int buttonWidth = Math.min(220, this.width - 24);
-        int left = center - buttonWidth / 2;
-        int half = (buttonWidth - 6) / 2;
-        int y = Math.max(58, Math.min(this.height - 310, this.height / 2 - 145));
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        RendererProbe.captureIfNeeded();
+        g.fill(0, 0, width, height, 0x70000000);
+        int left = panelLeft();
+        int right = width - 5;
+        int top = panelTop();
+        int bottom = panelBottom();
+        g.fill(left, top, right, bottom, PANEL);
+        g.fill(left, top, left + 3, bottom, RED);
+        g.fill(left, top, right, top + 58, 0xFF0C111A);
+        g.fill(left + 3, top + 57, right, top + 58, LINE);
 
-        addRenderableWidget(Button.builder(overlayLabel(), button -> {
-            EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
-            button.setMessage(overlayLabel());
-        }).bounds(left, y, buttonWidth, 20).build());
+        // RS mark is fully contained by its rounded-square visual boundary.
+        int logoX = left + 15;
+        g.fill(logoX, top + 12, logoX + 34, top + 46, 0xFF050609);
+        g.fill(logoX, top + 12, logoX + 34, top + 13, 0xFF303A4A);
+        g.drawString(font, "R", logoX + 7, top + 21, RED, true);
+        g.drawString(font, "S", logoX + 17, top + 21, 0xFFFFFFFF, true);
+        g.drawString(font, "RS FRAME ENGINE", logoX + 43, top + 15, TEXT, true);
+        g.drawString(font, "PERFORMANCE CONTROL", logoX + 43, top + 29, MUTED, false);
+        drawButton(g, right - 29, top + 16, 20, 20, "×", false, mouseX, mouseY);
+        g.drawString(font, TITLES[page], contentLeft(), top + 70, TEXT, true);
+        g.drawString(font, "CLIENT  •  " + RendererProbe.getDisplayName(),
+                contentLeft(), top + 82, MUTED, false);
 
-        addRenderableWidget(Button.builder(Component.literal("−  Размер"), button -> {
-            EngineConfig.changeScale(-25);
-            refreshScreen();
-        }).bounds(left, y + 25, half, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Размер  +"), button -> {
-            EngineConfig.changeScale(25);
-            refreshScreen();
-        }).bounds(left + half + 6, y + 25, half, 20).build());
-
-        addRenderableWidget(Button.builder(Component.literal("−  Прозрачность"), button -> {
-            EngineConfig.changeOpacity(-10);
-            refreshScreen();
-        }).bounds(left, y + 50, half, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Прозрачность  +"), button -> {
-            EngineConfig.changeOpacity(10);
-            refreshScreen();
-        }).bounds(left + half + 6, y + 50, half, 20).build());
-
-        addRenderableWidget(Button.builder(Component.literal("←"), button -> EngineConfig.movePosition(-5, 0))
-                .bounds(center - 48, y + 78, 28, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("↑"), button -> EngineConfig.movePosition(0, -5))
-                .bounds(center - 14, y + 78, 28, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("↓"), button -> EngineConfig.movePosition(0, 5))
-                .bounds(center + 20, y + 78, 28, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("→"), button -> EngineConfig.movePosition(5, 0))
-                .bounds(center + 54, y + 78, 28, 20).build());
-
-        addRenderableWidget(Button.builder(Component.literal("По центру"), button -> {
-            EngineConfig.centerPosition();
-            refreshScreen();
-        }).bounds(left, y + 104, half, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Следующий пресет"), button -> {
-            EngineConfig.nextPosition();
-            refreshScreen();
-        }).bounds(left + half + 6, y + 104, half, 20).build());
-
-        addRenderableWidget(Button.builder(benchmarkLabel(), button -> {
-            BenchmarkRecorder.start();
-            if (BenchmarkRecorder.isActive()) onClose();
-            else button.setMessage(benchmarkLabel());
-        }).bounds(left, y + 160, buttonWidth, 20).build());
-
-        addRenderableWidget(Button.builder(captureLabel(), button -> {
-            if (!BenchmarkRecorder.isActive()) {
-                EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
-                button.setMessage(captureLabel());
+        int navX = left + 12;
+        int navY = top + 76;
+        for (int i = 0; i < IDS.length; i++) {
+            int y = navY + i * 29;
+            boolean active = page == i;
+            if (active) {
+                g.fill(navX, y, left + sidebarWidth() - 7, y + 25, 0xFF351B24);
+                g.fill(navX, y, navX + 2, y + 25, RED);
             }
-        }).bounds(left, y + 186, half, 20).build());
-
-        addRenderableWidget(Button.builder(frameGenerationLabel(), button -> {
-            if (!BenchmarkRecorder.isActive()) {
-                FrameGenerationController.toggle();
-                button.setMessage(frameGenerationLabel());
-            }
-        }).bounds(left + half + 6, y + 186, half, 20).build());
-
-        addRenderableWidget(Button.builder(analysisLabel(), button -> {
-            if (FrameAnalysisWorker.isEnabled()) {
-                FrameAnalysisWorker.setEnabled(false);
-            } else if (NativeFrameCore.load()) {
-                FrameAnalysisWorker.setEnabled(true);
-            } else {
-                FrameAnalysisWorker.setEnabled(true);
-            }
-            button.setMessage(analysisLabel());
-        }).bounds(left, y + 212, buttonWidth, 20).build());
-
-        addRenderableWidget(Button.builder(profileLabel(), button -> {
-            EngineConfig.nextRenderProfile();
-            button.setMessage(profileLabel());
-        }).bounds(left, y + 238, buttonWidth, 20).build());
-
-        addRenderableWidget(Button.builder(smoothingLabel(), button -> {
-            EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
-            button.setMessage(smoothingLabel());
-        }).bounds(left, y + 264, buttonWidth, 20).build());
-
-        addRenderableWidget(Button.builder(Component.literal("− Сглаживание"), button -> {
-            EngineConfig.changeSmoothingStrength(-10);
-            refreshScreen();
-        }).bounds(left, y + 290, half, 20).build());
-
-        addRenderableWidget(Button.builder(rifeLabel(), button -> {
-            if (BenchmarkRecorder.isActive()) {
-                button.setMessage(Component.literal("RIFE AI: недоступно во время Benchmark"));
-                return;
-            }
-            if (RifeFramePipeline.isRequested()) {
-                RifeFramePipeline.stop();
-                button.setMessage(rifeLabel());
-                return;
-            }
-            EngineConfig.setFrameCaptureEnabled(true);
-            if (!FrameGenerationController.isEnabled()) FrameGenerationController.toggle();
-            boolean queued = RifeFramePipeline.requestStart(
-                    FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine/models"));
-            button.setMessage(queued ? Component.literal("RIFE AI: запуск…") : rifeLabel());
-        }).bounds(left, y + 316, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Сглаживание +"), button -> {
-            EngineConfig.changeSmoothingStrength(10);
-            refreshScreen();
-        }).bounds(left + half + 6, y + 290, half, 20).build());
-
-        addRenderableWidget(Button.builder(Component.literal("Готово"), button -> onClose())
-                .bounds(left, y + 132, buttonWidth, 20).build());
-    }
-
-    private void refreshScreen() {
-        if (this.minecraft != null) this.minecraft.setScreen(new EngineSettingsScreen(parent));
-    }
-
-    private static Component overlayLabel() {
-        return Component.literal("FPS Overlay: " + (EngineConfig.isOverlayEnabled() ? "ВКЛ" : "ВЫКЛ"));
-    }
-
-    private static Component benchmarkLabel() {
-        return Component.literal("Benchmark");
-    }
-
-    private static Component captureLabel() {
-        return Component.literal("GPU Readback: " + (EngineConfig.isFrameCaptureEnabled() ? "ВКЛ" : "ВЫКЛ"));
-    }
-
-    private static Component frameGenerationLabel() {
-        return Component.literal("GPU Frame Generation x3: "
-                + (FrameGenerationController.isEnabled() ? "ВКЛ" : "ВЫКЛ"));
-    }
-
-    private static Component analysisLabel() {
-        if (FrameAnalysisWorker.isEnabled() && NativeFrameCore.isAvailable()) {
-            return Component.literal("Native Analysis: ВЫКЛЮЧИТЬ");
+            String label = switch (i) {
+                case 0 -> "Обзор";
+                case 1 -> "Генерация";
+                case 2 -> "Основной";
+                case 3 -> "Доп.";
+                case 4 -> "Сглаживание";
+                case 5 -> "Диагностика";
+                case 6 -> "HUD";
+                default -> "О движке";
+            };
+            g.drawString(font, label, navX + 8, y + 8, active ? TEXT : MUTED, active);
         }
-        if (FrameAnalysisWorker.isEnabled()) {
-            return Component.literal("Native Analysis: JNI НЕДОСТУПЕН");
+
+        int dividerX = left + sidebarWidth();
+        g.fill(dividerX, top + 66, dividerX + 1, bottom - 12, LINE);
+        int viewportTop = contentTop();
+        int viewportBottom = contentBottom();
+        g.fill(contentLeft(), viewportTop - 8, contentRight(), viewportTop - 7, LINE);
+        drawPage(g, mouseX, mouseY, viewportTop, viewportBottom);
+        g.drawString(font, "F9 / ESC  •  закрыть", left + 13, bottom - 15, MUTED, false);
+
+        if (closing && animation() <= 0.001 && minecraft != null) {
+            minecraft.setScreen(parent);
         }
-        return Component.literal("Native Analysis: ВКЛЮЧИТЬ");
     }
 
-    private static Component profileLabel() {
-        String profile = switch (EngineConfig.getRenderProfile()) {
-            case AUTO -> "AUTO • " + RendererProbe.getGpuFamily();
-            case HELIO_MALI -> "Helio / Mali";
+    private void drawPage(GuiGraphics g, int mouseX, int mouseY, int top, int bottom) {
+        int y = top + 4 - (int) scroll;
+        int w = contentWidth();
+        switch (page) {
+            case 0 -> {
+                section(g, y, "Состояние движка", "Текущие показатели Minecraft");
+                y += 34;
+                y = row(g, y, bottom, "Рендер FPS", FrameTelemetry.getCompletedRenderFps() + " FPS", "Оригинальные кадры игры", mouseX, mouseY);
+                y = row(g, y, bottom, "Frame time", fmt(FrameTelemetry.getAverageFrameTimeMs()) + " ms", "Среднее время кадра", mouseX, mouseY);
+                y = row(g, y, bottom, "GPU", RendererProbe.getGpuFamily(), "Определённый графический профиль", mouseX, mouseY);
+                y = row(g, y, bottom, "Генерация кадров", onOff(FrameGenerationController.isEnabled()), "Нажми, чтобы переключить", mouseX, mouseY);
+                y = row(g, y, bottom, "Коэффициент", factorLabel(), "Выбрать в разделе «Генерация»", mouseX, mouseY);
+                y += 8;
+                section(g, y, "Быстрые действия", "Тестирование и сбор данных");
+                y += 34;
+                y = row(g, y, bottom, "Benchmark", BenchmarkRecorder.isActive() ? "ВЫПОЛНЯЕТСЯ" : "Запустить", "Откроется помощник оптимизации", mouseX, mouseY);
+                y = row(g, y, bottom, "GPU Readback", onOff(EngineConfig.isFrameCaptureEnabled()), "Захват кадров для анализа", mouseX, mouseY);
+                y = row(g, y, bottom, "Native Analysis", onOff(FrameAnalysisWorker.isEnabled()), FrameAnalysisWorker.getStatus(), mouseX, mouseY);
+            }
+            case 1 -> {
+                section(g, y, "Генерация кадров", "Коэффициент задаёт среднее число выходных слотов");
+                y += 34;
+                y = row(g, y, bottom, "Генерация", onOff(FrameGenerationController.isEnabled()), "Переключить движок (F6)", mouseX, mouseY);
+                y = row(g, y, bottom, "Коэффициент", factorLabel(), "Нажимай, чтобы выбрать следующий", mouseX, mouseY);
+                y = row(g, y, bottom, "Адаптивная генерация", "Планируется", "Автоматическое снижение нагрузки — пока не подключено", mouseX, mouseY);
+                y = row(g, y, bottom, "Приоритет отзывчивости", "Активен базовый режим", "Устаревшие слоты не должны задерживать игру", mouseX, mouseY);
+                y += 8;
+                section(g, y, "Планировщик", "Текущий статус");
+                y += 34;
+                y = row(g, y, bottom, "Состояние", FrameGenerationController.getStatus(), "Состояние GPU-конвейера", mouseX, mouseY);
+                y = row(g, y, bottom, "Создано слотов", Long.toString(FrameGenerationController.getGeneratedFrames()), "Не равно физически показанным кадрам", mouseX, mouseY);
+                y = row(g, y, bottom, "Пропуски", Long.toString(FrameGenerationController.getSkippedSlots()), "Пропущенные промежуточные слоты", mouseX, mouseY);
+            }
+            case 2 -> {
+                section(g, y, "Аппаратный профиль", "Автоопределение или ручной выбор");
+                y += 34;
+                y = row(g, y, bottom, "Профиль GPU", profileLabel(), "Нажми, чтобы переключить AUTO / Mali / Adreno", mouseX, mouseY);
+                y += 8;
+                section(g, y, "Доступные реализации", "Недоступные режимы не маскируются под рабочие");
+                y += 34;
+                y = row(g, y, bottom, "GPU Color Blend", "РАБОТАЕТ", "Текущий лёгкий путь смешивания кадров", mouseX, mouseY);
+                y = row(g, y, bottom, "Rust Motion", "ЭКСПЕРИМЕНТ", "Нативный анализ есть, но не полноценный вывод кадров", mouseX, mouseY);
+                y = row(g, y, bottom, "AI / RIFE", rifeLabel(), "Нужен доступный LiteRT runtime и модель", mouseX, mouseY);
+                y = row(g, y, bottom, "Запуск / остановка RIFE", "Переключить", "Не гарантирует аппаратное ускорение", mouseX, mouseY);
+            }
+            case 3 -> {
+                section(g, y, "Дополнительный генератор", "Второй этап обработки");
+                y += 34;
+                y = row(g, y, bottom, "Доп. этап", "НЕ ПОДКЛЮЧЁН", "Не включаем фиктивные переключатели", mouseX, mouseY);
+                y = row(g, y, bottom, "Rust", "В разработке", "Требуется интеграция в вывод кадров", mouseX, mouseY);
+                y = row(g, y, bottom, "AI / Faster AI", "В разработке", "Требуется runtime и измерение производительности", mouseX, mouseY);
+                y = row(g, y, bottom, "Fast Rust", "В разработке", "Отдельный рабочий backend пока отсутствует", mouseX, mouseY);
+            }
+            case 4 -> {
+                section(g, y, "Сглаживание", "Визуальная мягкость не является ускорением FPS");
+                y += 34;
+                y = row(g, y, bottom, "Адаптивное сглаживание", onOff(EngineConfig.isFrameSmoothingEnabled()), "Переключить текущий фильтр", mouseX, mouseY);
+                y = row(g, y, bottom, "Интенсивность", EngineConfig.getSmoothingStrength() + "%", "Нажми, чтобы увеличить; максимум 100%", mouseX, mouseY);
+                y = row(g, y, bottom, "Размытие при движении", "Не подключено", "Не выдаём размытие за motion compensation", mouseX, mouseY);
+                y = row(g, y, bottom, "Защита деталей", "Базовая", "Параметр отдельного фильтра ещё не реализован", mouseX, mouseY);
+            }
+            case 5 -> {
+                section(g, y, "Диагностика", "Измерения в реальном времени");
+                y += 34;
+                y = row(g, y, bottom, "Benchmark", BenchmarkRecorder.isActive() ? "ВЫПОЛНЯЕТСЯ" : "ЗАПУСТИТЬ", BenchmarkRecorder.getLastResult(), mouseX, mouseY);
+                y = row(g, y, bottom, "GPU timer query", RendererProbe.getGpuTimerQueryStatus(), "Время GPU-прохода", mouseX, mouseY);
+                y = row(g, y, bottom, "Capture", FrameCaptureReadback.getStatus(), "Размер " + FrameCaptureDiagnostics.getTargetWidth() + "×" + FrameCaptureDiagnostics.getTargetHeight(), mouseX, mouseY);
+                y = row(g, y, bottom, "Readback", FrameCaptureReadback.getCompletedFrames() + " готово / " + FrameCaptureReadback.getDroppedFrames() + " пропусков", "Ошибок: " + FrameCaptureReadback.getFailedFrames(), mouseX, mouseY);
+                y = row(g, y, bottom, "Анализ", FrameAnalysisWorker.getStatus(), "Обработано " + FrameAnalysisWorker.getCompleted() + " / " + FrameAnalysisWorker.getSubmitted(), mouseX, mouseY);
+                y = row(g, y, bottom, "RIFE", rifeLabel(), "Время: " + fmt(RifeFramePipeline.getInferenceMs()) + " ms", mouseX, mouseY);
+                y = row(g, y, bottom, "Сбросить прокрутку", "В начало", "Прокрутка этой страницы", mouseX, mouseY);
+            }
+            case 6 -> {
+                section(g, y, "HUD поверх Minecraft", "Настройка панели производительности");
+                y += 34;
+                y = row(g, y, bottom, "Показывать HUD", onOff(EngineConfig.isOverlayEnabled()), "Переключить панель", mouseX, mouseY);
+                y = row(g, y, bottom, "Компактный режим", onOff(EngineConfig.isCompactHud()), "Скрыть дополнительные показатели", mouseX, mouseY);
+                y = row(g, y, bottom, "Размер", EngineConfig.getScalePercent() + "%", "Нажми, чтобы увеличить; цикл 75–150%", mouseX, mouseY);
+                y = row(g, y, bottom, "Прозрачность", EngineConfig.getOpacityPercent() + "%", "Нажми, чтобы увеличить; цикл 30–100%", mouseX, mouseY);
+                y = row(g, y, bottom, "Позиция", EngineConfig.getPositionX() + " / " + EngineConfig.getPositionY(), "Следующий пресет размещения", mouseX, mouseY);
+                y = row(g, y, bottom, "Центрировать", "Выполнить", "Вернуть HUD в центр", mouseX, mouseY);
+                y = row(g, y, bottom, "Переместить HUD", "Перетаскивание", "Перетащи рамку предпросмотра в игре после закрытия меню", mouseX, mouseY);
+            }
+            default -> {
+                section(g, y, "RS Frame Engine", "Minecraft Java • Fabric • Android");
+                y += 34;
+                y = row(g, y, bottom, "Проект", "RS Frame Engine", "Мобильный движок генерации кадров", mouseX, mouseY);
+                y = row(g, y, bottom, "Текущий генератор", "GPU Color Blend", "Не является motion-compensated AI", mouseX, mouseY);
+                y = row(g, y, bottom, "AI runtime", RifeRuntimeProbe.inspect(getClass().getClassLoader()).describe(), "Статус окружения RIFE", mouseX, mouseY);
+                y = row(g, y, bottom, "Версия Minecraft", "1.21.11", "Целевая версия проекта", mouseX, mouseY);
+            }
+        }
+        int total = Math.max(1, y + (int) scroll);
+        int viewportHeight = Math.max(1, bottom - top);
+        if (total > viewportHeight) {
+            int trackX = contentRight() - 3;
+            int trackTop = top;
+            int trackBottom = bottom;
+            g.fill(trackX, trackTop, trackX + 2, trackBottom, LINE);
+            int thumbHeight = Math.max(20, viewportHeight * viewportHeight / total);
+            int maxScroll = Math.max(1, total - viewportHeight);
+            int thumbTop = trackTop + (int) ((viewportHeight - thumbHeight) * scroll / maxScroll);
+            g.fill(trackX, thumbTop, trackX + 2, thumbTop + thumbHeight, RED);
+        }
+    }
+
+    private void section(GuiGraphics g, int y, String title, String subtitle) {
+        if (y < contentTop() - 26 || y > contentBottom()) return;
+        g.drawString(font, title, contentLeft(), y, TEXT, true);
+        g.drawString(font, subtitle, contentLeft(), y + 14, MUTED, false);
+    }
+
+    private int row(GuiGraphics g, int y, int bottom, String title, String value, String hint,
+                    int mouseX, int mouseY) {
+        int h = 39;
+        if (y + h >= contentTop() && y <= bottom) {
+            int x = contentLeft();
+            int right = contentRight() - 7;
+            boolean hover = mouseX >= x && mouseX <= right && mouseY >= y && mouseY <= y + h;
+            g.fill(x, y, right, y + h - 3, hover ? CARD_HOVER : CARD);
+            g.fill(x, y + h - 3, right, y + h - 2, LINE);
+            g.drawString(font, trim(title, Math.max(10, contentWidth() / 2)), x + 8, y + 5, TEXT, true);
+            g.drawString(font, trim(value, Math.max(12, contentWidth() / 2)), x + 8, y + 19, RED, true);
+            if (contentWidth() > 230) {
+                int hintWidth = font.width(hint);
+                if (hintWidth < contentWidth() - 20) g.drawString(font, hint, x + contentWidth() - hintWidth - 14, y + 7, MUTED, false);
+            }
+        }
+        return y + h;
+    }
+
+    private String trim(String s, int maxChars) {
+        if (s.length() <= maxChars) return s;
+        return s.substring(0, Math.max(1, maxChars - 1)) + "…";
+    }
+
+    private void drawButton(GuiGraphics g, int x, int y, int w, int h, String label,
+                            boolean active, int mouseX, int mouseY) {
+        boolean hover = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+        g.fill(x, y, x + w, y + h, active ? 0xFF48212A : hover ? CARD_HOVER : CARD);
+        g.drawCenteredString(font, label, x + w / 2, y + 6, TEXT);
+    }
+
+    private String onOff(boolean v) { return v ? "ВКЛ" : "ВЫКЛ"; }
+    private String fmt(double v) { return Double.isFinite(v) ? String.format(java.util.Locale.ROOT, "%.1f", v) : "—"; }
+    private String factorLabel() { return "x" + FrameGenerationController.getOutputFactor(); }
+    private String profileLabel() {
+        return switch (EngineConfig.getRenderProfile()) {
+            case AUTO -> "AUTO · " + RendererProbe.getGpuFamily();
+            case HELIO_MALI -> "MediaTek / Mali";
             case ADRENO -> "Snapdragon / Adreno";
         };
-        return Component.literal("GPU профиль: " + profile);
     }
-
-    private static Component smoothingLabel() {
-        return Component.literal("Адаптивное сглаживание: "
-                + (EngineConfig.isFrameSmoothingEnabled() ? "ВКЛ" : "ВЫКЛ")
-                + " • " + EngineConfig.getSmoothingStrength() + "%");
-    }
-
-    private static Component rifeLabel() {
-        return Component.literal("RIFE AI: "
-                + (RifeFramePipeline.isRequested() ? RifeFramePipeline.getStatus() : "ВЫКЛ"));
-    }
-
-    private int previewWidth() {
-        return PREVIEW_BASE_WIDTH * EngineConfig.getScalePercent() / 100;
-    }
-
-    private int previewHeight() {
-        return (EngineConfig.isCompactHud() ? 44 : PREVIEW_BASE_HEIGHT) * EngineConfig.getScalePercent() / 100;
-    }
-
-    private int previewLeft() {
-        return Math.max(0, this.width - previewWidth()) * EngineConfig.getPositionX() / 100;
-    }
-
-    private int previewTop() {
-        return Math.max(0, this.height - previewHeight()) * EngineConfig.getPositionY() / 100;
-    }
-
-    private void updatePreviewPosition(double mouseX, double mouseY) {
-        int travelX = Math.max(1, this.width - previewWidth());
-        int travelY = Math.max(1, this.height - previewHeight());
-        int left = (int) Math.round(mouseX - dragOffsetX);
-        int top = (int) Math.round(mouseY - dragOffsetY);
-        int x = (int) Math.round(left * 100.0 / travelX);
-        int y = (int) Math.round(top * 100.0 / travelY);
-        EngineConfig.setPositionPercent(x, y);
-    }
+    private String rifeLabel() { return RifeFramePipeline.isRequested() ? RifeFramePipeline.getStatus() : "ВЫКЛ"; }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        double mouseX = click.x();
-        double mouseY = click.y();
-        int left = previewLeft();
-        int top = previewTop();
-        if (click.button() == GLFW.GLFW_MOUSE_BUTTON_1 && mouseX >= left
-                && mouseX <= left + previewWidth() && mouseY >= top
-                && mouseY <= top + previewHeight()) {
-            draggingPreview = true;
-            dragOffsetX = mouseX - left;
-            dragOffsetY = mouseY - top;
-            pointerX = mouseX;
-            pointerY = mouseY;
+        if (click.button() != GLFW.GLFW_MOUSE_BUTTON_1) return super.mouseClicked(click, doubled);
+        int mx = (int) click.x(), my = (int) click.y();
+        int left = panelLeft();
+        if (mx < left) { beginClose(); return true; }
+        if (mx >= width - 42 && my <= panelTop() + 52) { beginClose(); return true; }
+
+        int navX = left + 12;
+        int navY = panelTop() + 76;
+        for (int i = 0; i < IDS.length; i++) {
+            int y = navY + i * 29;
+            if (mx >= navX && mx <= left + sidebarWidth() - 7 && my >= y && my <= y + 25) {
+                page = i;
+                scroll = 0;
+                return true;
+            }
+        }
+
+        int top = contentTop();
+        int bottom = contentBottom();
+        if (mx >= contentLeft() && mx <= contentRight() && my >= top && my <= bottom) {
+            int index = (int) ((my - top + scroll - 4) / 39);
+            if (index >= 0) activateRow(index);
             return true;
         }
-        return super.mouseClicked(click, doubled);
+        return true;
+    }
+
+    private void activateRow(int index) {
+        switch (page) {
+            case 0 -> {
+                switch (index) {
+                    case 3 -> FrameGenerationController.toggle();
+                    case 6 -> BenchmarkRecorder.start();
+                    case 7 -> EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
+                    case 8 -> FrameAnalysisWorker.setEnabled(!FrameAnalysisWorker.isEnabled());
+                    case 4 -> { page = 1; scroll = 0; }
+                }
+            }
+            case 1 -> {
+                switch (index) {
+                    case 1 -> FrameGenerationController.toggle();
+                    case 2 -> EngineConfig.cycleOutputFactor();
+                }
+            }
+            case 2 -> {
+                if (index == 1) EngineConfig.nextRenderProfile();
+                if (index == 5) toggleRife();
+            }
+            case 4 -> {
+                if (index == 1) EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
+                if (index == 2) EngineConfig.changeSmoothingStrength(10);
+            }
+            case 5 -> {
+                if (index == 1) BenchmarkRecorder.start();
+                if (index == 7) scroll = 0;
+            }
+            case 6 -> {
+                switch (index) {
+                    case 1 -> EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
+                    case 2 -> EngineConfig.setCompactHud(!EngineConfig.isCompactHud());
+                    case 3 -> EngineConfig.changeScale(25);
+                    case 4 -> EngineConfig.changeOpacity(10);
+                    case 5 -> EngineConfig.nextPosition();
+                    case 6 -> EngineConfig.centerPosition();
+                }
+            }
+            default -> { }
+        }
+    }
+
+    private void toggleRife() {
+        if (BenchmarkRecorder.isActive()) return;
+        if (RifeFramePipeline.isRequested()) {
+            RifeFramePipeline.stop();
+            return;
+        }
+        EngineConfig.setFrameCaptureEnabled(true);
+        if (!FrameGenerationController.isEnabled()) FrameGenerationController.toggle();
+        RifeFramePipeline.requestStart(FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine/models"));
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent click, double dragX, double dragY) {
-        if (draggingPreview && click.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
-            pointerX += dragX;
-            pointerY += dragY;
-            updatePreviewPosition(pointerX, pointerY);
-            return true;
-        }
-        return super.mouseDragged(click, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent click) {
-        if (draggingPreview && click.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
-            draggingPreview = false;
-            pointerX = click.x();
-            pointerY = click.y();
-            updatePreviewPosition(pointerX, pointerY);
-            EngineConfig.save();
-            return true;
-        }
-        return super.mouseReleased(click);
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        RendererProbe.captureIfNeeded();
-        // Avoid Minecraft's per-frame blur pass: another screen layer may already have blurred this frame.
-        // A dark translucent fill keeps the settings screen readable without invoking blur twice.
-        graphics.fill(0, 0, this.width, this.height, 0xC010141C);
-
-        int center = this.width / 2;
-        int headerPanelWidth = Math.max(1, Math.min(244, this.width - 16));
-        int headerPanelLeft = center - headerPanelWidth / 2;
-        graphics.fill(headerPanelLeft, 4, headerPanelLeft + headerPanelWidth, 30, 0xD91B2028);
-        graphics.fill(headerPanelLeft, 4, headerPanelLeft + headerPanelWidth, 6, 0xFFFF3333);
-        graphics.fill(headerPanelLeft, 28, headerPanelLeft + headerPanelWidth, 30, 0xFFD8B45A);
-        graphics.drawCenteredString(this.font, "❄ RS FRAME ENGINE • WINTER ❄",
-                center, 13, 0xFFFFE6B0);
-        graphics.drawCenteredString(this.font, "HOLIDAY PERFORMANCE LAB",
-                center, 34, 0xFFB8D8C8);
-        for (int i = 0; i < 9; i++) {
-            int sx = 8 + (i * 37 + 13) % Math.max(1, this.width - 16);
-            int sy = 42 + (i * 29) % Math.max(1, this.height - 52);
-            graphics.fill(sx, sy, sx + 2, sy + 2, i % 2 == 0 ? 0xFFB8D8E8 : 0xFFD8B45A);
-        }
-        int panelLeft = previewLeft();
-        int panelTop = previewTop();
-        int panelWidth = previewWidth();
-        int panelHeight = previewHeight();
-        int opacity = EngineConfig.getOpacityPercent();
-        int alpha = 0xD9 * opacity / 100;
-        int accentAlpha = 0xFF * opacity / 100;
-        graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight,
-                (alpha << 24) | 0x00101010);
-        graphics.fill(panelLeft, panelTop, panelLeft + 2, panelTop + panelHeight,
-                (accentAlpha << 24) | 0x00FF3333);
-        graphics.drawString(this.font, "RS PERFORMANCE", panelLeft + 8, panelTop + 5, 0xFFFFFFFF, true);
-        graphics.drawString(this.font, "RENDER FPS  " + FrameTelemetry.getCompletedRenderFps() + " FPS",
-                panelLeft + 8, panelTop + 18, 0xFFFFFFFF, true);
-        graphics.drawString(this.font, "FRAME  " + Math.round(FrameTelemetry.getAverageFrameTimeMs() * 10.0) / 10.0 + " ms",
-                panelLeft + 8, panelTop + 30, 0xFFCCCCCC, true);
-        if (!EngineConfig.isCompactHud()) {
-            graphics.drawString(this.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
-                    panelLeft + 8, panelTop + 42, 0xFFCCCCCC, true);
-            graphics.drawString(this.font, "JITTER  " + String.format(java.util.Locale.ROOT, "%.1f", FrameTelemetry.getFrameTimeJitterMs())
-                            + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
-                    panelLeft + 8, panelTop + 54, 0xFFCCCCCC, true);
-            String gpuMain = GpuTimerQueryRing.hasSamples()
-                    ? Math.round(GpuTimerQueryRing.getLastMainPassMs() * 10.0) / 10.0 + " ms"
-                    : "--";
-            graphics.drawString(this.font, "GPU MAIN  " + gpuMain,
-                    panelLeft + 8, panelTop + 66, 0xFFCCCCCC, true);
-            graphics.drawString(this.font, "GPU GEN SUBMITTED  " + FrameGenerationController.getGeneratedFrames(),
-                    panelLeft + 8, panelTop + 78, 0xFFFF6666, true);
-        }
-
-        graphics.drawCenteredString(this.font, "RS FRAME ENGINE", center, 10, 0xFFFF4444);
-        graphics.drawCenteredString(this.font, "Зажми панель и перетащи её в нужное место",
-                center, 48, 0xFFFFFFFF);
-        graphics.drawCenteredString(this.font, "Рендерер: " + RendererProbe.getDisplayName(),
-                center, 68, 0xFFCCCCCC);
-        String gpuMainStatus = GpuTimerQueryRing.hasSamples()
-                ? Math.round(GpuTimerQueryRing.getLastMainPassMs() * 10.0) / 10.0 + " ms"
-                : "ожидание";
-        graphics.drawCenteredString(this.font, "GPU MAIN: " + gpuMainStatus
-                        + " • timer query: " + RendererProbe.getGpuTimerQueryStatus()
-                        + " • GPU% недоступен",
-                center, 82, RendererProbe.isGpuTimerQueryAvailable() ? 0xFF88CC88 : 0xFFCCCCCC);
-        String readbackStatus = FrameCaptureReadback.getStatus()
-                + " • " + FrameCaptureDiagnostics.getTargetWidth() + "×" + FrameCaptureDiagnostics.getTargetHeight();
-        graphics.drawCenteredString(this.font, "CAPTURE: " + readbackStatus,
-                center, 96, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "MC TARGET: смена #" + FrameCaptureDiagnostics.getTargetGeneration()
-                        + " • наблюдений " + FrameCaptureDiagnostics.getObservedFrameCount(),
-                center, 152, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "READBACK: " + FrameCaptureReadback.getCompletedFrames()
-                        + " готово • " + FrameCaptureReadback.getDroppedFrames() + " пропущено • "
-                        + FrameCaptureReadback.getFailedFrames() + " ошибок",
-                center, 166, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "PAIR: " + (FrameCaptureReadback.hasFramePair()
-                        ? FrameCaptureReadback.getPreviousFrameSequence() + " → "
-                                + FrameCaptureReadback.getLatestFrameSequence() + " • "
-                                + Math.round(FrameCaptureReadback.getFramePairIntervalMs()) + " ms"
-                        : "ожидание двух кадров"),
-                center, 180, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "CPU COPY: 8-frame avg "
-                        + Math.round(FrameCaptureReadback.getRecentAverageMapCopyMs() * 100.0) / 100.0
-                        + " ms • max " + Math.round(FrameCaptureReadback.getMaxMapCopyMs() * 100.0) / 100.0 + " ms",
-                center, 194, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "READBACK MEM: "
-                        + Math.round(FrameCaptureReadback.getAllocatedBufferBytes() / 1024.0 / 1024.0)
-                        + " / 48 MiB • " + FrameCaptureReadback.getAdaptiveCaptureRateLimitFps() + " FPS cap",
-                center, 208, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "ANALYSIS: " + FrameAnalysisWorker.getStatus()
-                        + " • " + FrameAnalysisWorker.getCompleted() + "/" + FrameAnalysisWorker.getSubmitted()
-                        + " • drop " + FrameAnalysisWorker.getDropped()
-                        + " • " + Math.round(FrameAnalysisWorker.getLastDurationMs() * 10.0) / 10.0 + " ms",
-                center, 236, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "FRAME GEN: " + FrameGenerationController.getStatus()
-                        + " • " + (FrameGenerationController.isEnabled() ? "F6 ON" : "F6 OFF"),
-                center, 264, 0xFFFFAA66);
-        graphics.drawCenteredString(this.font, "AI: neural backend не включён в эту версию",
-                center, 48, 0xFFFFD080);
-        graphics.drawCenteredString(this.font, "GEN COUNTERS: real " + FrameGenerationController.getRealFrames()
-                        + " • submitted " + FrameGenerationController.getGeneratedFrames()
-                        + " • skipped " + FrameGenerationController.getSkippedSlots()
-                        + " • failed " + FrameGenerationController.getFailedPasses(),
-                center, 278, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "GPU HISTORY: "
-                        + Math.round(FrameGenerationController.getHistoryBytes() / 1024.0 / 1024.0 * 10.0) / 10.0
-                        + " / 24 MiB • 2 × RGBA8",
-                center, 292, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "SCENE: mean " + FrameAnalysisWorker.getLastSceneMean()
-                        + " • changed " + FrameAnalysisWorker.getLastSceneChangedPermille() + "‰"
-                        + " • valid " + FrameAnalysisWorker.getLastValidBlocks() + "/" + FrameAnalysisWorker.getLastTotalBlocks()
-                        + " • workspace " + Math.round(FrameAnalysisWorker.getWorkspaceBytes() / 1024.0 / 1024.0 * 10.0) / 10.0 + " MiB",
-                center, 250, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "F8 — переключить GPU Readback",
-                center, 222, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, "F7 — запустить или остановить Benchmark",
-                center, 110, BenchmarkRecorder.isActive() ? 0xFFFF6666 : 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font,
-                "Размер " + EngineConfig.getScalePercent() + "% • Прозрачность " + opacity
-                        + "% • Позиция " + EngineConfig.getPositionX() + "/" + EngineConfig.getPositionY(),
-                center, 124, 0xFFCCCCCC);
-        graphics.drawCenteredString(this.font, BenchmarkRecorder.getLastResult(),
-                center, 138, 0xFFCCCCCC);
-        super.render(graphics, mouseX, mouseY, delta);
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (mouseX < panelLeft() || mouseY < contentTop() || mouseY > contentBottom()) return false;
+        scroll = Math.max(0, Math.min(1200, scroll - verticalAmount * 28));
+        return true;
     }
 
     @Override
     public void onClose() {
-        if (this.minecraft != null) this.minecraft.setScreen(parent);
+        beginClose();
     }
 }
