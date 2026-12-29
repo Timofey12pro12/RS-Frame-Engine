@@ -268,7 +268,9 @@ public final class EngineSettingsScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         RendererProbe.captureIfNeeded();
-        renderBackground(graphics, mouseX, mouseY, delta);
+        // Avoid Minecraft's per-frame blur pass: another screen layer may already have blurred this frame.
+        // A dark translucent fill keeps the settings screen readable without invoking blur twice.
+        graphics.fill(0, 0, this.width, this.height, 0xC010141C);
 
         int center = this.width / 2;
         int headerPanelWidth = Math.max(1, Math.min(244, this.width - 16));
