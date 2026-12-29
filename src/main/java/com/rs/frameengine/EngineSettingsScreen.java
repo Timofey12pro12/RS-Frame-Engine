@@ -26,6 +26,7 @@ public final class EngineSettingsScreen extends Screen {
             "smoothing", "diagnostics", "interface", "about"};
     private static final String[] TITLES = {"Обзор", "Генерация", "Основной генератор",
             "Доп. генератор", "Сглаживание", "Диагностика", "Интерфейс и HUD", "О движке"};
+    private static final int[] FACTOR_TENTHS = {15, 20, 25, 30, 40, 50, 60, 80, 100};
 
     private final Screen parent;
     private int page;
@@ -163,12 +164,19 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Native Analysis", onOff(FrameAnalysisWorker.isEnabled()), FrameAnalysisWorker.getStatus(), mouseX, mouseY);
             }
             case 1 -> {
-                section(g, y, "Генерация кадров", "1.5× · 2× · 2.5× · 3× · 4× · 5× · 6× · 8× · 10×");
+                section(g, y, "Генерация кадров", "Настройка частоты вывода промежуточных кадров");
                 y += 34;
                 y = row(g, y, bottom, "Генерация", onOff(FrameGenerationController.isEnabled()), "Переключить движок (F6)", mouseX, mouseY);
-                y = row(g, y, bottom, "Коэффициент", factorLabel(), "Нажимай, чтобы выбрать следующий", mouseX, mouseY);
-                y = row(g, y, bottom, "Адаптивная генерация", "Планируется", "Автоматическое снижение нагрузки — пока не подключено", mouseX, mouseY);
-                y = row(g, y, bottom, "Приоритет отзывчивости", "Активен базовый режим", "Устаревшие слоты не должны задерживать игру", mouseX, mouseY);
+                y += 8;
+                section(g, y, "Коэффициент вывода", "Выбери конкретное значение от 1.5× до 10×");
+                y += 34;
+                for (int factor : FACTOR_TENTHS) {
+                    double value = factor / 10.0;
+                    String label = "x" + (factor % 10 == 0 ? Integer.toString(factor / 10) : String.format(java.util.Locale.ROOT, "%.1f", value));
+                    boolean selected = EngineConfig.getOutputFactor() == value;
+                    y = row(g, y, bottom, label, selected ? "ВЫБРАНО" : "Выбрать",
+                            selected ? "Текущий коэффициент" : "Установить коэффициент", mouseX, mouseY);
+                }
                 y += 8;
                 section(g, y, "Планировщик", "Текущий статус");
                 y += 34;
@@ -353,9 +361,10 @@ public final class EngineSettingsScreen extends Screen {
                 }
             }
             case 1 -> {
-                switch (index) {
-                    case 0 -> FrameGenerationController.toggle();
-                    case 1 -> EngineConfig.cycleOutputFactor();
+                if (index == 0) {
+                    FrameGenerationController.toggle();
+                } else if (index >= 1 && index <= FACTOR_TENTHS.length) {
+                    EngineConfig.setOutputFactorTenths(FACTOR_TENTHS[index - 1]);
                 }
             }
             case 2 -> {
