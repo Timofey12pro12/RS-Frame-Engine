@@ -51,6 +51,10 @@ public final class FrameGenerationController {
     private static int generatedTotal;
     private static double fractionalSlotCarry;
     private static long lastRealCaptureNs;
+    private static float lastCameraYaw;
+    private static float lastCameraPitch;
+    private static boolean cameraPoseInitialized;
+    private static double cameraMotionDegreesPerFrame;
     private static long lastRealFrameIntervalNanos;
     private static long generatedFrames;
     private static long realFrames;
@@ -94,7 +98,18 @@ public final class FrameGenerationController {
             return false;
         }
 
+        // Camera responsiveness takes priority over synthetic cadence. When the
+        // player turns quickly, render the real world instead of replaying a
+        // stale camera pose through several generated slots.
+        if (cameraMotionDegreesPerFrame >= 1.6) {
+            status = "реальный кадр • быстрый поворот камеры";
+            return false;
+        }
+
         float alpha = (generatedIndex + 1.0f) / (generatedTotal + 1.0f);
+        if (cameraMotionDegreesPerFrame >= 0.45) {
+            alpha = Math.max(alpha, 0.82f);
+        }
         boolean neuralPresented = RifeFramePipeline.presentGeneratedSlot(client, generatedIndex);
         if (!neuralPresented && !presentGenerated(client, alpha)) {
             failedPasses++;
@@ -178,6 +193,7 @@ public final class FrameGenerationController {
                 lastRealFrameIntervalNanos = Math.max(0L, completedAt - lastRealCaptureNs);
             }
             lastRealCaptureNs = completedAt;
+            updateCameraMotion(client);
             realFrames++;
         } catch (RuntimeException | OutOfMemoryError exception) {
             broken = true;
@@ -454,6 +470,33 @@ public final class FrameGenerationController {
         generatedTotal = 0;
         lastRealCaptureNs = 0L;
         lastRealFrameIntervalNanos = 0L;
+        cameraPoseInitialized = false;
+        cameraMotionDegreesPerFrame = 0.0;
+    }
+
+    private static void updateCameraMotion(Minecraft client) {
+        if (client == null || client.player == null) {
+            cameraPoseInitialized = false;
+            cameraMotionDegreesPerFrame = 0.0;
+            return;
+        }
+        float yaw = client.player.getYRot();
+        float pitch = client.player.getXRot();
+        if (cameraPoseInitialized) {
+            float yawDelta = Math.abs(yaw - lastCameraYaw) % 360.0f;
+            yawDelta = Math.min(yawDelta, 360.0f - yawDelta);
+            float pitchDelta = Math.abs(pitch - lastCameraPitch);
+            cameraMotionDegreesPerFrame = Math.hypot(yawDelta, pitchDelta);
+        } else {
+            cameraMotionDegreesPerFrame = 0.0;
+            cameraPoseInitialized = true;
+        }
+        lastCameraYaw = yaw;
+        lastCameraPitch = pitch;
+    }
+
+    public static double getCameraMotionDegreesPerFrame() {
+        return cameraMotionDegreesPerFrame;
     }
 
     public static boolean isEnabled() { return EngineConfig.isFrameGenerationEnabled(); }
