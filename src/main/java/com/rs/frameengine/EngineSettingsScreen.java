@@ -329,8 +329,8 @@ public final class EngineSettingsScreen extends Screen {
         int bottom = contentBottom();
         if (mx >= contentLeft() && mx <= contentRight() && my >= top && my <= bottom) {
             for (int i = 0; i < rowTops.size(); i++) {
-                int rowTop = rowTops.get(i) - (int) scroll;
-                int rowBottom = rowBottoms.get(i) - (int) scroll;
+                int rowTop = rowTops.get(i);
+                int rowBottom = rowBottoms.get(i);
                 if (my >= rowTop && my <= rowBottom) {
                     activateRow(i);
                     return true;
@@ -346,9 +346,9 @@ public final class EngineSettingsScreen extends Screen {
             case 0 -> {
                 switch (index) {
                     case 3 -> FrameGenerationController.toggle();
-                    case 6 -> BenchmarkRecorder.start();
-                    case 7 -> EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
-                    case 8 -> FrameAnalysisWorker.setEnabled(!FrameAnalysisWorker.isEnabled());
+                    case 5 -> BenchmarkRecorder.start();
+                    case 6 -> EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
+                    case 7 -> FrameAnalysisWorker.setEnabled(!FrameAnalysisWorker.isEnabled());
                     case 4 -> { page = 1; scroll = 0; }
                 }
             }
@@ -360,7 +360,7 @@ public final class EngineSettingsScreen extends Screen {
             }
             case 2 -> {
                 if (index == 0) EngineConfig.nextRenderProfile();
-                if (index == 5) toggleRife();
+                if (index == 4) toggleRife();
             }
             case 4 -> {
                 if (index == 0) EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
