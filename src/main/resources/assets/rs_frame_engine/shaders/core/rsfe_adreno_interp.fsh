@@ -23,10 +23,14 @@ void main() {
 
     // Detect local edges in the newest frame. Temporal blending is reduced
     // around moving/high-contrast boundaries to limit double contours.
-    vec3 leftColor  = texture(FrameCurrent, clamp(uv - vec2(texel.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-    vec3 rightColor = texture(FrameCurrent, clamp(uv + vec2(texel.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-    vec3 upColor    = texture(FrameCurrent, clamp(uv - vec2(0.0, texel.y), vec2(0.0), vec2(1.0))).rgb;
-    vec3 downColor  = texture(FrameCurrent, clamp(uv + vec2(0.0, texel.y), vec2(0.0), vec2(1.0))).rgb;
+    float radiusPx = clamp(Controls.w, 1.5, 4.0);
+    vec2 offset = texel * radiusPx;
+    // Reuse the same four taps for edge detection and smoothing to keep
+    // the mobile pass at six texture reads total (two temporal + four neighbors).
+    vec3 leftColor  = texture(FrameCurrent, clamp(uv - vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 rightColor = texture(FrameCurrent, clamp(uv + vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 upColor    = texture(FrameCurrent, clamp(uv - vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 downColor  = texture(FrameCurrent, clamp(uv + vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
     float edge = max(max(abs(luma(leftColor) - luma(b)), abs(luma(rightColor) - luma(b))),
                      max(abs(luma(upColor) - luma(b)), abs(luma(downColor) - luma(b))));
     float edgeProtection = smoothstep(0.035, 0.18, edge);
@@ -40,17 +44,12 @@ void main() {
 
     // Low-cost edge-aware 5-tap spatial smoothing. The selected 1.5x–4x
     // value controls sample radius; edge weights protect block boundaries.
-    float radiusPx = clamp(Controls.w, 1.5, 4.0);
-    vec2 offset = texel * radiusPx;
     float wL = exp(-abs(luma(leftColor) - luma(b)) * 12.0);
     float wR = exp(-abs(luma(rightColor) - luma(b)) * 12.0);
     float wU = exp(-abs(luma(upColor) - luma(b)) * 12.0);
     float wD = exp(-abs(luma(downColor) - luma(b)) * 12.0);
-    vec3 nL = texture(FrameCurrent, clamp(uv - vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-    vec3 nR = texture(FrameCurrent, clamp(uv + vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-    vec3 nU = texture(FrameCurrent, clamp(uv - vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
-    vec3 nD = texture(FrameCurrent, clamp(uv + vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
-    vec3 filtered = (b + nL*wL + nR*wR + nU*wU + nD*wD) / (1.0 + wL + wR + wU + wD);
+    vec3 filtered = (b + leftColor*wL + rightColor*wR + upColor*wU + downColor*wD)
+                  / (1.0 + wL + wR + wU + wD);
     float filterMix = amount * 0.12;
     vec3 color = mix(temporal, filtered, filterMix);
     fragColor = vec4(color, 1.0);
