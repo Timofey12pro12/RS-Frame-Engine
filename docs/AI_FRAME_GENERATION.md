@@ -2,9 +2,33 @@
 
 Status: **model selected; runtime integration and rendering path are not implemented or validated yet.** The existing GPU color blend remains the only connected frame-generation path.
 
+## Android backend decision — 2026-12-30
+
+The LiteRT implementation is **disabled in the in-game UI**. The current launcher/mod integration does not provide a working LiteRT runtime on the target Android setup, so a classpath probe or a visible toggle must not be presented as a working AI generator. The old Java adapter and TFLite model contract remain in the repository as research/prototype code only; they are not the active backend.
+
+The replacement candidate is **ncnn + Vulkan + an ncnn-converted RIFE model**:
+
+- ncnn is a native C++ inference runtime with Android/ARM64 support and a Vulkan compute backend: https://github.com/Tencent/ncnn
+- Upstream RIFE ncnn Vulkan implementation and model conversion references: https://github.com/nihui/rife-ncnn-vulkan
+- Android port reference (build/CLI reference, not a ready Fabric JNI backend): https://github.com/zyhector/rife-ncnn-android
+- Target ABI: Android `arm64-v8a`; target GPU: Mali-G57 MC2. Vulkan availability and performance must be probed on the actual device.
+- The existing `.tflite` artifact is **not** an ncnn model. It cannot be loaded by ncnn by renaming it. The Android backend needs compatible ncnn `.param` + `.bin` weights, with model provenance and license recorded.
+
+### Integration stages still required
+
+1. Build ncnn for Android ARM64 with Vulkan enabled using the Android NDK.
+2. Implement a small `librs_rife_ncnn.so` JNI bridge and an ABI/version handshake, following the existing optional native-library loading pattern.
+3. Add a verified ncnn RIFE model package and validate its exact tensor/input contract.
+4. Run inference on a dedicated single-flight worker with bounded memory and no render-thread waits.
+5. Connect generated output to the existing GPU presentation path only after inference is proven to complete.
+6. Measure frame transfer and inference cost on the phone. The current readback path is GPU→CPU; feeding ncnn Vulkan may require CPU staging and a second upload. That transfer can erase GPU inference gains. Direct OpenGL/Vulkan texture sharing is not assumed.
+7. Apply a strict render-budget gate: if the real Minecraft frame time is already above the 16.7 ms target for 60 FPS, pause or lower neural work rather than starving shaders and camera input.
+
+**Current state:** ncnn is a selected replacement direction, not yet integrated. No ncnn JNI library or ncnn model is currently packaged, and no RIFE inference or 60 FPS result is claimed. Until these stages are completed, the existing GPU color-blend path remains the only connected generator.
+
 ## Selected neural model
 
-The first candidate is **RIFE 4.25 Lite**, using the published FP32 LiteRT export:
+The earlier prototype candidate was **RIFE 4.25 Lite**, using the published FP32 LiteRT export. This TFLite export is retained only as historical prototype context; it is not the selected ncnn model:
 
 - Model card: https://huggingface.co/litert-community/RIFE-4.25-Lite
 - Model artifact: `RIFE-4.25-Lite-fp32.tflite`
