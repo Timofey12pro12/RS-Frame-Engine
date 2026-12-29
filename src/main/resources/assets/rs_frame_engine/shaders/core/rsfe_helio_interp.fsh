@@ -26,7 +26,7 @@ void main() {
     float radiusPx = clamp(Controls.w, 1.5, 4.0);
     vec2 offset = texel * radiusPx;
     // Reuse the same four taps for edge detection and smoothing to keep
-    // the mobile pass at six texture reads total (two temporal + four neighbors).
+    // the mobile pass at ten texture reads total (six temporal/motion + four current-frame neighbors).
     vec3 leftColor  = texture(FrameCurrent, clamp(uv - vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
     vec3 rightColor = texture(FrameCurrent, clamp(uv + vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
     vec3 upColor    = texture(FrameCurrent, clamp(uv - vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
@@ -35,12 +35,34 @@ void main() {
                      max(abs(luma(upColor) - luma(b)), abs(luma(downColor) - luma(b))));
     float edgeProtection = smoothstep(0.035, 0.18, edge);
 
+    // Five-point local correspondence search: compare the previous-frame
+    // center and four one-pixel candidates with the current pixel. This is a
+    // cheap local motion hint, not full optical flow; reject weak matches.
+    vec2 motionStep = texel;
+    vec3 prevLeft  = texture(FramePrevious, clamp(uv - vec2(motionStep.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 prevRight = texture(FramePrevious, clamp(uv + vec2(motionStep.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 prevUp    = texture(FramePrevious, clamp(uv - vec2(0.0, motionStep.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 prevDown  = texture(FramePrevious, clamp(uv + vec2(0.0, motionStep.y), vec2(0.0), vec2(1.0))).rgb;
+    float centerCost = length(a - b);
+    float bestCost = centerCost;
+    vec3 matchedPrevious = a;
+    float candidateCost = length(prevLeft - b);
+    if (candidateCost < bestCost) { bestCost = candidateCost; matchedPrevious = prevLeft; }
+    candidateCost = length(prevRight - b);
+    if (candidateCost < bestCost) { bestCost = candidateCost; matchedPrevious = prevRight; }
+    candidateCost = length(prevUp - b);
+    if (candidateCost < bestCost) { bestCost = candidateCost; matchedPrevious = prevUp; }
+    candidateCost = length(prevDown - b);
+    if (candidateCost < bestCost) { bestCost = candidateCost; matchedPrevious = prevDown; }
+    float matchConfidence = clamp((centerCost - bestCost) * 3.0, 0.0, 0.65);
+    vec3 motionCompensatedPrevious = mix(a, matchedPrevious, matchConfidence);
+
     float disagreement = max(max(abs(a.r-b.r),abs(a.g-b.g)),abs(a.b-b.b));
     float threshold = max(0.02, Controls.x);
     float amount = clamp(Controls.y, 0.0, 1.0);
     float alpha = mix(clamp(SizeAlpha.z, 0.0, 1.0), 0.5, amount * 0.18);
     alpha = mix(alpha, 1.0, edgeProtection * 0.72);
-    vec3 temporal = disagreement > threshold ? b : mix(a, b, alpha);
+    vec3 temporal = disagreement > threshold ? b : mix(motionCompensatedPrevious, b, alpha);
 
     // Low-cost edge-aware 5-tap spatial smoothing. The selected 1.5x–4x
     // value controls sample radius; edge weights protect block boundaries.
