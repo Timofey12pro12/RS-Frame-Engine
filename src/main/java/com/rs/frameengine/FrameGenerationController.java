@@ -449,6 +449,7 @@ public final class FrameGenerationController {
         newerTarget = -1;
         generatedRemaining = 0;
         generatedIndex = 0;
+        generatedTotal = 0;
         lastRealCaptureNs = 0L;
         lastRealFrameIntervalNanos = 0L;
     }
