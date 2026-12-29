@@ -37,6 +37,8 @@ public final class EngineSettingsScreen extends Screen {
     private boolean closing;
     private long pageTransitionAt = System.nanoTime();
     private boolean draggingPreview;
+    private boolean draggingScrollbar;
+    private double scrollbarDragOffset;
     private double dragOffsetX, dragOffsetY, pointerX, pointerY;
     private final ArrayList<Integer> rowTops = new ArrayList<>();
     private final ArrayList<Integer> rowBottoms = new ArrayList<>();
@@ -260,14 +262,18 @@ public final class EngineSettingsScreen extends Screen {
         int total = pageContentHeight;
         int viewportHeight = Math.max(1, bottom - top);
         if (total > viewportHeight) {
-            int trackX = contentRight() - 3;
+            int trackLeft = contentRight() - 10;
+            int trackRight = contentRight() - 3;
             int trackTop = top;
             int trackBottom = bottom;
-            g.fill(trackX, trackTop, trackX + 2, trackBottom, LINE);
-            int thumbHeight = Math.max(20, viewportHeight * viewportHeight / total);
-            int maxScroll = Math.max(1, total - viewportHeight);
-            int thumbTop = trackTop + (int) ((viewportHeight - thumbHeight) * scroll / maxScroll);
-            g.fill(trackX, thumbTop, trackX + 2, thumbTop + thumbHeight, RED);
+            int thumbHeight = scrollbarThumbHeight(total, viewportHeight);
+            int thumbTop = scrollbarThumbTop(total, viewportHeight);
+            g.fill(trackLeft + 2, trackTop, trackRight - 2, trackBottom, LINE);
+            // Larger end zones are easy to hit on a touchscreen; the thumb stays visible.
+            g.fill(trackLeft, trackTop, trackRight, trackTop + 5, 0xFF293444);
+            g.fill(trackLeft, trackBottom - 5, trackRight, trackBottom, 0xFF293444);
+            g.fill(trackLeft, thumbTop, trackRight, thumbTop + thumbHeight, RED);
+            g.fill(trackLeft + 1, thumbTop + 2, trackRight - 1, thumbTop + thumbHeight - 2, 0xFFFF6570);
         }
     }
 
@@ -348,6 +354,21 @@ public final class EngineSettingsScreen extends Screen {
 
         int top = contentTop();
         int bottom = contentBottom();
+        int viewportHeight = bottom - top;
+        if (hasScrollableContent() && mx >= contentRight() - 18 && mx <= contentRight() + 2
+                && my >= top && my <= bottom) {
+            int thumbTop = scrollbarThumbTop(pageContentHeight, viewportHeight);
+            int thumbHeight = scrollbarThumbHeight(pageContentHeight, viewportHeight);
+            if (my >= thumbTop && my <= thumbTop + thumbHeight) {
+                draggingScrollbar = true;
+                scrollbarDragOffset = my - thumbTop;
+            } else if (my < thumbTop) {
+                scroll = Math.max(0, scroll - Math.max(48, viewportHeight * 0.85));
+            } else {
+                scroll = Math.min(maxScroll(), scroll + Math.max(48, viewportHeight * 0.85));
+            }
+            return true;
+        }
         if (mx >= contentLeft() && mx <= contentRight() && my >= top && my <= bottom) {
             for (int i = 0; i < rowTops.size(); i++) {
                 int rowTop = rowTops.get(i);
@@ -420,6 +441,46 @@ public final class EngineSettingsScreen extends Screen {
         EngineConfig.setFrameCaptureEnabled(true);
         if (!FrameGenerationController.isEnabled()) FrameGenerationController.toggle();
         RifeFramePipeline.requestStart(FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine/models"));
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (draggingScrollbar) {
+            int top = contentTop();
+            int viewportHeight = contentBottom() - top;
+            int thumbHeight = scrollbarThumbHeight(pageContentHeight, viewportHeight);
+            int trackTravel = Math.max(1, viewportHeight - thumbHeight);
+            double thumbTop = dragY - scrollbarDragOffset;
+            double progress = Math.max(0.0, Math.min(1.0, (thumbTop - top) / trackTravel));
+            scroll = progress * maxScroll();
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingScrollbar) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
+    private boolean hasScrollableContent() {
+        return pageContentHeight > contentBottom() - contentTop();
+    }
+
+    private int scrollbarThumbHeight(int total, int viewportHeight) {
+        if (total <= 0) return viewportHeight;
+        return Math.min(viewportHeight, Math.max(28, viewportHeight * viewportHeight / total));
+    }
+
+    private int scrollbarThumbTop(int total, int viewportHeight) {
+        int thumbHeight = scrollbarThumbHeight(total, viewportHeight);
+        int travel = Math.max(0, viewportHeight - thumbHeight);
+        double range = Math.max(1.0, total - viewportHeight);
+        return contentTop() + (int) (travel * Math.max(0.0, Math.min(1.0, scroll / range)));
     }
 
     @Override
