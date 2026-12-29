@@ -7,6 +7,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+
 /**
  * Lightweight right-side RS control drawer.
  * It deliberately avoids Minecraft's blur pass and widget re-creation while navigating.
@@ -34,6 +36,9 @@ public final class EngineSettingsScreen extends Screen {
     private long pageTransitionAt = System.nanoTime();
     private boolean draggingPreview;
     private double dragOffsetX, dragOffsetY, pointerX, pointerY;
+    private final ArrayList<Integer> rowTops = new ArrayList<>();
+    private final ArrayList<Integer> rowBottoms = new ArrayList<>();
+    private int pageContentHeight;
 
     public EngineSettingsScreen(Screen parent) {
         super(Component.literal("RS Frame Engine"));
@@ -123,10 +128,14 @@ public final class EngineSettingsScreen extends Screen {
         g.fill(contentLeft(), viewportTop - 8, contentRight(), viewportTop - 7, LINE);
         double transition = Math.min(1.0, Math.max(0.0, (System.nanoTime() - pageTransitionAt) / 150_000_000.0));
         double slide = (1.0 - (1.0 - Math.pow(1.0 - transition, 3.0))) * 7.0;
+        rowTops.clear();
+        rowBottoms.clear();
+        g.enableScissor(contentLeft(), viewportTop, contentRight(), viewportBottom);
         g.pose().pushPose();
         g.pose().translate(slide, 0.0, 0.0);
         drawPage(g, mouseX, mouseY, viewportTop, viewportBottom);
         g.pose().popPose();
+        g.disableScissor();
         g.drawString(font, "F9 / ESC  •  закрыть", left + 13, bottom - 15, MUTED, false);
 
         if (closing && animation() <= 0.001 && minecraft != null) {
@@ -226,7 +235,8 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Версия Minecraft", "1.21.11", "Целевая версия проекта", mouseX, mouseY);
             }
         }
-        int total = Math.max(1, y + (int) scroll);
+        pageContentHeight = Math.max(0, y + (int) scroll - (top + 4));
+        int total = pageContentHeight;
         int viewportHeight = Math.max(1, bottom - top);
         if (total > viewportHeight) {
             int trackX = contentRight() - 3;
@@ -249,6 +259,8 @@ public final class EngineSettingsScreen extends Screen {
     private int row(GuiGraphics g, int y, int bottom, String title, String value, String hint,
                     int mouseX, int mouseY) {
         int h = 39;
+        rowTops.add(y);
+        rowBottoms.add(y + h - 3);
         if (y + h >= contentTop() && y <= bottom) {
             int x = contentLeft();
             int right = contentRight() - 7;
@@ -316,8 +328,14 @@ public final class EngineSettingsScreen extends Screen {
         int top = contentTop();
         int bottom = contentBottom();
         if (mx >= contentLeft() && mx <= contentRight() && my >= top && my <= bottom) {
-            int index = (int) ((my - top + scroll - 4) / 39);
-            if (index >= 0) activateRow(index);
+            for (int i = 0; i < rowTops.size(); i++) {
+                int rowTop = rowTops.get(i) - (int) scroll;
+                int rowBottom = rowBottoms.get(i) - (int) scroll;
+                if (my >= rowTop && my <= rowBottom) {
+                    activateRow(i);
+                    return true;
+                }
+            }
             return true;
         }
         return true;
@@ -385,14 +403,7 @@ public final class EngineSettingsScreen extends Screen {
     }
 
     private double maxScroll() {
-        int contentHeight = switch (page) {
-            case 0 -> 392;
-            case 1 -> 353;
-            case 2 -> 275;
-            case 5, 6 -> 311;
-            default -> 194;
-        };
-        return Math.max(0, contentHeight - (contentBottom() - contentTop()));
+        return Math.max(0, pageContentHeight - (contentBottom() - contentTop()));
     }
 
     @Override
