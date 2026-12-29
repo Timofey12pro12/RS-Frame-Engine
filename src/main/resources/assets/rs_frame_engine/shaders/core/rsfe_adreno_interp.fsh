@@ -55,6 +55,7 @@ void main() {
     candidateCost = length(prevDown - b);
     if (candidateCost < bestCost) { bestCost = candidateCost; matchedPrevious = prevDown; }
     float matchConfidence = clamp((centerCost - bestCost) * 3.0, 0.0, 0.65);
+    matchConfidence *= (1.0 - edgeProtection * 0.8);
     vec3 motionCompensatedPrevious = mix(a, matchedPrevious, matchConfidence);
 
     float disagreement = max(abs(luma(a)-luma(b)), max(abs((a.r-a.g)-(b.r-b.g)),abs((a.b-a.g)-(b.b-b.g))) * 0.5);
