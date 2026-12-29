@@ -273,7 +273,7 @@ public final class EngineSettingsScreen extends Screen {
 
     private String onOff(boolean v) { return v ? "ВКЛ" : "ВЫКЛ"; }
     private String fmt(double v) { return Double.isFinite(v) ? String.format(java.util.Locale.ROOT, "%.1f", v) : "—"; }
-    private String factorLabel() { return "x" + FrameGenerationController.getOutputFactor(); }
+    private String factorLabel() { return "x" + EngineConfig.getOutputFactor(); }
     private String profileLabel() {
         return switch (EngineConfig.getRenderProfile()) {
             case AUTO -> "AUTO · " + RendererProbe.getGpuFamily();
@@ -325,30 +325,30 @@ public final class EngineSettingsScreen extends Screen {
             }
             case 1 -> {
                 switch (index) {
-                    case 1 -> FrameGenerationController.toggle();
-                    case 2 -> EngineConfig.cycleOutputFactor();
+                    case 0 -> FrameGenerationController.toggle();
+                    case 1 -> EngineConfig.cycleOutputFactor();
                 }
             }
             case 2 -> {
-                if (index == 1) EngineConfig.nextRenderProfile();
+                if (index == 0) EngineConfig.nextRenderProfile();
                 if (index == 5) toggleRife();
             }
             case 4 -> {
-                if (index == 1) EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
-                if (index == 2) EngineConfig.changeSmoothingStrength(10);
+                if (index == 0) EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
+                if (index == 1) EngineConfig.changeSmoothingStrength(10);
             }
             case 5 -> {
-                if (index == 1) BenchmarkRecorder.start();
-                if (index == 7) scroll = 0;
+                if (index == 0) BenchmarkRecorder.start();
+                if (index == 6) scroll = 0;
             }
             case 6 -> {
                 switch (index) {
-                    case 1 -> EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
-                    case 2 -> EngineConfig.setCompactHud(!EngineConfig.isCompactHud());
-                    case 3 -> EngineConfig.changeScale(25);
-                    case 4 -> EngineConfig.changeOpacity(10);
-                    case 5 -> EngineConfig.nextPosition();
-                    case 6 -> EngineConfig.centerPosition();
+                    case 0 -> EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
+                    case 1 -> EngineConfig.setCompactHud(!EngineConfig.isCompactHud());
+                    case 2 -> EngineConfig.changeScale(25);
+                    case 3 -> EngineConfig.changeOpacity(10);
+                    case 4 -> EngineConfig.nextPosition();
+                    case 5 -> EngineConfig.centerPosition();
                 }
             }
             default -> { }
