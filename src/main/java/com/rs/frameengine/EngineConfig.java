@@ -23,10 +23,10 @@ public final class EngineConfig {
     private static boolean frameGenerationEnabled = true;
     private static boolean frameSmoothingEnabled = true;
     private static RenderProfile renderProfile = RenderProfile.AUTO;
-    private static int smoothingStrength = 65;
+    private static int smoothingStrength = 25;
     private static int smoothingFactorTenths = 20;
     // Stored in tenths so 1.5x and 2.5x are represented without floating-point config drift.
-    private static int outputFactorTenths = 30;
+    private static int outputFactorTenths = 15;
     private static int scalePercent = 100;
     private static int opacityPercent = 85;
     private static int positionX = 8;
@@ -45,9 +45,9 @@ public final class EngineConfig {
             frameCaptureEnabled = Boolean.parseBoolean(p.getProperty("capture.enabled", "false"));
             frameGenerationEnabled = Boolean.parseBoolean(p.getProperty("framegen.enabled", "true"));
             frameSmoothingEnabled = Boolean.parseBoolean(p.getProperty("framegen.smoothing", "true"));
-            smoothingStrength = clamp(Integer.parseInt(p.getProperty("framegen.smoothing_strength", "50")), 0, 100);
+            smoothingStrength = clamp(Integer.parseInt(p.getProperty("framegen.smoothing_strength", "25")), 0, 100);
             smoothingFactorTenths = normalizeSmoothingFactor(Integer.parseInt(p.getProperty("framegen.smoothing_factor_tenths", "25")));
-            outputFactorTenths = normalizeOutputFactor(Integer.parseInt(p.getProperty("framegen.output_factor_tenths", "30")));
+            outputFactorTenths = normalizeOutputFactor(Integer.parseInt(p.getProperty("framegen.output_factor_tenths", "15")));
             try { renderProfile = RenderProfile.valueOf(p.getProperty("framegen.profile", "AUTO")); }
             catch (IllegalArgumentException ignored) { renderProfile = RenderProfile.AUTO; }
             scalePercent = clamp(Integer.parseInt(p.getProperty("overlay.scale", "100")), 75, 150);
