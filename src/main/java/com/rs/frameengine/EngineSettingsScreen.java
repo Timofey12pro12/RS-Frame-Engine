@@ -133,10 +133,10 @@ public final class EngineSettingsScreen extends Screen {
         rowTops.clear();
         rowBottoms.clear();
         g.enableScissor(contentLeft(), viewportTop, contentRight(), viewportBottom);
-        g.pose().pushPose();
-        g.pose().translate(slide, 0.0, 0.0);
+        g.pose().pushMatrix();
+        g.pose().translate((float) slide, 0.0f);
         drawPage(g, mouseX, mouseY, viewportTop, viewportBottom);
-        g.pose().popPose();
+        g.pose().popMatrix();
         g.disableScissor();
         g.drawString(font, "F9 / ESC  •  закрыть", left + 13, bottom - 15, MUTED, false);
 

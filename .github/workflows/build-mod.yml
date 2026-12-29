@@ -39,13 +39,13 @@ jobs:
       - name: Verify remapped mod archive exists
         shell: bash
         run: |
-          test -s build/libs/rs-frame-engine-0.1.0-dev.jar
-          jar tf build/libs/rs-frame-engine-0.1.0-dev.jar >/dev/null
+          test -s build/libs/rs-frame-engine-0.1.1.jar
+          jar tf build/libs/rs-frame-engine-0.1.1.jar >/dev/null
 
       - name: Upload single mod JAR
         uses: actions/upload-artifact@v4
         with:
           name: rs-frame-engine-mod
-          path: build/libs/rs-frame-engine-0.1.0-dev.jar
+          path: build/libs/rs-frame-engine-0.1.1.jar
           if-no-files-found: error
           retention-days: 14
