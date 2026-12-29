@@ -196,18 +196,18 @@ public final class EngineSettingsScreen extends Screen {
                 y += 34;
                 y = row(g, y, bottom, "GPU Color Blend", "РАБОТАЕТ", "Текущий лёгкий путь смешивания кадров", mouseX, mouseY);
                 y = row(g, y, bottom, "Rust Motion", "ЭКСПЕРИМЕНТ", "Нативный анализ есть, но не полноценный вывод кадров", mouseX, mouseY);
-                y = row(g, y, bottom, "AI / RIFE", rifeLabel(), "Нужен доступный LiteRT runtime и модель", mouseX, mouseY);
-                y = row(g, y, bottom, "Запуск / остановка RIFE", "Переключить", "Не гарантирует аппаратное ускорение", mouseX, mouseY);
+                y = row(g, y, bottom, "AI / RIFE", "ОТКЛЮЧЁН", "LiteRT удалён из рабочего пути; готовится native ncnn + Vulkan", mouseX, mouseY);
+                y = row(g, y, bottom, "ncnn + Vulkan", "В РАЗРАБОТКЕ", "Нужны Android ARM64 JNI-библиотека и RIFE-модель ncnn", mouseX, mouseY);
             }
             case 3 -> {
-                section(g, y, "Дополнительный генератор", "Нейросетевой RIFE поверх основного GPU-конвейера");
+                section(g, y, "Дополнительный генератор", "Планируемый native RIFE через ncnn + Vulkan");
                 y += 34;
-                y = row(g, y, bottom, "RIFE AI", RifeFramePipeline.isRequested() ? "ВКЛ / ЗАПУСК" : "ВЫКЛ",
-                        "Включить или остановить дополнительный AI-движок", mouseX, mouseY);
-                y = row(g, y, bottom, "Состояние AI", rifeLabel(),
-                        "Inference выполняется отдельно от render thread", mouseX, mouseY);
-                y = row(g, y, bottom, "LiteRT runtime", RifeRuntimeProbe.inspect(getClass().getClassLoader()).describe(),
-                        "Без runtime нейросетевой этап не запустится", mouseX, mouseY);
+                y = row(g, y, bottom, "RIFE AI", "НЕДОСТУПЕН",
+                        "LiteRT backend отключён: на Android он не запускается в текущей сборке", mouseX, mouseY);
+                y = row(g, y, bottom, "Состояние AI", "ОЖИДАЕТ ncnn",
+                        "Нейросетевой inference пока не подключён к рендеру", mouseX, mouseY);
+                y = row(g, y, bottom, "Native runtime", "ncnn / Vulkan · ARM64",
+                        "Нужны JNI .so, Vulkan backend и совместимые веса RIFE", mouseX, mouseY);
                 y = row(g, y, bottom, "Rust Motion", "АНАЛИЗ • НЕ ГЕНЕРАЦИЯ",
                         "Сбор анализа движения не подменяет генератор кадров", mouseX, mouseY);
             }
@@ -410,7 +410,7 @@ public final class EngineSettingsScreen extends Screen {
                 if (index == 4) toggleRife();
             }
             case 3 -> {
-                if (index == 0) toggleRife();
+                if (index == 0) { /* RIFE is intentionally disabled until the ncnn backend is real. */ }
             }
             case 4 -> {
                 if (index == 0) {
