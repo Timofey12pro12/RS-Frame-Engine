@@ -29,8 +29,6 @@ import java.util.OptionalInt;
  * This deliberately mirrors PureScale's low-cost MobileGL color path.
  */
 public final class FrameGenerationController {
-    private static final int OUTPUT_FACTOR = 3;
-    private static final int GENERATED_PER_PAIR = OUTPUT_FACTOR - 1;
     private static final int UNIFORM_BYTES = 32;
     private static final long MAX_FRAME_BYTES = 12L * 1024L * 1024L;
     private static final long MAX_HISTORY_BYTES = 24L * 1024L * 1024L;
@@ -49,6 +47,8 @@ public final class FrameGenerationController {
     private static int newerTarget = -1;
     private static int generatedRemaining;
     private static int generatedIndex;
+    private static int generatedTotal;
+    private static double fractionalSlotCarry;
     private static long lastRealCaptureNs;
     private static long lastRealFrameIntervalNanos;
     private static long generatedFrames;
@@ -93,7 +93,7 @@ public final class FrameGenerationController {
             return false;
         }
 
-        float alpha = (generatedIndex + 1.0f) / OUTPUT_FACTOR;
+        float alpha = (generatedIndex + 1.0f) / (generatedTotal + 1.0f);
         boolean neuralPresented = RifeFramePipeline.presentGeneratedSlot(client, generatedIndex);
         if (!neuralPresented && !presentGenerated(client, alpha)) {
             failedPasses++;
@@ -105,11 +105,12 @@ public final class FrameGenerationController {
         generatedIndex++;
         generatedRemaining--;
         generatedFrames++;
+        String factor = "x" + EngineConfig.getOutputFactor();
         status = neuralPresented
-                ? "RIFE neural interpolation x3 • synthetic " + generatedFrames
+                ? "RIFE neural interpolation " + factor + " • synthetic " + generatedFrames
                 : RifeFramePipeline.isActive()
-                        ? "GPU interpolation x3 • RIFE fallback • synthetic " + generatedFrames
-                        : "GPU interpolation x3 • non-AI • synthetic " + generatedFrames;
+                        ? "GPU interpolation " + factor + " • RIFE fallback • synthetic " + generatedFrames
+                        : "GPU interpolation " + factor + " • non-AI • synthetic " + generatedFrames;
         return true;
     }
 
@@ -159,11 +160,15 @@ public final class FrameGenerationController {
             if (lastRealTarget >= 0) {
                 olderTarget = lastRealTarget;
                 newerTarget = destination;
-                generatedRemaining = GENERATED_PER_PAIR;
+                double requestedSlots = Math.max(0.0, EngineConfig.getOutputFactor() - 1.0) + fractionalSlotCarry;
+                generatedTotal = (int) Math.floor(requestedSlots + 1.0e-9);
+                fractionalSlotCarry = requestedSlots - generatedTotal;
+                generatedRemaining = generatedTotal;
                 generatedIndex = 0;
                 status = "GPU-пара готова • два синтетических слота";
             } else {
                 generatedRemaining = 0;
+                generatedTotal = 0;
                 status = "первый GPU-кадр сохранён";
             }
             lastRealTarget = destination;
@@ -464,5 +469,5 @@ public final class FrameGenerationController {
         }
     }
     public static String getStatus() { return status; }
-    public static int getOutputFactor() { return OUTPUT_FACTOR; }
+    public static double getOutputFactor() { return EngineConfig.getOutputFactor(); }
 }
