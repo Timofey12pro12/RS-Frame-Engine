@@ -208,10 +208,10 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Fast Rust", "В разработке", "Отдельный рабочий backend пока отсутствует", mouseX, mouseY);
             }
             case 4 -> {
-                section(g, y, "Сглаживание", "Отдельный GPU-фильтр поверх генерации кадров");
+                section(g, y, "Сглаживание", "Лёгкий пространственный фильтр GPU, не motion blur");
                 y += 34;
                 y = row(g, y, bottom, "Сглаживание", onOff(EngineConfig.isFrameSmoothingEnabled()), "Включить или отключить фильтр", mouseX, mouseY);
-                y = row(g, y, bottom, "Сила фильтра", EngineConfig.getSmoothingStrength() + "%", "Нажми, чтобы изменить интенсивность", mouseX, mouseY);
+                y = row(g, y, bottom, "Сила фильтра", EngineConfig.getSmoothingStrength() + "%", "Нажми: 0 → 25 → 50 → 75 → 100 → 0", mouseX, mouseY);
                 y += 8;
                 section(g, y, "Коэффициент сглаживания", "Выбери радиус edge-aware фильтра");
                 y += 34;
@@ -222,7 +222,7 @@ public final class EngineSettingsScreen extends Screen {
                     y = row(g, y, bottom, label, selected ? "ВЫБРАНО" : "Выбрать",
                             selected ? "Текущий коэффициент" : "Радиус фильтра в пикселях", mouseX, mouseY);
                 }
-                y = row(g, y, bottom, "Размытие при движении", "Не подключено", "Не выдаём размытие за motion compensation", mouseX, mouseY);
+                y = row(g, y, bottom, "Motion blur", "Не подключён", "Для настоящего размытия нужны векторы движения; фильтр ниже — пространственный", mouseX, mouseY);
             }
             case 5 -> {
                 section(g, y, "Диагностика", "Измерения в реальном времени");
@@ -409,7 +409,7 @@ public final class EngineSettingsScreen extends Screen {
                 if (index == 0) {
                     EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
                 } else if (index == 1) {
-                    EngineConfig.changeSmoothingStrength(10);
+                    EngineConfig.cycleSmoothingStrength();
                 } else if (index >= 2 && index < 2 + SMOOTHING_TENTHS.length) {
                     EngineConfig.setSmoothingFactorTenths(SMOOTHING_TENTHS[index - 2]);
                 }
