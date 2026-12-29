@@ -18,6 +18,7 @@ public final class RSFrameEngineClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EngineConfig.load();
+        EngineKeybindings.register();
 
         RifeRuntimeProbe.Result rifeRuntime = RifeRuntimeProbe.inspect(
                 RSFrameEngineClient.class.getClassLoader());
@@ -47,13 +48,13 @@ public final class RSFrameEngineClient implements ClientModInitializer {
                     LOGGER.error("RS Frame Engine recovery is still pending. New Benchmark runs are blocked.");
                 }
             }
-            while (EngineKeybindings.OPEN_SETTINGS.consumeClick()) {
+            while (EngineKeybindings.consumeOpenSettingsClick()) {
                 client.setScreen(new EngineSettingsScreen(client.screen));
             }
-            while (EngineKeybindings.TOGGLE_BENCHMARK.consumeClick()) {
+            while (EngineKeybindings.consumeToggleBenchmarkClick()) {
                 BenchmarkRecorder.toggle();
             }
-            while (EngineKeybindings.TOGGLE_FRAME_GENERATION.consumeClick()) {
+            while (EngineKeybindings.consumeToggleFrameGenerationClick()) {
                 if (BenchmarkRecorder.isActive()) {
                     LOGGER.warn("Frame generation cannot be toggled during Benchmark; keep the output workload constant.");
                     continue;
@@ -61,7 +62,7 @@ public final class RSFrameEngineClient implements ClientModInitializer {
                 FrameGenerationController.toggle();
                 LOGGER.info("RS Frame Engine frame generation: {}", FrameGenerationController.isEnabled() ? "enabled" : "disabled");
             }
-            while (EngineKeybindings.TOGGLE_CAPTURE.consumeClick()) {
+            while (EngineKeybindings.consumeToggleCaptureClick()) {
                 if (BenchmarkRecorder.isActive()) {
                     LOGGER.warn("GPU readback cannot be toggled during Benchmark; keep the capture load constant.");
                     continue;
