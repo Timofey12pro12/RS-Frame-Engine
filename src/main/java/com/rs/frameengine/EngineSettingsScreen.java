@@ -27,6 +27,7 @@ public final class EngineSettingsScreen extends Screen {
     private static final String[] TITLES = {"Обзор", "Генерация", "Основной генератор",
             "Доп. генератор", "Сглаживание", "Диагностика", "Интерфейс и HUD", "О движке"};
     private static final int[] FACTOR_TENTHS = {15, 20, 25, 30, 40, 50, 60, 80, 100};
+    private static final int[] SMOOTHING_TENTHS = {15, 20, 25, 30, 35, 40};
 
     private final Screen parent;
     private int page;
@@ -205,12 +206,21 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Fast Rust", "В разработке", "Отдельный рабочий backend пока отсутствует", mouseX, mouseY);
             }
             case 4 -> {
-                section(g, y, "Сглаживание", "Визуальная мягкость не является ускорением FPS");
+                section(g, y, "Сглаживание", "Отдельный GPU-фильтр поверх генерации кадров");
                 y += 34;
-                y = row(g, y, bottom, "Адаптивное сглаживание", onOff(EngineConfig.isFrameSmoothingEnabled()), "Переключить текущий фильтр", mouseX, mouseY);
-                y = row(g, y, bottom, "Интенсивность", EngineConfig.getSmoothingStrength() + "%", "Нажми, чтобы увеличить; максимум 100%", mouseX, mouseY);
+                y = row(g, y, bottom, "Сглаживание", onOff(EngineConfig.isFrameSmoothingEnabled()), "Включить или отключить фильтр", mouseX, mouseY);
+                y = row(g, y, bottom, "Сила фильтра", EngineConfig.getSmoothingStrength() + "%", "Нажми, чтобы изменить интенсивность", mouseX, mouseY);
+                y += 8;
+                section(g, y, "Коэффициент сглаживания", "Выбери радиус edge-aware фильтра");
+                y += 34;
+                for (int factor : SMOOTHING_TENTHS) {
+                    double value = factor / 10.0;
+                    String label = "x" + String.format(java.util.Locale.ROOT, "%.1f", value);
+                    boolean selected = EngineConfig.getSmoothingFactor() == value;
+                    y = row(g, y, bottom, label, selected ? "ВЫБРАНО" : "Выбрать",
+                            selected ? "Текущий коэффициент" : "Радиус фильтра в пикселях", mouseX, mouseY);
+                }
                 y = row(g, y, bottom, "Размытие при движении", "Не подключено", "Не выдаём размытие за motion compensation", mouseX, mouseY);
-                y = row(g, y, bottom, "Защита деталей", "Базовая", "Параметр отдельного фильтра ещё не реализован", mouseX, mouseY);
             }
             case 5 -> {
                 section(g, y, "Диагностика", "Измерения в реальном времени");
@@ -372,8 +382,13 @@ public final class EngineSettingsScreen extends Screen {
                 if (index == 4) toggleRife();
             }
             case 4 -> {
-                if (index == 0) EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
-                if (index == 1) EngineConfig.changeSmoothingStrength(10);
+                if (index == 0) {
+                    EngineConfig.setFrameSmoothingEnabled(!EngineConfig.isFrameSmoothingEnabled());
+                } else if (index == 1) {
+                    EngineConfig.changeSmoothingStrength(10);
+                } else if (index >= 2 && index < 2 + SMOOTHING_TENTHS.length) {
+                    EngineConfig.setSmoothingFactorTenths(SMOOTHING_TENTHS[index - 2]);
+                }
             }
             case 5 -> {
                 if (index == 0) BenchmarkRecorder.start();
