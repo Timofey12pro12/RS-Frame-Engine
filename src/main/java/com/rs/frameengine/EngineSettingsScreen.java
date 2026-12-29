@@ -27,7 +27,7 @@ public final class EngineSettingsScreen extends Screen {
     private static final String[] TITLES = {"Обзор", "Генерация", "Основной генератор",
             "Доп. генератор", "Сглаживание", "Диагностика", "Интерфейс и HUD", "О движке"};
     private static final int[] FACTOR_TENTHS = {15, 20, 25, 30, 40, 50, 60, 80, 100};
-    private static final int[] SMOOTHING_TENTHS = {15, 20, 25, 30, 35, 40};
+    private static final int[] SMOOTHING_TENTHS = {15, 20, 30, 40};
 
     private final Screen parent;
     private int page;
@@ -200,12 +200,16 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Запуск / остановка RIFE", "Переключить", "Не гарантирует аппаратное ускорение", mouseX, mouseY);
             }
             case 3 -> {
-                section(g, y, "Дополнительный генератор", "Второй этап обработки");
+                section(g, y, "Дополнительный генератор", "Нейросетевой RIFE поверх основного GPU-конвейера");
                 y += 34;
-                y = row(g, y, bottom, "Доп. этап", "НЕ ПОДКЛЮЧЁН", "Не включаем фиктивные переключатели", mouseX, mouseY);
-                y = row(g, y, bottom, "Rust", "В разработке", "Требуется интеграция в вывод кадров", mouseX, mouseY);
-                y = row(g, y, bottom, "AI / Faster AI / Fast AI", "В разработке", "Требуется runtime и измерение производительности", mouseX, mouseY);
-                y = row(g, y, bottom, "Fast Rust", "В разработке", "Отдельный рабочий backend пока отсутствует", mouseX, mouseY);
+                y = row(g, y, bottom, "RIFE AI", RifeFramePipeline.isRequested() ? "ВКЛ / ЗАПУСК" : "ВЫКЛ",
+                        "Включить или остановить дополнительный AI-движок", mouseX, mouseY);
+                y = row(g, y, bottom, "Состояние AI", rifeLabel(),
+                        "Inference выполняется отдельно от render thread", mouseX, mouseY);
+                y = row(g, y, bottom, "LiteRT runtime", RifeRuntimeProbe.inspect(getClass().getClassLoader()).describe(),
+                        "Без runtime нейросетевой этап не запустится", mouseX, mouseY);
+                y = row(g, y, bottom, "Rust Motion", "АНАЛИЗ • НЕ ГЕНЕРАЦИЯ",
+                        "Сбор анализа движения не подменяет генератор кадров", mouseX, mouseY);
             }
             case 4 -> {
                 section(g, y, "Сглаживание", "Лёгкий пространственный фильтр GPU, не motion blur");
@@ -404,6 +408,9 @@ public final class EngineSettingsScreen extends Screen {
             case 2 -> {
                 if (index == 0) EngineConfig.nextRenderProfile();
                 if (index == 4) toggleRife();
+            }
+            case 3 -> {
+                if (index == 0) toggleRife();
             }
             case 4 -> {
                 if (index == 0) {
