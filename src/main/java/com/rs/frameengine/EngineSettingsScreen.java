@@ -31,6 +31,7 @@ public final class EngineSettingsScreen extends Screen {
     private long openedAt = System.nanoTime();
     private long closingAt;
     private boolean closing;
+    private long pageTransitionAt = System.nanoTime();
     private boolean draggingPreview;
     private double dragOffsetX, dragOffsetY, pointerX, pointerY;
 
@@ -120,7 +121,12 @@ public final class EngineSettingsScreen extends Screen {
         int viewportTop = contentTop();
         int viewportBottom = contentBottom();
         g.fill(contentLeft(), viewportTop - 8, contentRight(), viewportTop - 7, LINE);
+        double transition = Math.min(1.0, Math.max(0.0, (System.nanoTime() - pageTransitionAt) / 150_000_000.0));
+        double slide = (1.0 - (1.0 - Math.pow(1.0 - transition, 3.0))) * 7.0;
+        g.pose().pushPose();
+        g.pose().translate(slide, 0.0, 0.0);
         drawPage(g, mouseX, mouseY, viewportTop, viewportBottom);
+        g.pose().popPose();
         g.drawString(font, "F9 / ESC  •  закрыть", left + 13, bottom - 15, MUTED, false);
 
         if (closing && animation() <= 0.001 && minecraft != null) {
@@ -148,7 +154,7 @@ public final class EngineSettingsScreen extends Screen {
                 y = row(g, y, bottom, "Native Analysis", onOff(FrameAnalysisWorker.isEnabled()), FrameAnalysisWorker.getStatus(), mouseX, mouseY);
             }
             case 1 -> {
-                section(g, y, "Генерация кадров", "Коэффициент задаёт среднее число выходных слотов");
+                section(g, y, "Генерация кадров", "1.5× · 2× · 2.5× · 3× · 4× · 5× · 6× · 8× · 10×");
                 y += 34;
                 y = row(g, y, bottom, "Генерация", onOff(FrameGenerationController.isEnabled()), "Переключить движок (F6)", mouseX, mouseY);
                 y = row(g, y, bottom, "Коэффициент", factorLabel(), "Нажимай, чтобы выбрать следующий", mouseX, mouseY);
@@ -178,7 +184,7 @@ public final class EngineSettingsScreen extends Screen {
                 y += 34;
                 y = row(g, y, bottom, "Доп. этап", "НЕ ПОДКЛЮЧЁН", "Не включаем фиктивные переключатели", mouseX, mouseY);
                 y = row(g, y, bottom, "Rust", "В разработке", "Требуется интеграция в вывод кадров", mouseX, mouseY);
-                y = row(g, y, bottom, "AI / Faster AI", "В разработке", "Требуется runtime и измерение производительности", mouseX, mouseY);
+                y = row(g, y, bottom, "AI / Faster AI / Fast AI", "В разработке", "Требуется runtime и измерение производительности", mouseX, mouseY);
                 y = row(g, y, bottom, "Fast Rust", "В разработке", "Отдельный рабочий backend пока отсутствует", mouseX, mouseY);
             }
             case 4 -> {
@@ -298,6 +304,7 @@ public final class EngineSettingsScreen extends Screen {
             if (mx >= navX && mx <= left + sidebarWidth() - 7 && my >= y && my <= y + 25) {
                 page = i;
                 scroll = 0;
+                pageTransitionAt = System.nanoTime();
                 return true;
             }
         }
@@ -369,8 +376,19 @@ public final class EngineSettingsScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (mouseX < panelLeft() || mouseY < contentTop() || mouseY > contentBottom()) return false;
-        scroll = Math.max(0, Math.min(1200, scroll - verticalAmount * 28));
+        scroll = Math.max(0, Math.min(maxScroll(), scroll - verticalAmount * 28));
         return true;
+    }
+
+    private double maxScroll() {
+        int contentHeight = switch (page) {
+            case 0 -> 392;
+            case 1 -> 353;
+            case 2 -> 275;
+            case 5, 6 -> 311;
+            default -> 194;
+        };
+        return Math.max(0, contentHeight - (contentBottom() - contentTop()));
     }
 
     @Override
