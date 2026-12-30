@@ -14,10 +14,13 @@ import net.minecraft.resources.Identifier;
  */
 public final class FrameGenerationPipelines {
     private static final Identifier SCREEN_QUAD = id("core/rsfe_screenquad");
+    private static final Identifier MOBILE_FRAGMENT = id("core/rsfe_mobile_interp");
     private static final Identifier HELIO_FRAGMENT = id("core/rsfe_helio_interp");
     private static final Identifier ADRENO_FRAGMENT = id("core/rsfe_adreno_interp");
     private static final Identifier RIFE_FRAGMENT = id("core/rsfe_rife_present");
 
+    public static final RenderPipeline MOBILE_INTERPOLATION = build(
+            "pipeline/mobile_frame_interpolation", MOBILE_FRAGMENT);
     public static final RenderPipeline HELIO_MALI_INTERPOLATION = build(
             "pipeline/helio_mali_interpolation", HELIO_FRAGMENT);
     public static final RenderPipeline ADRENO_INTERPOLATION = build(
