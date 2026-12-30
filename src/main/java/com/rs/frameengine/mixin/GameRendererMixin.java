@@ -16,26 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Inject(
-            method = "renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
-            at = @At("HEAD"),
-            cancellable = true
-    )
-    private void rsFrameEngine$presentGeneratedWorldFrame(DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
-        if (FrameGenerationController.onRenderHead(Minecraft.getInstance())) callbackInfo.cancel();
-    }
-
-    @Inject(
-            method = "renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
-            at = @At("RETURN")
-    )
-    private void rsFrameEngine$captureRealWorldFrame(DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
-        Minecraft client = Minecraft.getInstance();
-        FrameGenerationController.onRealFrameCompleted(client);
-        // Capture the world pass here, before GameRenderer.render() draws HUD/GUI layers.
-        FrameCaptureReadback.captureCompletedWorldFrame(client);
-    }
-
-    @Inject(
             method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
             at = @At("RETURN")
     )
@@ -43,9 +23,9 @@ public abstract class GameRendererMixin {
         Minecraft client = Minecraft.getInstance();
         // Per-tick lifecycle handling clears stale state when this render hook is skipped.
         FrameCaptureDiagnostics.observeCompletedRender(client);
-        boolean generatedFrame = FrameGenerationController.consumeGeneratedFrameFlag();
+        FrameCaptureReadback.captureCompletedRender(client);
         if (!client.noRender) {
-            FrameTelemetry.onCompletedRenderFrame(generatedFrame);
+            FrameTelemetry.onCompletedRenderFrame();
         }
     }
 }
