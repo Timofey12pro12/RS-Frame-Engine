@@ -22,7 +22,14 @@ void main() {
 
     float amount = clamp(Controls.y, 0.0, 1.0);
     float alpha = clamp(SizeAlpha.z, 0.0, 1.0);
-    vec3 temporal = mix(previous, current, alpha);
+    // Color-only fallback: reject temporal blending where the pixel changed
+    // substantially. This reduces double-image ghosting on moving entities,
+    // shadows and disocclusion edges when motion vectors are unavailable.
+    vec3 pixelDelta = abs(previous - current);
+    float maxDelta = max(pixelDelta.r, max(pixelDelta.g, pixelDelta.b));
+    float motionConfidence = 1.0 - smoothstep(0.045, 0.16, maxDelta);
+    float safeAlpha = mix(1.0, alpha, motionConfidence);
+    vec3 temporal = mix(previous, current, safeAlpha);
 
     // Optional edge-aware spatial smoothing. At 0% this branch performs no
     // neighbor fetches, keeping the generation pass to two texture reads.
@@ -42,7 +49,7 @@ void main() {
         float wD = exp(-abs(luma(downColor) - centerLuma) * 12.0);
         vec3 filtered = (current + leftColor*wL + rightColor*wR + upColor*wU + downColor*wD)
                       / (1.0 + wL + wR + wU + wD);
-        float filterMix = amount * 0.22;
+        float filterMix = amount * 0.22 * motionConfidence;
         temporal = mix(temporal, filtered, filterMix);
     }
 

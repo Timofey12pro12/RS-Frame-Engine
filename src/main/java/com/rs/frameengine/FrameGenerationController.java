@@ -54,6 +54,10 @@ public final class FrameGenerationController {
     private static float lastCameraYaw;
     private static float lastCameraPitch;
     private static boolean cameraPoseInitialized;
+    private static double lastPlayerX;
+    private static double lastPlayerY;
+    private static double lastPlayerZ;
+    private static boolean playerPositionInitialized;
     private static double cameraMotionDegreesPerFrame;
     private static long lastRealFrameIntervalNanos;
     private static long generatedFrames;
@@ -101,6 +105,17 @@ public final class FrameGenerationController {
         // Compare the live player view against the last REAL captured camera pose.
         // Do not update the baseline while presenting synthetic frames: doing so
         // would hide continuing touch input and allow stale frames to accumulate.
+        // The current shader has no optical-flow or world-motion vectors. Never
+        // blend two world frames after the player has translated: that produces
+        // visible backward/forward ghosting during walking, sprinting, jumping
+        // and knockback. Render a real frame instead until motion is compensated.
+        if (playerMovedSinceRealFrame(client, 0.008)) {
+            generatedRemaining = 0;
+            generatedIndex = 0;
+            status = "реальный кадр • движение игрока (безопасный пропуск)";
+            return false;
+        }
+
         if (cameraMovedSinceRealFrame(client, 0.20f)) {
             generatedRemaining = 0;
             generatedIndex = 0;
@@ -196,6 +211,7 @@ public final class FrameGenerationController {
             }
             lastRealCaptureNs = completedAt;
             updateCameraMotion(client);
+            updatePlayerPosition(client);
             realFrames++;
         } catch (RuntimeException | OutOfMemoryError exception) {
             broken = true;
@@ -473,6 +489,7 @@ public final class FrameGenerationController {
         lastRealCaptureNs = 0L;
         lastRealFrameIntervalNanos = 0L;
         cameraPoseInitialized = false;
+        playerPositionInitialized = false;
         cameraMotionDegreesPerFrame = 0.0;
     }
 
@@ -505,6 +522,25 @@ public final class FrameGenerationController {
         yawDelta = Math.min(yawDelta, 360.0f - yawDelta);
         float pitchDelta = Math.abs(pitch - lastCameraPitch);
         return Math.hypot(yawDelta, pitchDelta) >= thresholdDegrees;
+    }
+
+    private static void updatePlayerPosition(Minecraft client) {
+        if (client == null || client.player == null) {
+            playerPositionInitialized = false;
+            return;
+        }
+        lastPlayerX = client.player.getX();
+        lastPlayerY = client.player.getY();
+        lastPlayerZ = client.player.getZ();
+        playerPositionInitialized = true;
+    }
+
+    private static boolean playerMovedSinceRealFrame(Minecraft client, double thresholdBlocks) {
+        if (client == null || client.player == null || !playerPositionInitialized) return false;
+        double dx = client.player.getX() - lastPlayerX;
+        double dy = client.player.getY() - lastPlayerY;
+        double dz = client.player.getZ() - lastPlayerZ;
+        return dx * dx + dy * dy + dz * dz >= thresholdBlocks * thresholdBlocks;
     }
 
     public static double getCameraMotionDegreesPerFrame() {
