@@ -177,8 +177,12 @@ void main() {
         warpedCurrent = texture(FrameCurrent, currentUv).rgb;
     }
     vec3 warpedBlend = mix(warpedPrevious, warpedCurrent, alpha);
-    vec3 nearestReal = alpha < 0.5 ? previous : current;
-    vec3 temporal = mix(nearestReal, warpedBlend, motionConfidence);
+    // If correspondence is uncertain (large motion, fast camera turns, or
+    // disocclusion), keep producing a genuine in-between image with temporal
+    // blending instead of holding the nearer source frame. This trades some
+    // ghosting for continuous motion and avoids a slideshow-like duplicate slot.
+    vec3 temporalBlend = mix(previous, current, alpha);
+    vec3 temporal = mix(temporalBlend, warpedBlend, motionConfidence);
 
     // Run the optional spatial filter only when its result can affect this pixel.
     // Linear edge weights avoid four expensive exp() evaluations on mobile GPUs.
