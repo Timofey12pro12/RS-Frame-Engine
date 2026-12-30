@@ -1,6 +1,6 @@
 # RS Frame Engine — GPU Frame Generation
 
-Status: source implementation present; **not built, tested, or validated on a device**.
+Status: source implementation present; branch CI compiles and packages the mod on pushes; **device behavior and physical-display FPS remain unvalidated**.
 
 ## What is connected now
 
