@@ -1,4 +1,5 @@
-#version 150
+#version 320 es
+precision highp float;
 
 out vec2 texCoord;
 
