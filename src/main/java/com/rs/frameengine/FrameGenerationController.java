@@ -49,6 +49,9 @@ public final class FrameGenerationController {
     private static int generatedIndex;
     private static long generatedFrames;
     private static long realFrames;
+    private static long skippedGeneratedSlots;
+    private static long lastRealFrameCompletedNanos;
+    private static long lastRealFrameIntervalNanos;
     private static boolean pipelineTried;
     private static boolean pipelineReady;
     private static boolean broken;
@@ -72,6 +75,7 @@ public final class FrameGenerationController {
 
         float alpha = (generatedIndex + 1.0f) / OUTPUT_FACTOR;
         if (!presentGenerated(client, alpha)) {
+            skippedGeneratedSlots += generatedRemaining;
             generatedRemaining = 0;
             return false;
         }
@@ -118,6 +122,16 @@ public final class FrameGenerationController {
             CommandEncoder encoder = device.createCommandEncoder();
             encoder.copyTextureToTexture(source, destinationTarget.getColorTexture(),
                     0, 0, 0, 0, 0, w, h);
+
+            long completedAtNanos = System.nanoTime();
+            if (lastRealFrameCompletedNanos > 0L) {
+                lastRealFrameIntervalNanos = Math.max(0L, completedAtNanos - lastRealFrameCompletedNanos);
+            }
+            lastRealFrameCompletedNanos = completedAtNanos;
+
+            // A newer real frame supersedes any generated slots that were not presented.
+            skippedGeneratedSlots += generatedRemaining;
+            generatedRemaining = 0;
 
             if (lastRealTarget >= 0) {
                 olderTarget = lastRealTarget;
@@ -267,6 +281,8 @@ public final class FrameGenerationController {
         newerTarget = -1;
         generatedRemaining = 0;
         generatedIndex = 0;
+        lastRealFrameCompletedNanos = 0L;
+        lastRealFrameIntervalNanos = 0L;
     }
 
     public static boolean isEnabled() { return EngineConfig.isFrameGenerationEnabled(); }
@@ -276,10 +292,10 @@ public final class FrameGenerationController {
     public static int getOutputFactor() { return OUTPUT_FACTOR; }
 
     // Compatibility telemetry retained for the settings screen and benchmark.
-    public static long getSkippedSlots() { return 0L; }
+    public static long getSkippedSlots() { return skippedGeneratedSlots; }
     public static long getFailedPasses() { return broken ? 1L : 0L; }
     public static double getCameraMotionDegreesPerFrame() { return 0.0; }
-    public static long getLastRealFrameIntervalNanos() { return 0L; }
+    public static long getLastRealFrameIntervalNanos() { return lastRealFrameIntervalNanos; }
     public static boolean consumeGeneratedFrameFlag() {
         boolean generated = generatedFrameFlag;
         generatedFrameFlag = false;
