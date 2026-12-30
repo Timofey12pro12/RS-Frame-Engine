@@ -31,138 +31,95 @@ void main() {
     float rejectStart = max(0.015, Controls.x * 0.375);
     float rejectFull = max(rejectStart + 0.025, Controls.x * 1.333);
 
-    // Five-point local correspondence search (center + four cardinal neighbors).
-    // It estimates only small image-space motion; it is not dense optical flow.
+    // Motion-adaptive coarse-to-fine search. The Java controller estimates a
+    // conservative screen-space radius from player displacement and camera turn.
+    // Four coarse probes find larger shifts; four local probes refine the match.
+    // This spends roughly the same worst-case search budget as the old forward +
+    // reverse checks, but uses it to follow fast movement instead of rechecking
+    // the same tiny neighborhood in the opposite direction.
     float bestError = matchError(previous, current);
     float secondBestError = 1.0e6;
     vec2 bestOffset = vec2(0.0);
-    // Keep the winning previous-frame sample; the reverse pass needs it again.
-    // Reusing it avoids an extra texture fetch for every confidently moving pixel.
-    vec3 bestPreviousColor = previous;
+    vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
     if (bestError > rejectStart) {
-        vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
-        float searchRadius = clamp(Controls.w * 0.5, 0.75, 2.0);
-        vec2 stepX = vec2(texel.x * searchRadius, 0.0);
-        vec2 stepY = vec2(0.0, texel.y * searchRadius);
+        float coarseRadius = clamp(Controls.z, 4.0, 32.0);
+        vec2 coarseX = vec2(texel.x * coarseRadius, 0.0);
+        vec2 coarseY = vec2(0.0, texel.y * coarseRadius);
 
-        vec3 candidate = texture(FramePrevious, clamp(uv - stepX, vec2(0.0), vec2(1.0))).rgb;
+        vec3 candidate = texture(FramePrevious, clamp(uv - coarseX, vec2(0.0), vec2(1.0))).rgb;
         float candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
             secondBestError = bestError;
             bestError = candidateError;
-            bestOffset = -stepX;
-            bestPreviousColor = candidate;
-        } else {
-            secondBestError = min(secondBestError, candidateError);
-        }
+            bestOffset = -coarseX;
+        } else secondBestError = min(secondBestError, candidateError);
 
-        candidate = texture(FramePrevious, clamp(uv + stepX, vec2(0.0), vec2(1.0))).rgb;
+        candidate = texture(FramePrevious, clamp(uv + coarseX, vec2(0.0), vec2(1.0))).rgb;
         candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
             secondBestError = bestError;
             bestError = candidateError;
-            bestOffset = stepX;
-            bestPreviousColor = candidate;
-        } else {
-            secondBestError = min(secondBestError, candidateError);
-        }
+            bestOffset = coarseX;
+        } else secondBestError = min(secondBestError, candidateError);
 
-        candidate = texture(FramePrevious, clamp(uv - stepY, vec2(0.0), vec2(1.0))).rgb;
+        candidate = texture(FramePrevious, clamp(uv - coarseY, vec2(0.0), vec2(1.0))).rgb;
         candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
             secondBestError = bestError;
             bestError = candidateError;
-            bestOffset = -stepY;
-            bestPreviousColor = candidate;
-        } else {
-            secondBestError = min(secondBestError, candidateError);
-        }
+            bestOffset = -coarseY;
+        } else secondBestError = min(secondBestError, candidateError);
 
-        candidate = texture(FramePrevious, clamp(uv + stepY, vec2(0.0), vec2(1.0))).rgb;
+        candidate = texture(FramePrevious, clamp(uv + coarseY, vec2(0.0), vec2(1.0))).rgb;
         candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
             secondBestError = bestError;
             bestError = candidateError;
-            bestOffset = stepY;
-            bestPreviousColor = candidate;
-        } else {
-            secondBestError = min(secondBestError, candidateError);
-        }
+            bestOffset = coarseY;
+        } else secondBestError = min(secondBestError, candidateError);
+
+        float fineRadius = clamp(Controls.w * 0.5, 0.75, 2.0);
+        vec2 fineX = vec2(texel.x * fineRadius, 0.0);
+        vec2 fineY = vec2(0.0, texel.y * fineRadius);
+        vec2 coarseOffset = bestOffset;
+
+        candidate = texture(FramePrevious, clamp(uv + coarseOffset - fineX, vec2(0.0), vec2(1.0))).rgb;
+        candidateError = matchError(candidate, current);
+        if (candidateError < bestError) {
+            secondBestError = bestError;
+            bestError = candidateError;
+            bestOffset = coarseOffset - fineX;
+        } else secondBestError = min(secondBestError, candidateError);
+
+        candidate = texture(FramePrevious, clamp(uv + coarseOffset + fineX, vec2(0.0), vec2(1.0))).rgb;
+        candidateError = matchError(candidate, current);
+        if (candidateError < bestError) {
+            secondBestError = bestError;
+            bestError = candidateError;
+            bestOffset = coarseOffset + fineX;
+        } else secondBestError = min(secondBestError, candidateError);
+
+        candidate = texture(FramePrevious, clamp(uv + coarseOffset - fineY, vec2(0.0), vec2(1.0))).rgb;
+        candidateError = matchError(candidate, current);
+        if (candidateError < bestError) {
+            secondBestError = bestError;
+            bestError = candidateError;
+            bestOffset = coarseOffset - fineY;
+        } else secondBestError = min(secondBestError, candidateError);
+
+        candidate = texture(FramePrevious, clamp(uv + coarseOffset + fineY, vec2(0.0), vec2(1.0))).rgb;
+        candidateError = matchError(candidate, current);
+        if (candidateError < bestError) {
+            secondBestError = bestError;
+            bestError = candidateError;
+            bestOffset = coarseOffset + fineY;
+        } else secondBestError = min(secondBestError, candidateError);
     }
 
     float matchConfidence = 1.0 - smoothstep(rejectStart, rejectFull, bestError);
     float hasDisplacement = step(0.000001, dot(bestOffset, bestOffset));
     float uniqueness = mix(1.0, smoothstep(0.004, 0.035, secondBestError - bestError), hasDisplacement);
 
-    // Bidirectional consistency check. The first search maps the current pixel
-    // back into the previous frame. For moving pixels, independently search
-    // forward from that previous-frame location. A poor round trip is treated
-    // as an occlusion/disocclusion or an ambiguous match, not as valid motion.
-    float flowConsistency = 1.0;
-    float reverseConfidence = 1.0;
-    if (hasDisplacement > 0.5 && matchConfidence > 0.12 && uniqueness > 0.12) {
-        vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
-        float searchRadius = clamp(Controls.w * 0.5, 0.75, 2.0);
-        vec2 stepX = vec2(texel.x * searchRadius, 0.0);
-        vec2 stepY = vec2(0.0, texel.y * searchRadius);
-        vec2 previousSourceUv = clamp(uv + bestOffset, vec2(0.0), vec2(1.0));
-        // Both colors are already resident from the forward search/main pixel.
-        // Avoid re-reading the same two texels from the texture cache.
-        vec3 previousSource = bestPreviousColor;
-        float forwardBestError = matchError(previousSource, current);
-        float forwardSecondError = 1.0e6;
-        vec2 forwardOffset = vec2(0.0);
-
-        vec3 forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv - stepX, vec2(0.0), vec2(1.0))).rgb;
-        float forwardError = matchError(previousSource, forwardCandidate);
-        if (forwardError < forwardBestError) {
-            forwardSecondError = forwardBestError;
-            forwardBestError = forwardError;
-            forwardOffset = -stepX;
-        } else {
-            forwardSecondError = min(forwardSecondError, forwardError);
-        }
-
-        forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv + stepX, vec2(0.0), vec2(1.0))).rgb;
-        forwardError = matchError(previousSource, forwardCandidate);
-        if (forwardError < forwardBestError) {
-            forwardSecondError = forwardBestError;
-            forwardBestError = forwardError;
-            forwardOffset = stepX;
-        } else {
-            forwardSecondError = min(forwardSecondError, forwardError);
-        }
-
-        forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv - stepY, vec2(0.0), vec2(1.0))).rgb;
-        forwardError = matchError(previousSource, forwardCandidate);
-        if (forwardError < forwardBestError) {
-            forwardSecondError = forwardBestError;
-            forwardBestError = forwardError;
-            forwardOffset = -stepY;
-        } else {
-            forwardSecondError = min(forwardSecondError, forwardError);
-        }
-
-        forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv + stepY, vec2(0.0), vec2(1.0))).rgb;
-        forwardError = matchError(previousSource, forwardCandidate);
-        if (forwardError < forwardBestError) {
-            forwardSecondError = forwardBestError;
-            forwardBestError = forwardError;
-            forwardOffset = stepY;
-        } else {
-            forwardSecondError = min(forwardSecondError, forwardError);
-        }
-
-        float roundTripPixels = length((bestOffset + forwardOffset) / max(texel, vec2(1.0e-6)));
-        flowConsistency = 1.0 - smoothstep(0.75, 2.0, roundTripPixels);
-        float forwardMatchConfidence = 1.0 - smoothstep(rejectStart, rejectFull, forwardBestError);
-        float forwardUniqueness = mix(1.0,
-            smoothstep(0.004, 0.035, forwardSecondError - forwardBestError),
-            step(0.000001, dot(forwardOffset, forwardOffset)));
-        reverseConfidence = forwardMatchConfidence * forwardUniqueness;
-    }
-
-    float motionConfidence = matchConfidence * uniqueness * flowConsistency * reverseConfidence;
     vec2 motionOffset = bestOffset * motionConfidence;
     // Symmetric temporal warping. When correspondence is unreliable, use the
     // temporally nearer real frame instead of blending two unrelated objects.
@@ -188,8 +145,7 @@ void main() {
     // Linear edge weights avoid four expensive exp() evaluations on mobile GPUs.
     if (amount > 0.001 && motionConfidence > 0.15) {
         vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
-        // bestOffset is zero or one cardinal search step, so the max
-        // absolute component equals its vector length without a square root.
+        // Use the dominant axis of the selected multi-pixel motion estimate.
         vec2 shiftPixels = abs(bestOffset / max(texel, vec2(1.0e-6)));
         float pixelShift = max(shiftPixels.x, shiftPixels.y);
         float staticConfidence = 1.0 - smoothstep(0.25, 1.5, pixelShift);
