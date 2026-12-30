@@ -9,7 +9,6 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class FrameOverlay {
     private static final int BASE_WIDTH = 190;
-    private static final int BASE_HEIGHT = 106;
 
     private FrameOverlay() {}
 
@@ -21,7 +20,11 @@ public final class FrameOverlay {
         if (!EngineConfig.isOverlayEnabled() || !FrameTelemetry.isInWorld()) return;
         int scale = EngineConfig.getScalePercent();
         int width = BASE_WIDTH * scale / 100;
-        int height = (EngineConfig.isCompactHud() ? 44 : BASE_HEIGHT) * scale / 100;
+        int fpsRows = (EngineConfig.isShowRealFps() ? 1 : 0)
+                + (EngineConfig.isShowGeneratedFps() ? 1 : 0)
+                + (EngineConfig.isShowTotalFps() ? 1 : 0);
+        int detailRows = EngineConfig.isCompactHud() ? 0 : 6;
+        int height = Math.max(28, (24 + fpsRows * 12 + detailRows * 12) * scale / 100);
         int availableX = Math.max(0, client.getWindow().getGuiScaledWidth() - width);
         int availableY = Math.max(0, client.getWindow().getGuiScaledHeight() - height);
         int left = availableX * EngineConfig.getPositionX() / 100;
@@ -40,25 +43,45 @@ public final class FrameOverlay {
                 (accentAlpha << 24) | 0x00D8B45A);
 
         graphics.drawString(client.font, "❄ RS PERFORMANCE", left + 8 * unit / 100, top + 5 * unit / 100, 0xFFFFE6B0, true);
-        graphics.drawString(client.font, "RENDER FPS  " + FrameTelemetry.getCompletedRenderFps() + " FPS",
-                left + 8 * unit / 100, top + 18 * unit / 100, 0xFFFFFFFF, true);
-        graphics.drawString(client.font, "FRAME  " + formatMs(FrameTelemetry.getAverageFrameTimeMs()) + " ms",
-                left + 8 * unit / 100, top + 30 * unit / 100, 0xFFCCCCCC, true);
+        int lineY = top + 18 * unit / 100;
+        int lineStep = 12 * unit / 100;
+        if (EngineConfig.isShowRealFps()) {
+            graphics.drawString(client.font, "REAL FPS  " + FrameTelemetry.getRealFps() + " FPS",
+                    left + 8 * unit / 100, lineY, 0xFFFFFFFF, true);
+            lineY += lineStep;
+        }
+        if (EngineConfig.isShowGeneratedFps()) {
+            graphics.drawString(client.font, "GENERATED FPS  " + FrameTelemetry.getGeneratedFps() + " FPS",
+                    left + 8 * unit / 100, lineY, 0xFFFF7777, true);
+            lineY += lineStep;
+        }
+        if (EngineConfig.isShowTotalFps()) {
+            graphics.drawString(client.font, "TOTAL FPS  " + FrameTelemetry.getTotalFps() + " FPS",
+                    left + 8 * unit / 100, lineY, 0xFF9FE6C1, true);
+            lineY += lineStep;
+        }
         if (!EngineConfig.isCompactHud()) {
+            graphics.drawString(client.font, "FRAME  " + formatMs(FrameTelemetry.getAverageFrameTimeMs()) + " ms",
+                    left + 8 * unit / 100, lineY, 0xFFCCCCCC, true);
+            lineY += lineStep;
             graphics.drawString(client.font, "1% LOW  " + FrameTelemetry.getOnePercentLowFps() + " FPS",
-                    left + 8 * unit / 100, top + 42 * unit / 100, 0xFFCCCCCC, true);
+                    left + 8 * unit / 100, lineY, 0xFFCCCCCC, true);
+            lineY += lineStep;
             graphics.drawString(client.font, "JITTER  " + formatMs(FrameTelemetry.getFrameTimeJitterMs())
                             + " ms  HITCH  " + FrameTelemetry.getHitchCount(),
-                    left + 8 * unit / 100, top + 54 * unit / 100, 0xFFCCCCCC, true);
+                    left + 8 * unit / 100, lineY, 0xFFCCCCCC, true);
+            lineY += lineStep;
             String gpuMain = GpuTimerQueryRing.hasSamples()
                     ? formatMs(GpuTimerQueryRing.getLastMainPassMs()) + " ms AVG "
                             + formatMs(GpuTimerQueryRing.getAverageMainPassMs())
                     : "--";
             graphics.drawString(client.font, "GPU MAIN  " + gpuMain,
-                    left + 8 * unit / 100, top + 66 * unit / 100, 0xFFCCCCCC, true);
+                    left + 8 * unit / 100, lineY, 0xFFCCCCCC, true);
+            lineY += lineStep;
             graphics.drawString(client.font, "GPU GEN SUBMITTED  " + FrameGenerationController.getGeneratedFrames()
                             + "  •  MODE x" + formatFactor(FrameGenerationController.getOutputFactor()),
-                    left + 8 * unit / 100, top + 78 * unit / 100, 0xFFFF6666, true);
+                    left + 8 * unit / 100, lineY, 0xFFFF6666, true);
+            lineY += lineStep;
             String rifeLine = RifeFramePipeline.isRequested()
                     ? "RIFE  " + RifeFramePipeline.getStatus()
                             + "  •  " + RifeFramePipeline.getAcceleratorName()
@@ -66,7 +89,7 @@ public final class FrameOverlay {
                             + "  OUT " + RifeFramePipeline.getPublished()
                     : "RIFE AI  OFF";
             graphics.drawString(client.font, rifeLine,
-                    left + 8 * unit / 100, top + 90 * unit / 100, 0xFF9FE6C1, true);
+                    left + 8 * unit / 100, lineY, 0xFF9FE6C1, true);
         }
     }
 

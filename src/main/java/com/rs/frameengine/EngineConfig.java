@@ -19,6 +19,9 @@ public final class EngineConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("rs-frame-engine.properties");
     private static boolean overlayEnabled = true;
     private static boolean compactHud = false;
+    private static boolean showRealFps = true;
+    private static boolean showGeneratedFps = true;
+    private static boolean showTotalFps = true;
     private static boolean frameCaptureEnabled = false;
     private static boolean frameGenerationEnabled = true;
     private static boolean frameSmoothingEnabled = true;
@@ -42,6 +45,9 @@ public final class EngineConfig {
             p.load(in);
             overlayEnabled = Boolean.parseBoolean(p.getProperty("overlay.enabled", "true"));
             compactHud = Boolean.parseBoolean(p.getProperty("overlay.compact", "false"));
+            showRealFps = Boolean.parseBoolean(p.getProperty("overlay.show_real_fps", "true"));
+            showGeneratedFps = Boolean.parseBoolean(p.getProperty("overlay.show_generated_fps", "true"));
+            showTotalFps = Boolean.parseBoolean(p.getProperty("overlay.show_total_fps", "true"));
             frameCaptureEnabled = Boolean.parseBoolean(p.getProperty("capture.enabled", "false"));
             frameGenerationEnabled = Boolean.parseBoolean(p.getProperty("framegen.enabled", "true"));
             frameSmoothingEnabled = Boolean.parseBoolean(p.getProperty("framegen.smoothing", "true"));
@@ -65,6 +71,9 @@ public final class EngineConfig {
         Properties p = new Properties();
         p.setProperty("overlay.enabled", Boolean.toString(overlayEnabled));
         p.setProperty("overlay.compact", Boolean.toString(compactHud));
+        p.setProperty("overlay.show_real_fps", Boolean.toString(showRealFps));
+        p.setProperty("overlay.show_generated_fps", Boolean.toString(showGeneratedFps));
+        p.setProperty("overlay.show_total_fps", Boolean.toString(showTotalFps));
         p.setProperty("capture.enabled", Boolean.toString(frameCaptureEnabled));
         p.setProperty("framegen.enabled", Boolean.toString(frameGenerationEnabled));
         p.setProperty("framegen.smoothing", Boolean.toString(frameSmoothingEnabled));
@@ -99,6 +108,9 @@ public final class EngineConfig {
 
     public static boolean isOverlayEnabled() { return overlayEnabled; }
     public static boolean isCompactHud() { return compactHud; }
+    public static boolean isShowRealFps() { return showRealFps; }
+    public static boolean isShowGeneratedFps() { return showGeneratedFps; }
+    public static boolean isShowTotalFps() { return showTotalFps; }
     public static boolean isFrameCaptureEnabled() { return frameCaptureEnabled; }
     public static boolean isFrameGenerationEnabled() { return frameGenerationEnabled; }
     public static void setFrameGenerationEnabled(boolean value) { frameGenerationEnabled = value; save(); }
@@ -161,6 +173,9 @@ public final class EngineConfig {
     }
     public static void setFrameCaptureEnabled(boolean value) { frameCaptureEnabled = value; save(); }
     public static void setCompactHud(boolean value) { compactHud = value; save(); }
+    public static void setShowRealFps(boolean value) { showRealFps = value; save(); }
+    public static void setShowGeneratedFps(boolean value) { showGeneratedFps = value; save(); }
+    public static void setShowTotalFps(boolean value) { showTotalFps = value; save(); }
     public static void setOverlayEnabled(boolean value) { overlayEnabled = value; save(); }
 
     public static int getScalePercent() { return scalePercent; }

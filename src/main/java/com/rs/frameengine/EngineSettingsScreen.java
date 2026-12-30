@@ -153,8 +153,10 @@ public final class EngineSettingsScreen extends Screen {
             case 0 -> {
                 section(g, y, "Состояние движка", "Текущие показатели Minecraft");
                 y += 34;
-                y = row(g, y, bottom, "Рендер FPS", FrameTelemetry.getCompletedRenderFps() + " FPS", "Оригинальные кадры игры", mouseX, mouseY);
-                y = row(g, y, bottom, "Frame time", fmt(FrameTelemetry.getAverageFrameTimeMs()) + " ms", "Среднее время кадра", mouseX, mouseY);
+                y = row(g, y, bottom, "Обычные FPS", FrameTelemetry.getRealFps() + " FPS", "Исходные кадры Minecraft", mouseX, mouseY);
+                y = row(g, y, bottom, "Сгенерированные FPS", FrameTelemetry.getGeneratedFps() + " FPS", "Успешные синтетические слоты", mouseX, mouseY);
+                y = row(g, y, bottom, "Общий FPS", FrameTelemetry.getTotalFps() + " FPS", "Обычные + сгенерированные callbacks", mouseX, mouseY);
+                y = row(g, y, bottom, "Frame time", fmt(FrameTelemetry.getAverageFrameTimeMs()) + " ms", "Средний интервал общего потока", mouseX, mouseY);
                 y = row(g, y, bottom, "GPU", RendererProbe.getGpuFamily(), "Определённый графический профиль", mouseX, mouseY);
                 y = row(g, y, bottom, "Генерация кадров", onOff(FrameGenerationController.isEnabled()), "Нажми, чтобы переключить", mouseX, mouseY);
                 y = row(g, y, bottom, "Коэффициент", factorLabel(), "Выбрать в разделе «Генерация»", mouseX, mouseY);
@@ -244,7 +246,10 @@ public final class EngineSettingsScreen extends Screen {
             case 6 -> {
                 section(g, y, "HUD поверх Minecraft", "Настройка панели производительности");
                 y += 34;
-                y = row(g, y, bottom, "Показывать HUD", onOff(EngineConfig.isOverlayEnabled()), "Переключить панель", mouseX, mouseY);
+                y = row(g, y, bottom, "Показывать HUD", onOff(EngineConfig.isOverlayEnabled()), "Полностью включить / выключить панель", mouseX, mouseY);
+                y = row(g, y, bottom, "Обычные FPS", onOff(EngineConfig.isShowRealFps()), "Частота исходных кадров Minecraft", mouseX, mouseY);
+                y = row(g, y, bottom, "Сгенерированные FPS", onOff(EngineConfig.isShowGeneratedFps()), "Частота успешно показанных слотов", mouseX, mouseY);
+                y = row(g, y, bottom, "Общий FPS", onOff(EngineConfig.isShowTotalFps()), "Сумма обычных и сгенерированных callbacks", mouseX, mouseY);
                 y = row(g, y, bottom, "Компактный режим", onOff(EngineConfig.isCompactHud()), "Скрыть дополнительные показатели", mouseX, mouseY);
                 y = row(g, y, bottom, "Размер", EngineConfig.getScalePercent() + "%", "Нажми, чтобы увеличить; цикл 75–150%", mouseX, mouseY);
                 y = row(g, y, bottom, "Прозрачность", EngineConfig.getOpacityPercent() + "%", "Нажми, чтобы увеличить; цикл 30–100%", mouseX, mouseY);
@@ -390,11 +395,11 @@ public final class EngineSettingsScreen extends Screen {
         switch (page) {
             case 0 -> {
                 switch (index) {
-                    case 3 -> FrameGenerationController.toggle();
-                    case 5 -> BenchmarkRecorder.start();
-                    case 6 -> EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
-                    case 7 -> FrameAnalysisWorker.setEnabled(!FrameAnalysisWorker.isEnabled());
-                    case 4 -> { page = 1; scroll = 0; }
+                    case 5 -> FrameGenerationController.toggle();
+                    case 7 -> BenchmarkRecorder.start();
+                    case 8 -> EngineConfig.setFrameCaptureEnabled(!EngineConfig.isFrameCaptureEnabled());
+                    case 9 -> FrameAnalysisWorker.setEnabled(!FrameAnalysisWorker.isEnabled());
+                    case 6 -> { page = 1; scroll = 0; }
                 }
             }
             case 1 -> {
@@ -426,11 +431,14 @@ public final class EngineSettingsScreen extends Screen {
             case 6 -> {
                 switch (index) {
                     case 0 -> EngineConfig.setOverlayEnabled(!EngineConfig.isOverlayEnabled());
-                    case 1 -> EngineConfig.setCompactHud(!EngineConfig.isCompactHud());
-                    case 2 -> EngineConfig.changeScale(25);
-                    case 3 -> EngineConfig.changeOpacity(10);
-                    case 4 -> EngineConfig.nextPosition();
-                    case 5 -> EngineConfig.centerPosition();
+                    case 1 -> EngineConfig.setShowRealFps(!EngineConfig.isShowRealFps());
+                    case 2 -> EngineConfig.setShowGeneratedFps(!EngineConfig.isShowGeneratedFps());
+                    case 3 -> EngineConfig.setShowTotalFps(!EngineConfig.isShowTotalFps());
+                    case 4 -> EngineConfig.setCompactHud(!EngineConfig.isCompactHud());
+                    case 5 -> EngineConfig.changeScale(25);
+                    case 6 -> EngineConfig.changeOpacity(10);
+                    case 7 -> EngineConfig.nextPosition();
+                    case 8 -> EngineConfig.centerPosition();
                 }
             }
             default -> { }

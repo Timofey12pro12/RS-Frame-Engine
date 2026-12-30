@@ -21,6 +21,10 @@ public final class FrameTelemetry {
     private static boolean worldStateInitialized;
     private static boolean lastInWorld;
     private static int framesInWindow;
+    private static int realFramesInWindow;
+    private static int generatedFramesInWindow;
+    private static int realFps;
+    private static int generatedFps;
     private static int sampleIndex;
     private static int sampleCount;
     private static int completedRenderFps;
@@ -31,7 +35,8 @@ public final class FrameTelemetry {
 
     private FrameTelemetry() {}
 
-    public static void onCompletedRenderFrame() {
+    /** Counts completed outer render callbacks, separating original and synthetic world slots. */
+    public static void onCompletedRenderFrame(boolean generatedFrame) {
         long now = System.nanoTime();
         boolean inWorld = isInWorld();
         if (!worldStateInitialized || inWorld != lastInWorld) {
@@ -62,15 +67,22 @@ public final class FrameTelemetry {
                 sampleIndex = (sampleIndex + 1) % SAMPLE_CAPACITY;
                 sampleCount = Math.min(sampleCount + 1, SAMPLE_CAPACITY);
                 framesInWindow++;
+                if (generatedFrame) generatedFramesInWindow++;
+                else realFramesInWindow++;
             }
         }
         lastFrameNanos = now;
 
         long elapsed = now - windowStartNanos;
         if (elapsed >= 1_000_000_000L) {
-            completedRenderFps = (int) Math.round(framesInWindow * 1_000_000_000.0 / elapsed);
+            double seconds = elapsed / 1_000_000_000.0;
+            completedRenderFps = (int) Math.round(framesInWindow / seconds);
+            realFps = (int) Math.round(realFramesInWindow / seconds);
+            generatedFps = (int) Math.round(generatedFramesInWindow / seconds);
             updateFrameTimeStatistics();
             framesInWindow = 0;
+            realFramesInWindow = 0;
+            generatedFramesInWindow = 0;
             windowStartNanos = now;
         }
     }
@@ -79,6 +91,10 @@ public final class FrameTelemetry {
         lastFrameNanos = now;
         windowStartNanos = now;
         framesInWindow = 0;
+        realFramesInWindow = 0;
+        generatedFramesInWindow = 0;
+        realFps = 0;
+        generatedFps = 0;
         sampleIndex = 0;
         sampleCount = 0;
         completedRenderFps = 0;
@@ -128,6 +144,15 @@ public final class FrameTelemetry {
     public static int getCompletedRenderFps() {
         return completedRenderFps;
     }
+
+    /** Original Minecraft world-frame rate, excluding generated interpolation slots. */
+    public static int getRealFps() { return realFps; }
+
+    /** Successfully presented synthetic render slots per second, not AI inference output. */
+    public static int getGeneratedFps() { return generatedFps; }
+
+    /** Combined completed GameRenderer callback rate (real + synthetic). */
+    public static int getTotalFps() { return completedRenderFps; }
 
     public static double getAverageFrameTimeMs() {
         return averageFrameTimeMs;

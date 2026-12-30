@@ -43,9 +43,9 @@ public abstract class GameRendererMixin {
         Minecraft client = Minecraft.getInstance();
         // Per-tick lifecycle handling clears stale state when this render hook is skipped.
         FrameCaptureDiagnostics.observeCompletedRender(client);
-        FrameGenerationController.consumeGeneratedFrameFlag();
+        boolean generatedFrame = FrameGenerationController.consumeGeneratedFrameFlag();
         if (!client.noRender) {
-            FrameTelemetry.onCompletedRenderFrame();
+            FrameTelemetry.onCompletedRenderFrame(generatedFrame);
         }
     }
 }
