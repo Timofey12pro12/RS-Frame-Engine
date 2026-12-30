@@ -354,7 +354,8 @@ public final class FrameGenerationController {
                 };
                 float motionThreshold = Math.max(0.04f, Math.min(0.45f,
                         0.12f + strength * 0.18f + profileBias));
-                float motionSearchRadius = (float) Math.max(4.0,
+                // Keep the search window deliberately narrow: wide color-only searches can jump to unrelated edges and make the view shimmer.
+                float motionSearchRadius = (float) Math.max(2.0,
                         Math.min(12.0, 2.0 + playerTranslationBlocksPerFrame * 1.5
                                 + cameraMotionDegreesPerFrame * 0.08));
                 var data = Std140Builder.onStack(stack, UNIFORM_BYTES)
