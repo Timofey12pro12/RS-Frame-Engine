@@ -34,6 +34,10 @@ public final class FrameGenerationController {
     private static final long MAX_FRAME_BYTES = 12L * 1024L * 1024L;
     private static final long MAX_HISTORY_BYTES = 24L * 1024L * 1024L;
     private static final long MAX_PAIR_AGE_NS = 250_000_000L;
+    // Let the local shader correspondence pass handle small motion; reject only
+    // source pairs whose world/camera displacement exceeds its small search window.
+    private static final double MAX_PLAYER_TRANSLATION_BLOCKS = 0.30;
+    private static final float MAX_CAMERA_ROTATION_DEGREES = 0.35f;
 
     private static GpuDevice ownerDevice;
     private static Object worldIdentity;
@@ -102,24 +106,25 @@ public final class FrameGenerationController {
             return false;
         }
 
-        // Compare the live player view against the last REAL captured camera pose.
-        // Do not update the baseline while presenting synthetic frames: doing so
-        // would hide continuing touch input and allow stale frames to accumulate.
-        // The current shader has no optical-flow or world-motion vectors. Never
-        // blend two world frames after the player has translated: that produces
-        // visible backward/forward ghosting during walking, sprinting, jumping
-        // and knockback. Render a real frame instead until motion is compensated.
-        if (playerMovedSinceRealFrame(client, 0.008)) {
+        // The local shader search can compensate small image-space shifts. Keep
+        // rejecting only larger global movement, where a four-direction search
+        // cannot establish reliable correspondence. Never carry discarded slots
+        // into the next source pair.
+        if (playerMovedSinceRealFrame(client, MAX_PLAYER_TRANSLATION_BLOCKS)) {
+            skippedSlots += generatedRemaining;
             generatedRemaining = 0;
             generatedIndex = 0;
-            status = "реальный кадр • движение игрока (безопасный пропуск)";
+            fractionalSlotCarry = 0.0;
+            status = "реальный кадр • сильное перемещение игрока";
             return false;
         }
 
-        if (cameraMovedSinceRealFrame(client, 0.20f)) {
+        if (cameraMovedSinceRealFrame(client, MAX_CAMERA_ROTATION_DEGREES)) {
+            skippedSlots += generatedRemaining;
             generatedRemaining = 0;
             generatedIndex = 0;
-            status = "реальный кадр • камера движется";
+            fractionalSlotCarry = 0.0;
+            status = "реальный кадр • быстрый поворот камеры";
             return false;
         }
 
@@ -199,8 +204,8 @@ public final class FrameGenerationController {
                 // Validate the interval BETWEEN the two captured source frames.
                 // Checking only live movement after the newest capture is too late:
                 // the older/newer pair may already contain player/camera motion.
-                boolean playerTranslated = playerMovedSinceRealFrame(client, 0.015);
-                boolean cameraRotated = cameraMovedSinceRealFrame(client, 0.20f);
+                boolean playerTranslated = playerMovedSinceRealFrame(client, MAX_PLAYER_TRANSLATION_BLOCKS);
+                boolean cameraRotated = cameraMovedSinceRealFrame(client, MAX_CAMERA_ROTATION_DEGREES);
                 if (playerTranslated || cameraRotated) {
                     skippedSlots += generatedRemaining;
                     generatedRemaining = 0;
