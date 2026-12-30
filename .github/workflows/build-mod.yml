@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - perf/reuse-motion-samples
+      - fix/allow-normal-motion
   workflow_dispatch:
 
 permissions:
