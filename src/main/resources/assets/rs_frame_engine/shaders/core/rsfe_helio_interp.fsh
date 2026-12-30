@@ -36,6 +36,9 @@ void main() {
     float bestError = matchError(previous, current);
     float secondBestError = 1.0e6;
     vec2 bestOffset = vec2(0.0);
+    // Keep the winning previous-frame sample; the reverse pass needs it again.
+    // Reusing it avoids an extra texture fetch for every confidently moving pixel.
+    vec3 bestPreviousColor = previous;
     if (bestError > rejectStart) {
         vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
         float searchRadius = clamp(Controls.w * 0.5, 0.75, 2.0);
@@ -48,6 +51,7 @@ void main() {
             secondBestError = bestError;
             bestError = candidateError;
             bestOffset = -stepX;
+            bestPreviousColor = candidate;
         } else {
             secondBestError = min(secondBestError, candidateError);
         }
@@ -58,6 +62,7 @@ void main() {
             secondBestError = bestError;
             bestError = candidateError;
             bestOffset = stepX;
+            bestPreviousColor = candidate;
         } else {
             secondBestError = min(secondBestError, candidateError);
         }
@@ -68,6 +73,7 @@ void main() {
             secondBestError = bestError;
             bestError = candidateError;
             bestOffset = -stepY;
+            bestPreviousColor = candidate;
         } else {
             secondBestError = min(secondBestError, candidateError);
         }
@@ -78,6 +84,7 @@ void main() {
             secondBestError = bestError;
             bestError = candidateError;
             bestOffset = stepY;
+            bestPreviousColor = candidate;
         } else {
             secondBestError = min(secondBestError, candidateError);
         }
@@ -99,8 +106,10 @@ void main() {
         vec2 stepX = vec2(texel.x * searchRadius, 0.0);
         vec2 stepY = vec2(0.0, texel.y * searchRadius);
         vec2 previousSourceUv = clamp(uv + bestOffset, vec2(0.0), vec2(1.0));
-        vec3 previousSource = texture(FramePrevious, previousSourceUv).rgb;
-        float forwardBestError = matchError(previousSource, texture(FrameCurrent, uv).rgb);
+        // Both colors are already resident from the forward search/main pixel.
+        // Avoid re-reading the same two texels from the texture cache.
+        vec3 previousSource = bestPreviousColor;
+        float forwardBestError = matchError(previousSource, current);
         float forwardSecondError = 1.0e6;
         vec2 forwardOffset = vec2(0.0);
 

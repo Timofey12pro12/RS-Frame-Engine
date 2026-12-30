@@ -1,0 +1,55 @@
+# RS Frame Engine — Performance Audit and Optimization Plan
+
+## Current live rendering path
+
+The active GPU frame path is implemented in `FrameGenerationController`:
+
+1. Completed Minecraft color targets are copied into two persistent RGBA8 GPU history targets.
+2. The controller schedules intermediate slots between the latest source pair.
+3. A GPU render pass samples the two history textures and writes the generated image to the main target.
+4. The live path does not read full-resolution pixels back to Java or Rust.
+
+The Mali/Helio and Adreno fragment shaders currently use a five-point local image-space correspondence search, uniqueness confidence, a conditional reverse search, and symmetric temporal warping. This is a lightweight heuristic, not dense optical flow, depth-aware reprojection, or a neural inference backend.
+
+## Rust boundary
+
+The Rust/JNI code is not currently on the live presentation path.
+
+- `FrameAnalysisWorker` is an opt-in CPU analysis path fed by GPU readback.
+- It copies completed frame pairs into worker-owned direct buffers and runs native preprocessing/motion analysis away from the render callback.
+- Its reconstructed midpoint is diagnostic output; the active renderer does not present it.
+- Building or tuning this Rust path cannot accelerate the live GPU shader until a renderer-supported integration replaces the readback/CPU-copy route and can submit its output without stalling the GPU.
+
+Therefore, keep Rust out of the full-resolution pixel hot path for now. Consider it for bounded CPU scheduling, diagnostics, metadata, or future native algorithms only when measurements show a CPU bottleneck.
+
+## Identified live shader cost
+
+For pixels with confident non-zero displacement, the current shader may perform:
+
+- the initial five-point previous-frame search;
+- a reverse five-point current-frame search;
+- temporal reconstruction samples;
+- optional spatial smoothing samples.
+
+The reverse search previously fetched the winning previous-frame texel again and fetched the current center texel again, even though both values were already available. The first optimization reuses those two values. It preserves the search decisions and output equations while removing two redundant texture lookups from the reverse-search branch.
+
+## Profiling facts and limitations
+
+- `FrameTelemetry` measures completed render-loop callback intervals; it is not physical display-present FPS.
+- `GpuTimerQueryRing` measures the main Minecraft world pass only when the active OpenGL context supports timestamp queries. It does not isolate the RS interpolation pass and is not a GPU utilization metric.
+- The current Fabric build checks Java compilation and JAR packaging. It does not prove that the shader compiles on the target renderer or establish runtime performance on the Redmi device.
+
+Before a larger rewrite, collect comparable moving-scene measurements on the target renderer. Separate CPU callback time, GPU main-pass time, and RS interpolation cost where the renderer exposes a safe asynchronous timing mechanism. Never synchronously read a pending GPU timer result.
+
+## Optimization order
+
+1. Remove redundant texture fetches and arithmetic without changing motion decisions.
+2. Add renderer-compatible asynchronous timing around the RS interpolation pass, if the active backend exposes it without blocking.
+3. Measure static, walking, sprinting, and camera-turn scenes separately; record average and tail frame times, dropped synthetic slots, and temperature/throttling observations.
+4. If texture bandwidth dominates, investigate reduced-resolution/coarse motion estimation and reuse of motion data. Validate edge quality and disocclusion handling before enabling it by default.
+5. If CPU scheduling dominates, move only measured CPU work to Rust or a bounded worker. Keep frame pixels resident on the GPU.
+6. Only consider a deeper Rust/Vulkan backend after confirming the host renderer API, resource ownership, synchronization, and packaging requirements.
+
+## Acceptance criteria
+
+An optimization is not considered successful merely because the JAR builds. It must preserve shader compilation on the target renderer, reduce measured interpolation cost or improve sustained frame pacing, avoid additional render-thread waits, and not regress moving-object quality.
