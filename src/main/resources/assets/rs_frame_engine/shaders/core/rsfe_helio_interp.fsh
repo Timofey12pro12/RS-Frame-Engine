@@ -136,12 +136,13 @@ void main() {
         warpedCurrent = texture(FrameCurrent, currentUv).rgb;
     }
     vec3 warpedBlend = mix(warpedPrevious, warpedCurrent, alpha);
-    // If correspondence is uncertain (large motion, fast camera turns, or
-    // disocclusion), keep producing a genuine in-between image with temporal
-    // blending instead of holding the nearer source frame. This trades some
-    // ghosting for continuous motion and avoids a slideshow-like duplicate slot.
-    vec3 temporalBlend = mix(previous, current, alpha);
-    vec3 temporal = mix(temporalBlend, warpedBlend, motionConfidence);
+    // Never cross-fade unrelated positions when correspondence is uncertain.
+    // That creates the visible double-image trails on fast camera turns and
+    // disocclusions. Prefer the temporally nearest real frame in those regions.
+    const float MIN_WARP_CONFIDENCE = 0.55;
+    vec3 temporal = motionConfidence >= MIN_WARP_CONFIDENCE
+            ? warpedBlend
+            : (alpha < 0.5 ? previous : current);
 
     // Run the optional spatial filter only when its result can affect this pixel.
     // Linear edge weights avoid four expensive exp() evaluations on mobile GPUs.
