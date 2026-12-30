@@ -233,7 +233,9 @@ public final class EngineSettingsScreen extends Screen {
                 section(g, y, "Диагностика", "Измерения в реальном времени");
                 y += 34;
                 y = row(g, y, bottom, "Benchmark", BenchmarkRecorder.isActive() ? "ВЫПОЛНЯЕТСЯ" : "ЗАПУСТИТЬ", BenchmarkRecorder.getLastResult(), mouseX, mouseY);
-                y = row(g, y, bottom, "GPU timer query", RendererProbe.getGpuTimerQueryStatus(), "Время основного игрового GPU-прохода", mouseX, mouseY);
+                y = row(g, y, bottom, "GPU timer query", RendererProbe.getGpuTimerQueryStatus(), "Асинхронный таймер GPU; зависит от драйвера", mouseX, mouseY);
+                y = row(g, y, bottom, "RS GPU pass", GpuTimerQueryRing.getGeneratedPassStatus(),
+                        "Последнее / среднее время GPU-прохода интерполяции; результат читается позже", mouseX, mouseY);
                 String submitTiming = FrameGenerationProfiler.hasSamples()
                         ? fmt(FrameGenerationProfiler.getLastCpuSubmitMs()) + " / "
                                 + fmt(FrameGenerationProfiler.getAverageCpuSubmitMs()) + " / "
@@ -433,7 +435,7 @@ public final class EngineSettingsScreen extends Screen {
             }
             case 5 -> {
                 if (index == 0) BenchmarkRecorder.start();
-                if (index == 8) scroll = 0;
+                if (index == 9) scroll = 0;
             }
             case 6 -> {
                 switch (index) {

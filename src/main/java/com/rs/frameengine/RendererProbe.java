@@ -17,6 +17,7 @@ public final class RendererProbe {
     private static String displayName = "Определяется...";
     private static String gpuFamily = "UNKNOWN";
     private static boolean gpuTimerQueryAvailable;
+    private static boolean gpuTimerQueryDriverSafe;
     private static boolean pixelPackBufferAvailable;
     private static boolean syncObjectsAvailable;
     private static boolean capabilitiesCaptured;
@@ -53,6 +54,11 @@ public final class RendererProbe {
             Set<String> extensions = readExtensions(capabilities);
             boolean mobileGlues = extensions.contains("GL_MG_mobileglues");
             gpuTimerQueryAvailable = capabilities.OpenGL33 || capabilities.GL_ARB_timer_query;
+            String vendorName = GL11.glGetString(GL11.GL_VENDOR);
+            String version = GL11.glGetString(GL11.GL_VERSION);
+            String identity = ((renderer == null ? "" : renderer) + " "
+                    + (vendorName == null ? "" : vendorName)).toLowerCase(java.util.Locale.ROOT);
+            gpuTimerQueryDriverSafe = isTimerQueryDriverSafe(identity, version);
             // These are prerequisites for a future asynchronous readback ring,
             // not proof that a complete Minecraft frame can be captured.
             pixelPackBufferAvailable = capabilities.OpenGL21
@@ -63,9 +69,6 @@ public final class RendererProbe {
                     || extensions.contains("GL_APPLE_sync");
             capabilitiesCaptured = true;
             displayName = mobileGlues ? "MobileGlues" : shorten(renderer, 30);
-            String vendorName = GL11.glGetString(GL11.GL_VENDOR);
-            String identity = ((renderer == null ? "" : renderer) + " "
-                    + (vendorName == null ? "" : vendorName)).toLowerCase(java.util.Locale.ROOT);
             if (identity.contains("mali")) gpuFamily = "HELIO_MALI";
             else if (identity.contains("adreno") || identity.contains("qualcomm")) gpuFamily = "SNAPDRAGON_ADRENO";
             else gpuFamily = "UNKNOWN";
@@ -73,10 +76,9 @@ public final class RendererProbe {
             captured = true;
 
             String vendor = GL11.glGetString(GL11.GL_VENDOR);
-            String version = GL11.glGetString(GL11.GL_VERSION);
             RSFrameEngineClient.LOGGER.info(
                     "RS Frame Engine renderer probe: renderer={}, vendor={}, version={}, MobileGlues extension={}, GPU timer queries={}, pixel-pack buffers={}, sync objects={}",
-                    renderer, vendor, version, mobileGlues, gpuTimerQueryAvailable,
+                    renderer, vendor, version, mobileGlues, gpuTimerQueryAvailable && gpuTimerQueryDriverSafe,
                     pixelPackBufferAvailable, syncObjectsAvailable
             );
         } catch (RuntimeException exception) {
@@ -92,6 +94,7 @@ public final class RendererProbe {
         captured = false;
         capabilitiesCaptured = false;
         gpuTimerQueryAvailable = false;
+        gpuTimerQueryDriverSafe = false;
         pixelPackBufferAvailable = false;
         syncObjectsAvailable = false;
         ownerCapabilities = null;
@@ -138,14 +141,35 @@ public final class RendererProbe {
         return captured;
     }
 
-    /** Capability only: no GPU time is measured until an asynchronous query backend is added. */
+    /** True only when timestamp queries exist and the known Mali driver guard passes. */
     public static boolean isGpuTimerQueryAvailable() {
-        return capabilitiesCaptured && gpuTimerQueryAvailable;
+        return capabilitiesCaptured && gpuTimerQueryAvailable && gpuTimerQueryDriverSafe;
     }
 
     public static String getGpuTimerQueryStatus() {
         if (!capabilitiesCaptured) return "определяется";
-        return gpuTimerQueryAvailable ? "доступны" : "не обнаружены";
+        if (!gpuTimerQueryAvailable) return "не обнаружены";
+        return gpuTimerQueryDriverSafe ? "доступны" : "драйвер не подтверждён";
+    }
+
+    private static boolean isTimerQueryDriverSafe(String identity, String version) {
+        if (!identity.contains("mali")) return true;
+        // Filament documents timer-query instability on Mali-Gxx before v1.r46.
+        // For Mali-Gxx, require an explicit driver version at or beyond that
+        // known-good floor; unknown wrapper strings stay disabled rather than
+        // risking a driver fault on the mobile render thread.
+        if (identity.contains("mali-g")) {
+            if (version == null) return false;
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("\\bv(\\d+)\\.r(\\d+)p\\d+\\b")
+                    .matcher(version);
+            if (!matcher.find()) return false;
+            int major = Integer.parseInt(matcher.group(1));
+            int release = Integer.parseInt(matcher.group(2));
+            return major > 1 || (major == 1 && release >= 46);
+        }
+        // Older Mali-T generations are excluded from this optional profiler.
+        return false;
     }
 
     /** Pixel-pack-buffer capability only; no frame is captured by this probe. */

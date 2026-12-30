@@ -36,7 +36,7 @@ The reverse search previously fetched the winning previous-frame texel again and
 ## Profiling facts and limitations
 
 - `FrameTelemetry` measures completed render-loop callback intervals; it is not physical display-present FPS.
-- `GpuTimerQueryRing` measures the main Minecraft world pass only when the active OpenGL context supports timestamp queries. It does not isolate the RS interpolation pass and is not a GPU utilization metric.
+- `GpuTimerQueryRing` maintains separate asynchronous timestamp rings for the main Minecraft world pass and the RS interpolation render pass. It reads results only after `GL_QUERY_RESULT_AVAILABLE`; it never waits for a pending query. The RS measurement surrounds the command encoder/render-pass submission and reports the GPU timestamp interval, not CPU submission time, display latency, or GPU utilization. It is available only on supported OpenGL timestamp-query contexts. Mali-Gxx is guarded by the driver-version floor documented by Filament (v1.r46+); unknown Mali driver strings disable this optional profiler.
 - The current Fabric build checks Java compilation and JAR packaging. It does not prove that the shader compiles on the target renderer or establish runtime performance on the Redmi device.
 
 Before a larger rewrite, collect comparable moving-scene measurements on the target renderer. Separate CPU callback time, GPU main-pass time, and RS interpolation cost where the renderer exposes a safe asynchronous timing mechanism. Never synchronously read a pending GPU timer result.
@@ -64,6 +64,13 @@ The in-game HUD now separates:
 
 These are render-loop measurements, not a physical display-present counter. Rounded real/generated values can differ from the rounded total by one.
 
-The diagnostics page and expanded HUD also expose RS CPU submission time (last, rolling average, and rolling maximum over up to 120 samples). The measured interval covers the CPU-side RIFE/fallback call and GPU command construction/submission. It does **not** measure GPU execution duration. The existing timer-query ring continues to measure the main Minecraft world pass only, where the OpenGL context supports timestamp queries.
+The diagnostics page and expanded HUD also expose RS CPU submission time (last, rolling average, and rolling maximum over up to 120 samples). The measured interval covers the CPU-side RIFE/fallback call and GPU command construction/submission. It does **not** measure GPU execution duration. The timer-query rings separately measure the main Minecraft world pass and the RS interpolation pass when the active OpenGL context and driver pass the safety checks.
 
 The FPS overlay has persistent independent toggles for the full HUD, real FPS, generated FPS, and total FPS. Existing scale, opacity, placement, and compact-mode settings remain available.
+
+
+## Separate RS interpolation GPU timing
+
+`GpuTimerQueryRing` now owns independent four-slot query rings for the Minecraft main pass and the RS interpolation pass. The generated-pass timer starts immediately before the RS command encoder is created and ends after the interpolation `RenderPass` closes. Query results are polled from a later main-pass callback and are ignored until both timestamps report `GL_QUERY_RESULT_AVAILABLE`.
+
+The profiler is deliberately conservative on Mali-Gxx: timestamp queries are disabled unless the GL version string exposes a driver release at or beyond v1.r46. A launcher compatibility layer that hides the native driver release therefore reports the timer as unconfirmed instead of risking an unstable driver path. On such devices, RS CPU submission time remains available, but GPU interpolation duration is shown as unavailable.

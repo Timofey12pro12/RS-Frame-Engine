@@ -390,21 +390,26 @@ public final class FrameGenerationController {
                         .putVec4(motionThreshold, strength, profileBias,
                                 (float) EngineConfig.getSmoothingFactor())
                         .get();
-                CommandEncoder encoder = device.createCommandEncoder();
-                encoder.writeToBuffer(frameConfig.slice(), data);
-                try (RenderPass pass = encoder.createRenderPass(
-                        () -> "RS Frame Engine generated frame", outputView, OptionalInt.empty())) {
-                    var selectedPipeline = FrameGenerationPipelines.forCurrentProfile(
-                            helioPipelineReady, adrenoPipelineReady);
-                    if (selectedPipeline == null) {
-                        status = "нет совместимого скомпилированного GPU shader";
-                        return false;
+                GpuTimerQueryRing.beginGeneratedPass();
+                try {
+                    CommandEncoder encoder = device.createCommandEncoder();
+                    encoder.writeToBuffer(frameConfig.slice(), data);
+                    try (RenderPass pass = encoder.createRenderPass(
+                            () -> "RS Frame Engine generated frame", outputView, OptionalInt.empty())) {
+                        var selectedPipeline = FrameGenerationPipelines.forCurrentProfile(
+                                helioPipelineReady, adrenoPipelineReady);
+                        if (selectedPipeline == null) {
+                            status = "нет совместимого скомпилированного GPU shader";
+                            return false;
+                        }
+                        pass.setPipeline(selectedPipeline);
+                        pass.bindTexture("FramePrevious", older.getColorTextureView(), linearSampler);
+                        pass.bindTexture("FrameCurrent", newer.getColorTextureView(), linearSampler);
+                        pass.setUniform("FrameConfig", frameConfig);
+                        pass.draw(0, 3);
                     }
-                    pass.setPipeline(selectedPipeline);
-                    pass.bindTexture("FramePrevious", older.getColorTextureView(), linearSampler);
-                    pass.bindTexture("FrameCurrent", newer.getColorTextureView(), linearSampler);
-                    pass.setUniform("FrameConfig", frameConfig);
-                    pass.draw(0, 3);
+                } finally {
+                    GpuTimerQueryRing.endGeneratedPass();
                 }
             }
             return true;
