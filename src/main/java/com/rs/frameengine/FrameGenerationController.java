@@ -36,8 +36,8 @@ public final class FrameGenerationController {
     private static final long MAX_PAIR_AGE_NS = 250_000_000L;
     // Let the local shader correspondence pass handle small motion; reject only
     // source pairs whose world/camera displacement exceeds its small search window.
-    private static final double MAX_PLAYER_TRANSLATION_BLOCKS = 0.30;
-    private static final float MAX_CAMERA_ROTATION_DEGREES = 0.35f;
+    private static final double MAX_PLAYER_TRANSLATION_BLOCKS = 4.0;
+    private static final float MAX_CAMERA_ROTATION_DEGREES = 45.0f;
 
     private static GpuDevice ownerDevice;
     private static Object worldIdentity;
@@ -68,6 +68,8 @@ public final class FrameGenerationController {
     private static long realFrames;
     private static long failedPasses;
     private static long skippedSlots;
+    private static long playerMotionRejections;
+    private static long cameraMotionRejections;
     private static boolean pipelineTried;
     private static boolean pipelineReady;
     private static boolean helioPipelineReady;
@@ -111,6 +113,7 @@ public final class FrameGenerationController {
         // cannot establish reliable correspondence. Never carry discarded slots
         // into the next source pair.
         if (playerMovedSinceRealFrame(client, MAX_PLAYER_TRANSLATION_BLOCKS)) {
+            playerMotionRejections++;
             skippedSlots += generatedRemaining;
             generatedRemaining = 0;
             generatedIndex = 0;
@@ -120,6 +123,7 @@ public final class FrameGenerationController {
         }
 
         if (cameraMovedSinceRealFrame(client, MAX_CAMERA_ROTATION_DEGREES)) {
+            cameraMotionRejections++;
             skippedSlots += generatedRemaining;
             generatedRemaining = 0;
             generatedIndex = 0;
@@ -210,6 +214,8 @@ public final class FrameGenerationController {
                 boolean playerTranslated = playerMovedSinceRealFrame(client, MAX_PLAYER_TRANSLATION_BLOCKS);
                 boolean cameraRotated = cameraMovedSinceRealFrame(client, MAX_CAMERA_ROTATION_DEGREES);
                 if (playerTranslated || cameraRotated) {
+                    if (playerTranslated) playerMotionRejections++;
+                    if (cameraRotated) cameraMotionRejections++;
                     skippedSlots += generatedRemaining;
                     generatedRemaining = 0;
                     generatedIndex = 0;
@@ -579,6 +585,8 @@ public final class FrameGenerationController {
     public static long getRealFrames() { return realFrames; }
     public static long getFailedPasses() { return failedPasses; }
     public static long getSkippedSlots() { return skippedSlots; }
+    public static long getPlayerMotionRejections() { return playerMotionRejections; }
+    public static long getCameraMotionRejections() { return cameraMotionRejections; }
     /** Estimated bytes held by the two active RGBA8 history targets. */
     public static long getHistoryBytes() {
         if (frameA == null || frameB == null || width <= 0 || height <= 0) return 0L;
