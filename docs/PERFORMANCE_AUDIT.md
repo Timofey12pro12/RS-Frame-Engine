@@ -44,7 +44,7 @@ Before a larger rewrite, collect comparable moving-scene measurements on the tar
 ## Optimization order
 
 1. Remove redundant texture fetches and arithmetic without changing motion decisions.
-2. Add renderer-compatible asynchronous timing around the RS interpolation pass, if the active backend exposes it without blocking.
+2. Validate the new asynchronous RS interpolation timer on each target renderer; keep it disabled where timestamp queries are unsupported or the driver version is unconfirmed.
 3. Measure static, walking, sprinting, and camera-turn scenes separately; record average and tail frame times, dropped synthetic slots, and temperature/throttling observations.
 4. If texture bandwidth dominates, investigate reduced-resolution/coarse motion estimation and reuse of motion data. Validate edge quality and disocclusion handling before enabling it by default.
 5. If CPU scheduling dominates, move only measured CPU work to Rust or a bounded worker. Keep frame pixels resident on the GPU.
@@ -64,7 +64,7 @@ The in-game HUD now separates:
 
 These are render-loop measurements, not a physical display-present counter. Rounded real/generated values can differ from the rounded total by one.
 
-The diagnostics page and expanded HUD also expose RS CPU submission time (last, rolling average, and rolling maximum over up to 120 samples). The measured interval covers the CPU-side RIFE/fallback call and GPU command construction/submission. It does **not** measure GPU execution duration. The timer-query rings separately measure the main Minecraft world pass and the RS interpolation pass when the active OpenGL context and driver pass the safety checks.
+The diagnostics page and expanded HUD also expose RS CPU submission time (last, rolling average, and rolling maximum over up to 120 samples). The measured interval covers the CPU-side RIFE/fallback call and GPU command construction/submission, including the small CPU overhead of optional timer-query markers when enabled. It does **not** measure GPU execution duration. The timer-query rings separately measure the main Minecraft world pass and the RS interpolation pass when the active OpenGL context and driver pass the safety checks.
 
 The FPS overlay has persistent independent toggles for the full HUD, real FPS, generated FPS, and total FPS. Existing scale, opacity, placement, and compact-mode settings remain available.
 
