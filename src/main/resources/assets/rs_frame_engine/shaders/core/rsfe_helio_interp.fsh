@@ -34,6 +34,7 @@ void main() {
     // Five-point local correspondence search (center + four cardinal neighbors).
     // It estimates only small image-space motion; it is not dense optical flow.
     float bestError = matchError(previous, current);
+    float secondBestError = 1.0e6;
     vec2 bestOffset = vec2(0.0);
     if (bestError > rejectStart) {
         vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
@@ -44,33 +45,48 @@ void main() {
         vec3 candidate = texture(FramePrevious, clamp(uv - stepX, vec2(0.0), vec2(1.0))).rgb;
         float candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
+            secondBestError = bestError;
             bestError = candidateError;
             bestOffset = -stepX;
+        } else {
+            secondBestError = min(secondBestError, candidateError);
         }
 
         candidate = texture(FramePrevious, clamp(uv + stepX, vec2(0.0), vec2(1.0))).rgb;
         candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
+            secondBestError = bestError;
             bestError = candidateError;
             bestOffset = stepX;
+        } else {
+            secondBestError = min(secondBestError, candidateError);
         }
 
         candidate = texture(FramePrevious, clamp(uv - stepY, vec2(0.0), vec2(1.0))).rgb;
         candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
+            secondBestError = bestError;
             bestError = candidateError;
             bestOffset = -stepY;
+        } else {
+            secondBestError = min(secondBestError, candidateError);
         }
 
         candidate = texture(FramePrevious, clamp(uv + stepY, vec2(0.0), vec2(1.0))).rgb;
         candidateError = matchError(candidate, current);
         if (candidateError < bestError) {
+            secondBestError = bestError;
             bestError = candidateError;
             bestOffset = stepY;
+        } else {
+            secondBestError = min(secondBestError, candidateError);
         }
     }
 
-    float motionConfidence = 1.0 - smoothstep(rejectStart, rejectFull, bestError);
+    float matchConfidence = 1.0 - smoothstep(rejectStart, rejectFull, bestError);
+    float hasDisplacement = step(0.000001, dot(bestOffset, bestOffset));
+    float uniqueness = mix(1.0, smoothstep(0.004, 0.035, secondBestError - bestError), hasDisplacement);
+    float motionConfidence = matchConfidence * uniqueness;
     vec2 motionOffset = bestOffset * motionConfidence;
     // Symmetric temporal warping: move each source toward the requested time.
     // Confidence fades the vector to zero when the local match is unreliable.
