@@ -1,5 +1,5 @@
 name: Build RS Frame Engine
-# Trigger a single build for the restored lightweight GPU baseline.
+# Build the restored lightweight GPU baseline after compatibility fixes.
 
 on:
   push:
