@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define RSFE_CORE_ABI_VERSION 4u
+#define RSFE_CORE_ABI_VERSION 5u
 
 /* Shared C ABI return codes. */
 #define RSFE_STATUS_OK 0
@@ -122,7 +122,9 @@ int32_t rsfe_validate_bidirectional_motion_u8(
     const int16_t *backward_dx,
     const int16_t *backward_dy,
     const uint32_t *backward_sad,
-    size_t block_count,
+    size_t width,
+    size_t height,
+    size_t block_size,
     uint32_t max_sad,
     uint16_t max_roundtrip_error,
     uint8_t *out_valid

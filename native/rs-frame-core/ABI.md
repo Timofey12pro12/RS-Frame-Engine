@@ -1,6 +1,6 @@
 # RS Frame Core C ABI contract
 
-ABI version: `4` (`RSFE_CORE_ABI_VERSION`, `rsfe_core_abi_version()`).
+ABI version: `5` (`RSFE_CORE_ABI_VERSION`, `rsfe_core_abi_version()`).
 
 This document describes the native reference library only. It is not a promise that the functions are connected to Minecraft or that they are fast enough for real-time use.
 
@@ -81,7 +81,7 @@ Uses a coarse-to-fine eight-neighbour search at descending power-of-two scales. 
 
 ### `rsfe_validate_bidirectional_motion_u8`
 
-Consumes forward and backward block-motion fields. A block is marked valid only if both directional SAD values pass `max_sad` and the L1 round-trip vector error is within `max_roundtrip_error`. This rejects many mismatches and disocclusion candidates, but it is only a heuristic: it does not model depth, visibility, or object boundaries. The validity mask can be passed to `rsfe_apply_motion_validity_mask_u8`, which marks rejected blocks with the `u32::MAX` SAD sentinel consumed by midpoint reconstruction. This is an explicit caller step; validation does not mutate the forward motion field.
+Consumes forward and backward block-motion fields plus image width, height, and block size. For each source block, it advances the block centre by the forward vector and samples the backward vector from the destination block containing that point. It then checks both directional SAD values and the L1 round-trip error. Out-of-frame destinations and unreliable reverse matches are rejected. This corrects the former same-index comparison, which could compare vectors from different image locations when content crossed block boundaries. It remains a block-level heuristic, not depth-aware visibility or complete disocclusion reconstruction.
 
 
 ### `rsfe_apply_motion_validity_mask_u8`

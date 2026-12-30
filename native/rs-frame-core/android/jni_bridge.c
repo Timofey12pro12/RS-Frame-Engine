@@ -4,7 +4,7 @@
 #include <limits.h>
 #include "rs_frame_core.h"
 
-#if RSFE_CORE_ABI_VERSION != 4u
+#if RSFE_CORE_ABI_VERSION != 5u
 #error "JNI bridge source and rs-frame-core header ABI versions do not match"
 #endif
 
@@ -172,11 +172,16 @@ Java_com_rs_frameengine_NativeFrameCore_nativeValidateBidirectionalMotion(
         JNIEnv *env, jclass type,
         jobject fdx_buffer, jobject fdy_buffer, jobject fsad_buffer,
         jobject bdx_buffer, jobject bdy_buffer, jobject bsad_buffer,
-        jint block_count, jint max_sad, jint max_roundtrip_error, jobject valid_buffer) {
+        jint width, jint height, jint block_size,
+        jint max_sad, jint max_roundtrip_error, jobject valid_buffer) {
     (void)type;
-    if (block_count <= 0 || max_sad < 0 || max_roundtrip_error < 0 || max_roundtrip_error > UINT16_MAX)
+    if (width <= 0 || height <= 0 || block_size < 4 || block_size > 32
+            || max_sad < 0 || max_roundtrip_error < 0 || max_roundtrip_error > UINT16_MAX)
         return RSFE_STATUS_INVALID_ARGUMENT;
-    size_t count = (size_t)block_count;
+    size_t blocks_x = ceil_div_size((size_t)width, (size_t)block_size);
+    size_t blocks_y = ceil_div_size((size_t)height, (size_t)block_size);
+    if (blocks_x > SIZE_MAX / blocks_y) return RSFE_STATUS_INVALID_ARGUMENT;
+    size_t count = blocks_x * blocks_y;
     if (count > SIZE_MAX / sizeof(int16_t) || count > SIZE_MAX / sizeof(uint32_t))
         return RSFE_STATUS_INVALID_ARGUMENT;
     size_t vector_bytes = count * sizeof(int16_t);
@@ -204,7 +209,8 @@ Java_com_rs_frameengine_NativeFrameCore_nativeValidateBidirectionalMotion(
         return RSFE_STATUS_INVALID_ARGUMENT;
     return (jint)rsfe_validate_bidirectional_motion_u8(
             (int16_t *)fdx_bytes, (int16_t *)fdy_bytes, (uint32_t *)fsad_bytes,
-            (int16_t *)bdx_bytes, (int16_t *)bdy_bytes, (uint32_t *)bsad_bytes, count,
+            (int16_t *)bdx_bytes, (int16_t *)bdy_bytes, (uint32_t *)bsad_bytes,
+            (size_t)width, (size_t)height, (size_t)block_size,
             (uint32_t)max_sad, (uint16_t)max_roundtrip_error, valid);
 }
 

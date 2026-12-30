@@ -16,7 +16,7 @@ import java.util.Locale;
  * method is called until load() succeeds and the ABI version matches.
  */
 public final class NativeFrameCore {
-    public static final int ABI_VERSION = 4;
+    public static final int ABI_VERSION = 5;
     public static final int STATUS_OK = 0;
     public static final int STATUS_UNAVAILABLE = -3;
 
@@ -133,16 +133,17 @@ public final class NativeFrameCore {
     public static int validateBidirectionalMotion(ByteBuffer forwardDx, ByteBuffer forwardDy,
                                                          ByteBuffer forwardSad, ByteBuffer backwardDx,
                                                          ByteBuffer backwardDy, ByteBuffer backwardSad,
-                                                         int blockCount, int maxSad,
+                                                         int width, int height, int blockSize, int maxSad,
                                                          int maxRoundtripError, ByteBuffer validMask) {
         if (!isAvailable()) return STATUS_UNAVAILABLE;
         if (!isDirect(forwardDx) || !isDirect(forwardDy) || !isDirect(forwardSad)
                 || !isDirect(backwardDx) || !isDirect(backwardDy) || !isDirect(backwardSad)
-                || !isWritableDirect(validMask) || blockCount <= 0 || maxSad < 0
+                || !isWritableDirect(validMask) || width <= 0 || height <= 0
+                || blockSize < 4 || blockSize > 32 || maxSad < 0
                 || maxRoundtripError < 0 || maxRoundtripError > 65535) return -2;
         return nativeValidateBidirectionalMotion(forwardDx, forwardDy, forwardSad,
-                backwardDx, backwardDy, backwardSad, blockCount, maxSad,
-                maxRoundtripError, validMask);
+                backwardDx, backwardDy, backwardSad, width, height, blockSize,
+                maxSad, maxRoundtripError, validMask);
     }
 
     /** Applies the validity mask in-place to the forward SAD array. */
@@ -189,7 +190,7 @@ public final class NativeFrameCore {
                                                          ByteBuffer dx, ByteBuffer dy, ByteBuffer sad);
     private static native int nativeValidateBidirectionalMotion(ByteBuffer forwardDx, ByteBuffer forwardDy,
             ByteBuffer forwardSad, ByteBuffer backwardDx, ByteBuffer backwardDy, ByteBuffer backwardSad,
-            int blockCount, int maxSad, int maxRoundtripError, ByteBuffer validMask);
+            int width, int height, int blockSize, int maxSad, int maxRoundtripError, ByteBuffer validMask);
     private static native int nativeApplyMotionValidityMask(ByteBuffer motionSad, ByteBuffer validMask, int blockCount);
     private static native int nativeInterpolateMidpoint(ByteBuffer frameA, ByteBuffer frameB,
             int width, int height, int rgbaStride, int blockSize, ByteBuffer dx, ByteBuffer dy,

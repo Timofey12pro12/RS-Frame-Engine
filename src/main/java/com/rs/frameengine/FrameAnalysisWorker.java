@@ -267,7 +267,8 @@ public final class FrameAnalysisWorker {
                 MOTION_SEARCH_RADIUS, backwardDx, backwardDy, backwardSad);
         if (result != NativeFrameCore.STATUS_OK) return result;
         result = NativeFrameCore.validateBidirectionalMotion(motionDx, motionDy, motionSad,
-                backwardDx, backwardDy, backwardSad, motionCount, MAX_MOTION_SAD, 2, motionValidMask);
+                backwardDx, backwardDy, backwardSad, smallWidth, smallHeight,
+                MOTION_BLOCK_SIZE, MAX_MOTION_SAD, 2, motionValidMask);
         if (result != NativeFrameCore.STATUS_OK) return result;
         result = NativeFrameCore.applyMotionValidityMask(motionSad, motionValidMask, motionCount);
         if (result != NativeFrameCore.STATUS_OK) return result;
