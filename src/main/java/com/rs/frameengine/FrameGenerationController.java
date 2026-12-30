@@ -108,30 +108,10 @@ public final class FrameGenerationController {
             return false;
         }
 
-        // The local shader search can compensate small image-space shifts. Keep
-        // rejecting only larger global movement, where a four-direction search
-        // cannot establish reliable correspondence. Never carry discarded slots
-        // into the next source pair.
-        if (playerMovedSinceRealFrame(client, MAX_PLAYER_TRANSLATION_BLOCKS)) {
-            playerMotionRejections++;
-            skippedSlots += generatedRemaining;
-            generatedRemaining = 0;
-            generatedIndex = 0;
-            fractionalSlotCarry = 0.0;
-            status = "реальный кадр • сильное перемещение игрока";
-            return false;
-        }
-
-        if (cameraMovedSinceRealFrame(client, MAX_CAMERA_ROTATION_DEGREES)) {
-            cameraMotionRejections++;
-            skippedSlots += generatedRemaining;
-            generatedRemaining = 0;
-            generatedIndex = 0;
-            fractionalSlotCarry = 0.0;
-            status = "реальный кадр • быстрый поворот камеры";
-            return false;
-        }
-
+        // Never gate interpolation on world-space player displacement or camera
+        // rotation. High-speed movement (including elytra flight) must still get
+        // scheduled output slots. The shader may have lower correspondence quality
+        // on large motion, but dropping every slot makes the generator disappear.
         float alpha = (generatedIndex + 1.0f) / (generatedTotal + 1.0f);
         long cpuSubmitStartedAt = System.nanoTime();
         boolean neuralPresented = RifeFramePipeline.presentGeneratedSlot(client, generatedIndex);
@@ -208,24 +188,10 @@ public final class FrameGenerationController {
                 generatedRemaining = generatedTotal;
                 generatedIndex = 0;
 
-                // Validate the interval BETWEEN the two captured source frames.
-                // Checking only live movement after the newest capture is too late:
-                // the older/newer pair may already contain player/camera motion.
-                boolean playerTranslated = playerMovedSinceRealFrame(client, MAX_PLAYER_TRANSLATION_BLOCKS);
-                boolean cameraRotated = cameraMovedSinceRealFrame(client, MAX_CAMERA_ROTATION_DEGREES);
-                if (playerTranslated || cameraRotated) {
-                    if (playerTranslated) playerMotionRejections++;
-                    if (cameraRotated) cameraMotionRejections++;
-                    skippedSlots += generatedRemaining;
-                    generatedRemaining = 0;
-                    generatedIndex = 0;
-                    fractionalSlotCarry = 0.0;
-                    status = playerTranslated
-                            ? "пара отклонена • игрок перемещался между кадрами"
-                            : "пара отклонена • камера поворачивалась между кадрами";
-                } else {
-                    status = "GPU-пара готова • слотов: " + generatedTotal;
-                }
+                // Keep the pair even when the player or camera moved quickly.
+                // Motion is a reconstruction-quality concern, not a reason to
+                // suppress the generated frame cadence entirely.
+                status = "GPU-пара готова • слотов: " + generatedTotal;
             } else {
                 generatedRemaining = 0;
                 generatedTotal = 0;
