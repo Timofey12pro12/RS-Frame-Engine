@@ -118,6 +118,10 @@ public final class GpuTimerQueryRing {
     }
 
     private static boolean supportsTimestampQueries(GLCapabilities capabilities) {
+        // Refresh renderer identity before the first query in a replacement
+        // context; otherwise a previous non-Mali context could authorize a
+        // query before the new Mali driver safety check has run.
+        RendererProbe.captureIfNeeded();
         return (capabilities.OpenGL33 || capabilities.GL_ARB_timer_query)
                 && RendererProbe.isGpuTimerQueryAvailable();
     }
