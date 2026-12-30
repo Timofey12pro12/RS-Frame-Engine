@@ -53,3 +53,17 @@ Before a larger rewrite, collect comparable moving-scene measurements on the tar
 ## Acceptance criteria
 
 An optimization is not considered successful merely because the JAR builds. It must preserve shader compilation on the target renderer, reduce measured interpolation cost or improve sustained frame pacing, avoid additional render-thread waits, and not regress moving-object quality.
+
+
+## Added FPS counters and submission timing
+
+The in-game HUD now separates:
+- original Minecraft render callbacks per second;
+- successful synthetic-slot callbacks per second;
+- combined completed GameRenderer callbacks per second.
+
+These are render-loop measurements, not a physical display-present counter. Rounded real/generated values can differ from the rounded total by one.
+
+The diagnostics page and expanded HUD also expose RS CPU submission time (last, rolling average, and rolling maximum over up to 120 samples). The measured interval covers the CPU-side RIFE/fallback call and GPU command construction/submission. It does **not** measure GPU execution duration. The existing timer-query ring continues to measure the main Minecraft world pass only, where the OpenGL context supports timestamp queries.
+
+The FPS overlay has persistent independent toggles for the full HUD, real FPS, generated FPS, and total FPS. Existing scale, opacity, placement, and compact-mode settings remain available.

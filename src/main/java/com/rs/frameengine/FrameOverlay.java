@@ -86,7 +86,7 @@ public final class FrameOverlay {
                     ? formatMs(FrameGenerationProfiler.getLastCpuSubmitMs()) + " ms AVG "
                             + formatMs(FrameGenerationProfiler.getAverageCpuSubmitMs())
                     : "--";
-            graphics.drawString(client.font, "RS CPU SUBMIT  " + cpuSubmit,
+            graphics.drawString(client.font, "RS SUBMIT  " + cpuSubmit,
                     left + 8 * unit / 100, lineY, 0xFFCCCCCC, true);
             lineY += lineStep;
             String rifeLine = RifeFramePipeline.isRequested()
