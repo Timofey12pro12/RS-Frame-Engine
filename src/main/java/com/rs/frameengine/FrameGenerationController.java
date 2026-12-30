@@ -198,7 +198,23 @@ public final class FrameGenerationController {
                 fractionalSlotCarry = requestedSlots - generatedTotal;
                 generatedRemaining = generatedTotal;
                 generatedIndex = 0;
-                status = "GPU-пара готова • слотов: " + generatedTotal;
+
+                // Validate the interval BETWEEN the two captured source frames.
+                // Checking only live movement after the newest capture is too late:
+                // the older/newer pair may already contain player/camera motion.
+                boolean playerTranslated = playerMovedSinceRealFrame(client, 0.015);
+                boolean cameraRotated = cameraMovedSinceRealFrame(client, 0.20f);
+                if (playerTranslated || cameraRotated) {
+                    skippedSlots += generatedRemaining;
+                    generatedRemaining = 0;
+                    generatedIndex = 0;
+                    fractionalSlotCarry = 0.0;
+                    status = playerTranslated
+                            ? "пара отклонена • игрок перемещался между кадрами"
+                            : "пара отклонена • камера поворачивалась между кадрами";
+                } else {
+                    status = "GPU-пара готова • слотов: " + generatedTotal;
+                }
             } else {
                 generatedRemaining = 0;
                 generatedTotal = 0;
