@@ -1,4 +1,5 @@
-#version 150
+#version 320 es
+precision highp float;
 
 uniform sampler2D FramePrevious;
 uniform sampler2D FrameCurrent;
@@ -119,6 +120,7 @@ void main() {
     float matchConfidence = 1.0 - smoothstep(rejectStart, rejectFull, bestError);
     float hasDisplacement = step(0.000001, dot(bestOffset, bestOffset));
     float uniqueness = mix(1.0, smoothstep(0.004, 0.035, secondBestError - bestError), hasDisplacement);
+    float motionConfidence = clamp(matchConfidence * uniqueness, 0.0, 1.0);
 
     vec2 motionOffset = bestOffset * motionConfidence;
     // Symmetric temporal warping. When correspondence is unreliable, use the
