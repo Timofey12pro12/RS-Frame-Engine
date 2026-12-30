@@ -406,7 +406,6 @@ public final class EngineSettingsScreen extends Screen {
             }
             case 2 -> {
                 if (index == 0) EngineConfig.nextRenderProfile();
-                if (index == 4) toggleRife();
             }
             case 3 -> {
                 if (index == 0) { /* RIFE is intentionally disabled until the ncnn backend is real. */ }
