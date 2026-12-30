@@ -86,16 +86,84 @@ void main() {
     float matchConfidence = 1.0 - smoothstep(rejectStart, rejectFull, bestError);
     float hasDisplacement = step(0.000001, dot(bestOffset, bestOffset));
     float uniqueness = mix(1.0, smoothstep(0.004, 0.035, secondBestError - bestError), hasDisplacement);
-    float motionConfidence = matchConfidence * uniqueness;
+
+    // Bidirectional consistency check. The first search maps the current pixel
+    // back into the previous frame. For moving pixels, independently search
+    // forward from that previous-frame location. A poor round trip is treated
+    // as an occlusion/disocclusion or an ambiguous match, not as valid motion.
+    float flowConsistency = 1.0;
+    float reverseConfidence = 1.0;
+    if (hasDisplacement > 0.5 && matchConfidence > 0.12 && uniqueness > 0.12) {
+        vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
+        float searchRadius = clamp(Controls.w * 0.5, 0.75, 2.0);
+        vec2 stepX = vec2(texel.x * searchRadius, 0.0);
+        vec2 stepY = vec2(0.0, texel.y * searchRadius);
+        vec2 previousSourceUv = clamp(uv + bestOffset, vec2(0.0), vec2(1.0));
+        vec3 previousSource = texture(FramePrevious, previousSourceUv).rgb;
+        float forwardBestError = matchError(previousSource, texture(FrameCurrent, uv).rgb);
+        float forwardSecondError = 1.0e6;
+        vec2 forwardOffset = vec2(0.0);
+
+        vec3 forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv - stepX, vec2(0.0), vec2(1.0))).rgb;
+        float forwardError = matchError(previousSource, forwardCandidate);
+        if (forwardError < forwardBestError) {
+            forwardSecondError = forwardBestError;
+            forwardBestError = forwardError;
+            forwardOffset = -stepX;
+        } else {
+            forwardSecondError = min(forwardSecondError, forwardError);
+        }
+
+        forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv + stepX, vec2(0.0), vec2(1.0))).rgb;
+        forwardError = matchError(previousSource, forwardCandidate);
+        if (forwardError < forwardBestError) {
+            forwardSecondError = forwardBestError;
+            forwardBestError = forwardError;
+            forwardOffset = stepX;
+        } else {
+            forwardSecondError = min(forwardSecondError, forwardError);
+        }
+
+        forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv - stepY, vec2(0.0), vec2(1.0))).rgb;
+        forwardError = matchError(previousSource, forwardCandidate);
+        if (forwardError < forwardBestError) {
+            forwardSecondError = forwardBestError;
+            forwardBestError = forwardError;
+            forwardOffset = -stepY;
+        } else {
+            forwardSecondError = min(forwardSecondError, forwardError);
+        }
+
+        forwardCandidate = texture(FrameCurrent, clamp(previousSourceUv + stepY, vec2(0.0), vec2(1.0))).rgb;
+        forwardError = matchError(previousSource, forwardCandidate);
+        if (forwardError < forwardBestError) {
+            forwardSecondError = forwardBestError;
+            forwardBestError = forwardError;
+            forwardOffset = stepY;
+        } else {
+            forwardSecondError = min(forwardSecondError, forwardError);
+        }
+
+        float roundTripPixels = length((bestOffset + forwardOffset) / max(texel, vec2(1.0e-6)));
+        flowConsistency = 1.0 - smoothstep(0.75, 2.0, roundTripPixels);
+        float forwardMatchConfidence = 1.0 - smoothstep(rejectStart, rejectFull, forwardBestError);
+        float forwardUniqueness = mix(1.0,
+            smoothstep(0.004, 0.035, forwardSecondError - forwardBestError),
+            step(0.000001, dot(forwardOffset, forwardOffset)));
+        reverseConfidence = forwardMatchConfidence * forwardUniqueness;
+    }
+
+    float motionConfidence = matchConfidence * uniqueness * flowConsistency * reverseConfidence;
     vec2 motionOffset = bestOffset * motionConfidence;
-    // Symmetric temporal warping: move each source toward the requested time.
-    // Confidence fades the vector to zero when the local match is unreliable.
+    // Symmetric temporal warping. When correspondence is unreliable, use the
+    // temporally nearer real frame instead of blending two unrelated objects.
     vec2 previousUv = clamp(uv + motionOffset * alpha, vec2(0.0), vec2(1.0));
     vec2 currentUv = clamp(uv - motionOffset * (1.0 - alpha), vec2(0.0), vec2(1.0));
     vec3 warpedPrevious = texture(FramePrevious, previousUv).rgb;
     vec3 warpedCurrent = texture(FrameCurrent, currentUv).rgb;
-    float safeAlpha = mix(1.0, alpha, motionConfidence);
-    vec3 temporal = mix(warpedPrevious, warpedCurrent, safeAlpha);
+    vec3 warpedBlend = mix(warpedPrevious, warpedCurrent, alpha);
+    vec3 nearestReal = alpha < 0.5 ? previous : current;
+    vec3 temporal = mix(nearestReal, warpedBlend, motionConfidence);
 
     // Run the optional spatial filter only when its result can affect this pixel.
     // Linear edge weights avoid four expensive exp() evaluations on mobile GPUs.
