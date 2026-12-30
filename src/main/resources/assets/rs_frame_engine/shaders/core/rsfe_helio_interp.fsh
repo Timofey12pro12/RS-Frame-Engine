@@ -168,8 +168,14 @@ void main() {
     // temporally nearer real frame instead of blending two unrelated objects.
     vec2 previousUv = clamp(uv + motionOffset * alpha, vec2(0.0), vec2(1.0));
     vec2 currentUv = clamp(uv - motionOffset * (1.0 - alpha), vec2(0.0), vec2(1.0));
-    vec3 warpedPrevious = texture(FramePrevious, previousUv).rgb;
-    vec3 warpedCurrent = texture(FrameCurrent, currentUv).rgb;
+    // With no accepted displacement, the warped UVs equal uv exactly.
+    // Reuse the center samples instead of issuing two duplicate texture reads.
+    vec3 warpedPrevious = previous;
+    vec3 warpedCurrent = current;
+    if (dot(bestOffset, bestOffset) > 0.0 && motionConfidence > 0.0) {
+        warpedPrevious = texture(FramePrevious, previousUv).rgb;
+        warpedCurrent = texture(FrameCurrent, currentUv).rgb;
+    }
     vec3 warpedBlend = mix(warpedPrevious, warpedCurrent, alpha);
     vec3 nearestReal = alpha < 0.5 ? previous : current;
     vec3 temporal = mix(nearestReal, warpedBlend, motionConfidence);
@@ -178,7 +184,10 @@ void main() {
     // Linear edge weights avoid four expensive exp() evaluations on mobile GPUs.
     if (amount > 0.001 && motionConfidence > 0.15) {
         vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
-        float pixelShift = length(bestOffset / max(texel, vec2(1.0e-6)));
+        // bestOffset is zero or one cardinal search step, so the max
+        // absolute component equals its vector length without a square root.
+        vec2 shiftPixels = abs(bestOffset / max(texel, vec2(1.0e-6)));
+        float pixelShift = max(shiftPixels.x, shiftPixels.y);
         float staticConfidence = 1.0 - smoothstep(0.25, 1.5, pixelShift);
         float filterMix = amount * 0.18 * motionConfidence * staticConfidence;
         if (filterMix > 0.001) {

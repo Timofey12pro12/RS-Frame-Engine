@@ -31,7 +31,7 @@ For pixels with confident non-zero displacement, the current shader may perform:
 - temporal reconstruction samples;
 - optional spatial smoothing samples.
 
-The reverse search previously fetched the winning previous-frame texel again and fetched the current center texel again, even though both values were already available. The first optimization reuses those two values. It preserves the search decisions and output equations while removing two redundant texture lookups from the reverse-search branch.
+The reverse search previously fetched the winning previous-frame texel again and fetched the current center texel again, even though both values were already available. The first optimization reuses those two values. It preserves the search decisions and output equations while removing two redundant texture lookups from the reverse-search branch. The next shader pass reuses the already-fetched center colors whenever the accepted motion offset is zero, avoiding two additional texture reads on static or rejected-motion pixels. The optional smoothing path also replaces a vector length with a max-absolute-component operation; this is equivalent because the current search offsets are strictly cardinal (or zero).
 
 ## Profiling facts and limitations
 
@@ -43,7 +43,7 @@ Before a larger rewrite, collect comparable moving-scene measurements on the tar
 
 ## Optimization order
 
-1. Remove redundant texture fetches and arithmetic without changing motion decisions.
+1. Remove redundant texture fetches and arithmetic without changing motion decisions. The static/rejected-motion path now reuses the center samples and avoids two texture fetches; the cardinal-offset smoothing distance avoids an unnecessary square root.
 2. Validate the new asynchronous RS interpolation timer on each target renderer; keep it disabled where timestamp queries are unsupported or the driver version is unconfirmed.
 3. Measure static, walking, sprinting, and camera-turn scenes separately; record average and tail frame times, dropped synthetic slots, and temperature/throttling observations.
 4. If texture bandwidth dominates, investigate reduced-resolution/coarse motion estimation and reuse of motion data. Validate edge quality and disocclusion handling before enabling it by default.

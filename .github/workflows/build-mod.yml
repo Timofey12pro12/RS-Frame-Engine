@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - perf/reuse-motion-samples
   workflow_dispatch:
 
 permissions:
