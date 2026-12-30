@@ -29,7 +29,7 @@ public final class EngineConfig {
     private static int smoothingStrength = 25;
     private static int smoothingFactorTenths = 20;
     // Stored in tenths so 1.5x and 2.5x are represented without floating-point config drift.
-    private static int outputFactorTenths = 15;
+    private static int outputFactorTenths = 40;
     private static int scalePercent = 100;
     private static int opacityPercent = 85;
     private static int positionX = 8;
@@ -53,7 +53,7 @@ public final class EngineConfig {
             frameSmoothingEnabled = Boolean.parseBoolean(p.getProperty("framegen.smoothing", "true"));
             smoothingStrength = clamp(Integer.parseInt(p.getProperty("framegen.smoothing_strength", "25")), 0, 100);
             smoothingFactorTenths = normalizeSmoothingFactor(Integer.parseInt(p.getProperty("framegen.smoothing_factor_tenths", "25")));
-            outputFactorTenths = normalizeOutputFactor(Integer.parseInt(p.getProperty("framegen.output_factor_tenths", "15")));
+            outputFactorTenths = normalizeOutputFactor(Integer.parseInt(p.getProperty("framegen.output_factor_tenths", "40")));
             try { renderProfile = RenderProfile.valueOf(p.getProperty("framegen.profile", "AUTO")); }
             catch (IllegalArgumentException ignored) { renderProfile = RenderProfile.AUTO; }
             scalePercent = clamp(Integer.parseInt(p.getProperty("overlay.scale", "100")), 75, 150);
@@ -164,7 +164,7 @@ public final class EngineConfig {
     private static int normalizeOutputFactor(int value) {
         int[] values = {15, 20, 25, 30, 40, 50, 60, 80, 100};
         for (int allowed : values) if (allowed == value) return value;
-        return 30;
+        return 40;
     }
     public static void nextRenderProfile() {
         RenderProfile[] profiles = RenderProfile.values();
