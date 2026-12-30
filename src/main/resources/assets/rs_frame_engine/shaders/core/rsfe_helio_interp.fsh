@@ -81,26 +81,30 @@ void main() {
     float safeAlpha = mix(1.0, alpha, motionConfidence);
     vec3 temporal = mix(warpedPrevious, warpedCurrent, safeAlpha);
 
-    // Optional edge-aware smoothing is biased toward static/reliable pixels.
-    if (amount > 0.001) {
+    // Run the optional spatial filter only when its result can affect this pixel.
+    // Linear edge weights avoid four expensive exp() evaluations on mobile GPUs.
+    if (amount > 0.001 && motionConfidence > 0.15) {
         vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
-        float radiusPx = clamp(Controls.w, 1.5, 4.0);
-        vec2 offset = texel * radiusPx;
-        vec3 leftColor  = texture(FrameCurrent, clamp(uv - vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-        vec3 rightColor = texture(FrameCurrent, clamp(uv + vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-        vec3 upColor    = texture(FrameCurrent, clamp(uv - vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
-        vec3 downColor  = texture(FrameCurrent, clamp(uv + vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
-
-        float centerLuma = luma(current);
-        float wL = exp(-abs(luma(leftColor) - centerLuma) * 12.0);
-        float wR = exp(-abs(luma(rightColor) - centerLuma) * 12.0);
-        float wU = exp(-abs(luma(upColor) - centerLuma) * 12.0);
-        float wD = exp(-abs(luma(downColor) - centerLuma) * 12.0);
-        vec3 filtered = (current + leftColor*wL + rightColor*wR + upColor*wU + downColor*wD)
-                      / (1.0 + wL + wR + wU + wD);
-        float staticConfidence = 1.0 - smoothstep(0.25, 1.5, length(bestOffset / max(texel, vec2(1.0e-6))));
+        float pixelShift = length(bestOffset / max(texel, vec2(1.0e-6)));
+        float staticConfidence = 1.0 - smoothstep(0.25, 1.5, pixelShift);
         float filterMix = amount * 0.18 * motionConfidence * staticConfidence;
-        temporal = mix(temporal, filtered, filterMix);
+        if (filterMix > 0.001) {
+            float radiusPx = clamp(Controls.w, 1.5, 4.0);
+            vec2 offset = texel * radiusPx;
+            vec3 leftColor  = texture(FrameCurrent, clamp(uv - vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+            vec3 rightColor = texture(FrameCurrent, clamp(uv + vec2(offset.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+            vec3 upColor    = texture(FrameCurrent, clamp(uv - vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
+            vec3 downColor  = texture(FrameCurrent, clamp(uv + vec2(0.0, offset.y), vec2(0.0), vec2(1.0))).rgb;
+
+            float centerLuma = luma(current);
+            float wL = max(0.0, 1.0 - abs(luma(leftColor) - centerLuma) * 8.0);
+            float wR = max(0.0, 1.0 - abs(luma(rightColor) - centerLuma) * 8.0);
+            float wU = max(0.0, 1.0 - abs(luma(upColor) - centerLuma) * 8.0);
+            float wD = max(0.0, 1.0 - abs(luma(downColor) - centerLuma) * 8.0);
+            vec3 filtered = (current + leftColor*wL + rightColor*wR + upColor*wU + downColor*wD)
+                          / (1.0 + wL + wR + wU + wD);
+            temporal = mix(temporal, filtered, filterMix);
+        }
     }
 
     fragColor = vec4(temporal, 1.0);
