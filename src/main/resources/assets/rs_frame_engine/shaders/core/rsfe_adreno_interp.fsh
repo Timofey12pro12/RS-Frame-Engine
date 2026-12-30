@@ -27,7 +27,9 @@ void main() {
     // shadows and disocclusion edges when motion vectors are unavailable.
     vec3 pixelDelta = abs(previous - current);
     float maxDelta = max(pixelDelta.r, max(pixelDelta.g, pixelDelta.b));
-    float motionConfidence = 1.0 - smoothstep(0.045, 0.16, maxDelta);
+    float rejectStart = max(0.015, Controls.x * 0.375);
+    float rejectFull = max(rejectStart + 0.025, Controls.x * 1.333);
+    float motionConfidence = 1.0 - smoothstep(rejectStart, rejectFull, maxDelta);
     float safeAlpha = mix(1.0, alpha, motionConfidence);
     vec3 temporal = mix(previous, current, safeAlpha);
 

@@ -124,9 +124,6 @@ public final class FrameGenerationController {
         }
 
         float alpha = (generatedIndex + 1.0f) / (generatedTotal + 1.0f);
-        if (cameraMotionDegreesPerFrame >= 0.45) {
-            alpha = Math.max(alpha, 0.82f);
-        }
         boolean neuralPresented = RifeFramePipeline.presentGeneratedSlot(client, generatedIndex);
         if (!neuralPresented && !presentGenerated(client, alpha)) {
             failedPasses++;
