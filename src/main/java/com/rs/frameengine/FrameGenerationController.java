@@ -25,8 +25,8 @@ import java.util.OptionalInt;
  *
  * The controller keeps two completed RGBA8 frames on the GPU and schedules
  * intermediate output slots according to the selected output factor. The
- * mobile shaders use a small five-point local correspondence search; this is
- * only a motion hint, not full optical flow or object-aware reprojection.
+ * mobile shaders use a motion-adaptive coarse-to-fine image-space search; this
+ * is still a color-only approximation, not dense optical flow or depth reprojection.
  * No pixels are read back to the CPU.
  */
 public final class FrameGenerationController {
@@ -34,10 +34,6 @@ public final class FrameGenerationController {
     private static final long MAX_FRAME_BYTES = 12L * 1024L * 1024L;
     private static final long MAX_HISTORY_BYTES = 24L * 1024L * 1024L;
     private static final long MAX_PAIR_AGE_NS = 250_000_000L;
-    // Let the local shader correspondence pass handle small motion; reject only
-    // source pairs whose world/camera displacement exceeds its small search window.
-    private static final double MAX_PLAYER_TRANSLATION_BLOCKS = 4.0;
-    private static final float MAX_CAMERA_ROTATION_DEGREES = 45.0f;
 
     private static GpuDevice ownerDevice;
     private static Object worldIdentity;
@@ -63,6 +59,7 @@ public final class FrameGenerationController {
     private static double lastPlayerZ;
     private static boolean playerPositionInitialized;
     private static double cameraMotionDegreesPerFrame;
+    private static double playerTranslationBlocksPerFrame;
     private static long lastRealFrameIntervalNanos;
     private static long generatedFrames;
     private static long realFrames;
@@ -357,9 +354,12 @@ public final class FrameGenerationController {
                 };
                 float motionThreshold = Math.max(0.04f, Math.min(0.45f,
                         0.12f + strength * 0.18f + profileBias));
+                float motionSearchRadius = (float) Math.max(4.0,
+                        Math.min(32.0, 4.0 + playerTranslationBlocksPerFrame * 3.0
+                                + cameraMotionDegreesPerFrame * 0.25));
                 var data = Std140Builder.onStack(stack, UNIFORM_BYTES)
                         .putVec4(width, height, alpha, 0.0f)
-                        .putVec4(motionThreshold, strength, profileBias,
+                        .putVec4(motionThreshold, strength, motionSearchRadius,
                                 (float) EngineConfig.getSmoothingFactor())
                         .get();
                 GpuTimerQueryRing.beginGeneratedPass();
@@ -489,6 +489,7 @@ public final class FrameGenerationController {
         cameraPoseInitialized = false;
         playerPositionInitialized = false;
         cameraMotionDegreesPerFrame = 0.0;
+        playerTranslationBlocksPerFrame = 0.0;
     }
 
     private static void updateCameraMotion(Minecraft client) {
@@ -525,11 +526,23 @@ public final class FrameGenerationController {
     private static void updatePlayerPosition(Minecraft client) {
         if (client == null || client.player == null) {
             playerPositionInitialized = false;
+            playerTranslationBlocksPerFrame = 0.0;
             return;
         }
-        lastPlayerX = client.player.getX();
-        lastPlayerY = client.player.getY();
-        lastPlayerZ = client.player.getZ();
+        double x = client.player.getX();
+        double y = client.player.getY();
+        double z = client.player.getZ();
+        if (playerPositionInitialized) {
+            double dx = x - lastPlayerX;
+            double dy = y - lastPlayerY;
+            double dz = z - lastPlayerZ;
+            playerTranslationBlocksPerFrame = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        } else {
+            playerTranslationBlocksPerFrame = 0.0;
+        }
+        lastPlayerX = x;
+        lastPlayerY = y;
+        lastPlayerZ = z;
         playerPositionInitialized = true;
     }
 
