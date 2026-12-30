@@ -52,6 +52,7 @@ public final class FrameGenerationController {
     private static boolean pipelineTried;
     private static boolean pipelineReady;
     private static boolean broken;
+    private static boolean generatedFrameFlag;
     private static String status = "ожидание двух реальных кадров";
 
     private FrameGenerationController() {}
@@ -78,6 +79,7 @@ public final class FrameGenerationController {
         generatedIndex++;
         generatedRemaining--;
         generatedFrames++;
+        generatedFrameFlag = true;
         status = "GPU interpolation x3 • synthetic " + generatedFrames + " • не motion-compensated";
         return true;
     }
@@ -272,4 +274,15 @@ public final class FrameGenerationController {
     public static long getRealFrames() { return realFrames; }
     public static String getStatus() { return status; }
     public static int getOutputFactor() { return OUTPUT_FACTOR; }
+
+    // Compatibility telemetry retained for the settings screen and benchmark.
+    public static long getSkippedSlots() { return 0L; }
+    public static long getFailedPasses() { return broken ? 1L : 0L; }
+    public static double getCameraMotionDegreesPerFrame() { return 0.0; }
+    public static long getLastRealFrameIntervalNanos() { return 0L; }
+    public static boolean consumeGeneratedFrameFlag() {
+        boolean generated = generatedFrameFlag;
+        generatedFrameFlag = false;
+        return generated;
+    }
 }
