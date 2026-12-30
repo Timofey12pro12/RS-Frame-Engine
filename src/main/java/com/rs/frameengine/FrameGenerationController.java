@@ -355,8 +355,8 @@ public final class FrameGenerationController {
                 float motionThreshold = Math.max(0.04f, Math.min(0.45f,
                         0.12f + strength * 0.18f + profileBias));
                 float motionSearchRadius = (float) Math.max(4.0,
-                        Math.min(32.0, 4.0 + playerTranslationBlocksPerFrame * 3.0
-                                + cameraMotionDegreesPerFrame * 0.25));
+                        Math.min(12.0, 2.0 + playerTranslationBlocksPerFrame * 1.5
+                                + cameraMotionDegreesPerFrame * 0.08));
                 var data = Std140Builder.onStack(stack, UNIFORM_BYTES)
                         .putVec4(width, height, alpha, 0.0f)
                         .putVec4(motionThreshold, strength, motionSearchRadius,

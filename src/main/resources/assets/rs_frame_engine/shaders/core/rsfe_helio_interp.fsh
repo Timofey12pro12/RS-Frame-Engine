@@ -43,7 +43,7 @@ void main() {
     vec2 bestOffset = vec2(0.0);
     vec2 texel = 1.0 / max(SizeAlpha.xy, vec2(1.0));
     if (bestError > rejectStart) {
-        float coarseRadius = clamp(Controls.z, 4.0, 32.0);
+        float coarseRadius = clamp(Controls.z, 2.0, 12.0);
         vec2 coarseX = vec2(texel.x * coarseRadius, 0.0);
         vec2 coarseY = vec2(0.0, texel.y * coarseRadius);
 
@@ -139,7 +139,7 @@ void main() {
     // Never cross-fade unrelated positions when correspondence is uncertain.
     // That creates the visible double-image trails on fast camera turns and
     // disocclusions. Prefer the temporally nearest real frame in those regions.
-    const float MIN_WARP_CONFIDENCE = 0.55;
+    const float MIN_WARP_CONFIDENCE = 0.72;
     vec3 temporal = motionConfidence >= MIN_WARP_CONFIDENCE
             ? warpedBlend
             : (alpha < 0.5 ? previous : current);
