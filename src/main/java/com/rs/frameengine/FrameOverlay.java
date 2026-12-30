@@ -23,7 +23,7 @@ public final class FrameOverlay {
         int fpsRows = (EngineConfig.isShowRealFps() ? 1 : 0)
                 + (EngineConfig.isShowGeneratedFps() ? 1 : 0)
                 + (EngineConfig.isShowTotalFps() ? 1 : 0);
-        int detailRows = EngineConfig.isCompactHud() ? 0 : 6;
+        int detailRows = EngineConfig.isCompactHud() ? 0 : 7;
         int height = Math.max(28, (24 + fpsRows * 12 + detailRows * 12) * scale / 100);
         int availableX = Math.max(0, client.getWindow().getGuiScaledWidth() - width);
         int availableY = Math.max(0, client.getWindow().getGuiScaledHeight() - height);
@@ -81,6 +81,13 @@ public final class FrameOverlay {
             graphics.drawString(client.font, "GPU GEN SUBMITTED  " + FrameGenerationController.getGeneratedFrames()
                             + "  •  MODE x" + formatFactor(FrameGenerationController.getOutputFactor()),
                     left + 8 * unit / 100, lineY, 0xFFFF6666, true);
+            lineY += lineStep;
+            String cpuSubmit = FrameGenerationProfiler.hasSamples()
+                    ? formatMs(FrameGenerationProfiler.getLastCpuSubmitMs()) + " ms AVG "
+                            + formatMs(FrameGenerationProfiler.getAverageCpuSubmitMs())
+                    : "--";
+            graphics.drawString(client.font, "RS CPU SUBMIT  " + cpuSubmit,
+                    left + 8 * unit / 100, lineY, 0xFFCCCCCC, true);
             lineY += lineStep;
             String rifeLine = RifeFramePipeline.isRequested()
                     ? "RIFE  " + RifeFramePipeline.getStatus()

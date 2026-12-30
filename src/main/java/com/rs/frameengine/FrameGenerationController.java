@@ -129,8 +129,11 @@ public final class FrameGenerationController {
         }
 
         float alpha = (generatedIndex + 1.0f) / (generatedTotal + 1.0f);
+        long cpuSubmitStartedAt = System.nanoTime();
         boolean neuralPresented = RifeFramePipeline.presentGeneratedSlot(client, generatedIndex);
-        if (!neuralPresented && !presentGenerated(client, alpha)) {
+        boolean framePresented = neuralPresented || presentGenerated(client, alpha);
+        FrameGenerationProfiler.recordCpuSubmission(System.nanoTime() - cpuSubmitStartedAt, framePresented);
+        if (!framePresented) {
             failedPasses++;
             resetHistory();
             return false;

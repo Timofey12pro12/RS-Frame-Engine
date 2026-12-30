@@ -24,7 +24,7 @@ public final class EngineSettingsScreen extends Screen {
     private static final String[] IDS = {"overview", "generation", "primary", "secondary",
             "smoothing", "diagnostics", "interface", "about"};
     private static final String[] TITLES = {"Обзор", "Генерация", "Основной генератор",
-            "Доп. генератор", "Сглаживание", "Диагностика", "Интерфейс и HUD", "О движке"};
+            "Доп. генератор", "Сглаживание", "Диагностика", "FPS и HUD", "О движке"};
     private static final int[] FACTOR_TENTHS = {15, 20, 25, 30, 40, 50, 60, 80, 100};
     private static final int[] SMOOTHING_TENTHS = {15, 20, 30, 40};
 
@@ -118,7 +118,7 @@ public final class EngineSettingsScreen extends Screen {
                 case 3 -> "Доп.";
                 case 4 -> "Сглаживание";
                 case 5 -> "Диагностика";
-                case 6 -> "HUD";
+                case 6 -> "FPS / HUD";
                 default -> "О движке";
             };
             g.drawString(font, label, navX + 8, y + 8, active ? TEXT : MUTED, active);
@@ -233,7 +233,14 @@ public final class EngineSettingsScreen extends Screen {
                 section(g, y, "Диагностика", "Измерения в реальном времени");
                 y += 34;
                 y = row(g, y, bottom, "Benchmark", BenchmarkRecorder.isActive() ? "ВЫПОЛНЯЕТСЯ" : "ЗАПУСТИТЬ", BenchmarkRecorder.getLastResult(), mouseX, mouseY);
-                y = row(g, y, bottom, "GPU timer query", RendererProbe.getGpuTimerQueryStatus(), "Время GPU-прохода", mouseX, mouseY);
+                y = row(g, y, bottom, "GPU timer query", RendererProbe.getGpuTimerQueryStatus(), "Время основного игрового GPU-прохода", mouseX, mouseY);
+                String submitTiming = FrameGenerationProfiler.hasSamples()
+                        ? fmt(FrameGenerationProfiler.getLastCpuSubmitMs()) + " / "
+                                + fmt(FrameGenerationProfiler.getAverageCpuSubmitMs()) + " / "
+                                + fmt(FrameGenerationProfiler.getMaxCpuSubmitMs()) + " ms"
+                        : "—";
+                y = row(g, y, bottom, "RS CPU submit", submitTiming,
+                        "Последнее / среднее / максимум; CPU отправка команд, не время GPU", mouseX, mouseY);
                 y = row(g, y, bottom, "Capture", FrameCaptureReadback.getStatus(), "Размер " + FrameCaptureDiagnostics.getTargetWidth() + "×" + FrameCaptureDiagnostics.getTargetHeight(), mouseX, mouseY);
                 y = row(g, y, bottom, "Readback", FrameCaptureReadback.getCompletedFrames() + " готово / " + FrameCaptureReadback.getDroppedFrames() + " пропусков", "Ошибок: " + FrameCaptureReadback.getFailedFrames(), mouseX, mouseY);
                 y = row(g, y, bottom, "Анализ", FrameAnalysisWorker.getStatus(), "Обработано " + FrameAnalysisWorker.getCompleted() + " / " + FrameAnalysisWorker.getSubmitted(), mouseX, mouseY);
@@ -426,7 +433,7 @@ public final class EngineSettingsScreen extends Screen {
             }
             case 5 -> {
                 if (index == 0) BenchmarkRecorder.start();
-                if (index == 7) scroll = 0;
+                if (index == 8) scroll = 0;
             }
             case 6 -> {
                 switch (index) {
