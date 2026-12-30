@@ -596,6 +596,9 @@ public final class FrameGenerationController {
             return 0L;
         }
     }
-    public static String getStatus() { return status; }
+    public static String getStatus() {
+        return status + " • отказы: движение " + playerMotionRejections
+                + " / поворот " + cameraMotionRejections;
+    }
     public static double getOutputFactor() { return EngineConfig.getOutputFactor(); }
 }
