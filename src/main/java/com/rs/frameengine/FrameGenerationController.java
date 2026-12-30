@@ -29,6 +29,7 @@ import java.util.OptionalInt;
  * This deliberately mirrors PureScale's low-cost MobileGL color path.
  */
 public final class FrameGenerationController {
+    // Keep the original low-cost cadence: two generated frames per three output frames.
     private static final int OUTPUT_FACTOR = 3;
     private static final int GENERATED_PER_PAIR = OUTPUT_FACTOR - 1;
     private static final int UNIFORM_BYTES = 32;
