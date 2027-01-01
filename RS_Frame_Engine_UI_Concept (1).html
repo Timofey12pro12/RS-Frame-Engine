@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS Frame Engine — Settings Concept</title>
+<style>
+:root{
+  --bg:#090b10;--panel:#11151e;--panel2:#171d29;--panel3:#202838;
+  --line:#283244;--text:#eef2f8;--muted:#8e9aaf;--red:#ed303b;
+  --red2:#ff5962;--green:#57d69a;--amber:#e8bd62;--radius:15px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 75% -10%,#20283a 0%,transparent 42%),var(--bg);
+ color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr)}
+.sidebar{height:100vh;position:sticky;top:0;padding:22px 15px;background:#0d1119eF;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;align-items:center;gap:12px;padding:3px 8px 18px;border-bottom:1px solid var(--line)}
+.logo{width:39px;height:39px;min-width:39px;flex:none;overflow:hidden;border-radius:11px;background:#050609;border:1px solid #333b4b;display:flex;align-items:center;justify-content:center;gap:0;font-weight:950;font-size:17px;line-height:1;letter-spacing:-3px;padding-right:3px;white-space:nowrap}
+.logo span{display:block;position:relative}.logo span:first-child{color:var(--red);z-index:2}.logo span:last-child{color:#fff;margin-left:-1px}
+.brand b{font-size:14px;letter-spacing:.11em}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.16em;margin-top:2px}
+.nav-label{color:#657188;font-size:10px;font-weight:800;letter-spacing:.16em;padding:0 10px;margin-bottom:-12px}
+nav{display:grid;gap:5px}
+.nav{border:1px solid transparent;background:transparent;text-align:left;padding:11px 12px;border-radius:11px;color:#aab4c5;display:flex;gap:12px;align-items:center;transition:.15s}
+.nav:hover{background:#171d29;color:#fff}.nav.active{background:linear-gradient(90deg,#3b171f,#211923);border-color:#6a2a34;color:#fff;box-shadow:inset 3px 0 var(--red)}
+.nav .ico{width:19px;text-align:center;color:#8e9aaf;font-size:16px}.nav.active .ico{color:#ff6871}
+.sidebar-bottom{margin-top:auto;border:1px solid var(--line);background:#111722;border-radius:13px;padding:12px}
+.device{display:flex;align-items:center;justify-content:space-between;font-size:12px}.device small{color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;margin-right:6px;box-shadow:0 0 10px #57d69a66}
+.main{min-width:0;height:100vh;overflow:auto}
+.topbar{height:67px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;border-bottom:1px solid #202838;background:#0b0e15c9;position:sticky;top:0;z-index:5;backdrop-filter:blur(14px)}
+.crumb{color:var(--muted);font-size:12px}.crumb b{color:#fff;font-weight:600}
+.top-right{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:12px}
+.pill{border:1px solid #315b4b;background:#12271f;color:#78e1ac;border-radius:30px;padding:6px 10px;font-size:10px;font-weight:800;letter-spacing:.08em}
+.content{max-width:1120px;margin:0 auto;padding:32px 34px 70px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:25px}
+.eyebrow{color:var(--red2);font-size:10px;letter-spacing:.2em;font-weight:900;margin-bottom:8px}
+h1{font-size:27px;line-height:1.15;margin:0 0 8px;letter-spacing:-.04em}
+.sub{color:var(--muted);max-width:650px;font-size:13px}
+.head-actions{display:flex;gap:9px}
+.btn{border:1px solid var(--line);background:#171e2b;padding:9px 13px;border-radius:10px;font-size:12px}
+.btn:hover{border-color:#65738a;background:#202a3b}.btn.primary{background:var(--red);border-color:var(--red);font-weight:750}.btn.primary:hover{background:#ff4650}
+.status-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:19px}
+.stat{background:linear-gradient(145deg,#151c29,#10151e);border:1px solid var(--line);border-radius:13px;padding:14px 16px}
+.stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}.stat strong{font-size:20px;letter-spacing:-.03em}.stat em{font-style:normal;color:var(--green);font-size:11px;margin-left:6px}
+.section{background:linear-gradient(145deg,#131925,#10141d);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:14px;box-shadow:0 10px 30px #00000018}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px;gap:12px}
+.section-title{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:750}
+.section-icon{width:30px;height:30px;border-radius:9px;background:#302027;color:#ff737b;display:grid;place-items:center}
+.section-desc{color:var(--muted);font-size:11px;margin-top:3px}
+.tag{font-size:10px;color:#9da9bc;border:1px solid #303b4e;border-radius:30px;padding:5px 8px}
+.control-row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:13px 0;border-top:1px solid #252e3d}
+.control-row:first-of-type{border-top:0}.control-name{font-weight:650;font-size:12px}.hint{color:var(--muted);font-size:11px;margin-top:3px}
+.switch{width:42px;height:24px;border-radius:20px;background:#30394a;border:1px solid #465269;position:relative;flex:none;transition:.2s}
+.switch:after{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:#aab5c5;transition:.2s}
+.switch.on{background:#64252d;border-color:#a73b46}.switch.on:after{left:21px;background:#fff}
+.choices{display:flex;flex-wrap:wrap;gap:7px}
+.choice{background:#171e2a;border:1px solid #303b4d;color:#aeb8c8;padding:8px 11px;border-radius:9px;font-size:11px;min-width:58px}
+.choice:hover{border-color:#7b899e;color:#fff}.choice.selected{background:#3a1c24;border-color:#b83a47;color:#fff;box-shadow:inset 0 0 0 1px #7f2a35}
+.full{width:100%}
+.range-wrap{display:flex;align-items:center;gap:12px;min-width:230px}
+input[type=range]{accent-color:var(--red);width:170px}
+.value{color:#fff;background:#222b3a;border:1px solid #39465b;padding:5px 8px;border-radius:7px;font-size:11px;min-width:48px;text-align:center}
+.select{background:#1b2331;border:1px solid #344157;color:#eef2f8;padding:9px 12px;border-radius:9px;min-width:190px}
+.note{border:1px solid #55462a;background:#282116;color:#d9c18e;border-radius:11px;padding:12px 14px;font-size:11px;margin-top:12px}
+.note b{color:#f1d49a}
+.bottom-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}
+.bottom-actions small{color:var(--muted);font-size:11px}
+.page{display:none}.page.active{display:block}
+.placeholder{min-height:350px;display:grid;place-items:center;text-align:center;color:var(--muted)}
+.placeholder b{color:#fff;display:block;font-size:18px;margin-bottom:8px}
+.toast{position:fixed;right:22px;bottom:22px;background:#16251e;border:1px solid #35634b;color:#9ce7bc;border-radius:11px;padding:12px 16px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:850px){.app{grid-template-columns:72px minmax(0,1fr)}.sidebar{padding:16px 9px}.brand{justify-content:center;padding:0 0 17px}.brand-text,.nav-label,.nav span:last-child,.sidebar-bottom{display:none}.nav{justify-content:center;padding:12px 5px}.nav .ico{font-size:18px}.content{padding:24px 18px 55px}.topbar{padding:0 18px}}
+@media(max-width:580px){.status-grid{grid-template-columns:1fr}.page-head{display:block}.head-actions{margin-top:15px}.section{padding:16px}.control-row{align-items:flex-start;flex-direction:column}.control-row .switch,.control-row .select,.control-row .range-wrap{align-self:stretch}.range-wrap{min-width:0}.range-wrap input{flex:1}.bottom-actions{align-items:flex-start;flex-direction:column}.topbar{height:56px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="logo"><span>R</span><span>S</span></div><div class="brand-text"><b>RS FRAME ENGINE</b><small>PERFORMANCE CONTROL</small></div></div>
+  <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
+  <nav>
+    <button class="nav active" data-page="overview"><span class="ico">◫</span><span>Обзор</span></button>
+    <button class="nav" data-page="generation"><span class="ico">▧</span><span>Генерация кадров</span></button>
+    <button class="nav" data-page="primary"><span class="ico">◈</span><span>Основной генератор</span></button>
+    <button class="nav" data-page="secondary"><span class="ico">⇄</span><span>Доп. генератор</span></button>
+    <button class="nav" data-page="smoothing"><span class="ico">✧</span><span>Сглаживание</span></button>
+    <button class="nav" data-page="diagnostics"><span class="ico">⌁</span><span>Диагностика</span></button>
+  </nav>
+  <div class="nav-label">СИСТЕМА</div>
+  <nav>
+    <button class="nav" data-page="interface"><span class="ico">▤</span><span>Интерфейс и HUD</span></button>
+    <button class="nav" data-page="about"><span class="ico">ⓘ</span><span>О движке</span></button>
+  </nav>
+  <div class="sidebar-bottom"><div class="device"><b><span class="dot"></span>Движок активен</b><small>CLIENT</small></div><div style="color:var(--muted);font-size:10px;margin-top:8px">Профиль устройства: AUTO</div></div>
+</aside>
+<main class="main">
+  <header class="topbar"><div class="crumb">RS ENGINE <span style="color:#526077">/</span> <b id="crumb">Обзор</b></div><div class="top-right"><span class="pill">● ENGINE ACTIVE</span><span>v0.1.0 concept</span></div></header>
+  <div class="content">
+    <section class="page active" id="overview">
+      <div class="page-head"><div><div class="eyebrow">CONTROL CENTER</div><h1>Панель управления</h1><div class="sub">Состояние генерации, активный профиль и быстрый доступ к ключевым настройкам.</div></div><div class="head-actions"><button class="btn" onclick="notify('Настройки сохранены в демонстрационном макете')">Сохранить</button><button class="btn primary" onclick="go('generation')">Настроить генерацию ↗</button></div></div>
+      <div class="status-grid"><div class="stat"><small>RENDER FPS</small><strong>57 FPS</strong><em>● пример</em></div><div class="stat"><small>ЗАДЕРЖКА КАДРА</small><strong>11–50 мс</strong><em>● пример</em></div><div class="stat"><small>ПРОФИЛЬ GPU</small><strong style="font-size:17px">AUTO / Mali</strong><em>● обнаружен</em></div></div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">▧</span>Быстрые настройки</div><div class="section-desc">Часто используемые параметры движка</div></div><span class="tag">LIVE PREVIEW</span></div>
+        <div class="control-row"><div><div class="control-name">Генерация кадров</div><div class="hint">Включить или отключить синтетические кадры</div></div><button class="switch on" aria-label="Генерация кадров"></button></div>
+        <div class="control-row"><div><div class="control-name">Коэффициент генерации</div><div class="hint">Выбери желаемую частоту вывода</div></div><div class="choices" data-group="factor"><button class="choice">1.5×</button><button class="choice">2×</button><button class="choice selected">3×</button><button class="choice">4×</button><button class="choice">5×</button></div></div>
+        <div class="control-row"><div><div class="control-name">Основной генератор</div><div class="hint">Автоматический выбор под устройство</div></div><span class="value">AUTO · Mali</span></div>
+      </div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">⌁</span>Состояние конвейера</div><div class="section-desc">Демонстрационная схема этапов обработки</div></div><span class="tag">PIPELINE</span></div>
+        <div class="choices"><span class="choice selected">Захват кадра</span><span class="choice selected">GPU обработка</span><span class="choice">Motion compensation</span><span class="choice">Вывод кадра</span></div>
+        <div class="note"><b>Важно:</b> макет показывает предполагаемую структуру нового меню. Показатели FPS и задержки здесь демонстрационные, они не считываются из Minecraft.</div>
+      </div>
+    </section>
+    <section class="page" id="generation">
+      <div class="page-head"><div><div class="eyebrow">FRAME PACING</div><h1>Генерация кадров</h1><div class="sub">Управление частотой синтетических кадров. Повышенный коэффициент не гарантирует соответствующего роста реального FPS.</div></div><span class="pill">GENERATION</span></div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">▧</span>Режим генерации</div><div class="section-desc">Выбери коэффициент для текущего игрового профиля</div></div></div>
+        <div class="control-row"><div><div class="control-name">Генерация кадров</div><div class="hint">Главный переключатель</div></div><button class="switch on"></button></div>
+        <div class="control-row" style="display:block"><div class="control-name" style="margin-bottom:10px">Коэффициент генерации</div><div class="choices" data-group="factor"><button class="choice">1.5×</button><button class="choice">2×</button><button class="choice">2.5×</button><button class="choice selected">3×</button><button class="choice">4×</button><button class="choice">5×</button><button class="choice">6×</button><button class="choice">8×</button><button class="choice">10×</button></div><div class="hint" style="margin-top:10px">Фактическая частота ограничивается скоростью рендеринга, синхронизацией и временем обработки.</div></div>
+        <div class="control-row"><div><div class="control-name">Адаптивная генерация</div><div class="hint">Снижать коэффициент при перегрузке или плохом качестве кадра</div></div><button class="switch on"></button></div>
+        <div class="control-row"><div><div class="control-name">Приоритет отзывчивости</div><div class="hint">Сокращать дополнительную обработку при резких движениях</div></div><button class="switch on"></button></div>
+      </div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">◷</span>Планировщик кадров</div><div class="section-desc">Поведение при пропуске или запоздании кадра</div></div></div>
+        <div class="control-row"><div><div class="control-name">Политика пропуска</div><div class="hint">Не задерживать игровой кадр ради устаревшего промежуточного</div></div><select class="select"><option>Пропускать устаревшие</option><option>Сохранять последний кадр</option><option>Консервативный режим</option></select></div>
+      </div>
+    </section>
+    <section class="page" id="primary">
+      <div class="page-head"><div><div class="eyebrow">RENDER BACKEND</div><h1>Основной генератор</h1><div class="sub">Выбор основного алгоритма и аппаратного профиля. Недоступные backend-ы должны быть явно отмечены в настоящей реализации.</div></div></div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">◈</span>Аппаратный профиль</div><div class="section-desc">Выбор подходящего пути обработки</div></div><span class="tag">DEVICE PROFILE</span></div>
+        <div class="control-row"><div><div class="control-name">Автоопределение</div><div class="hint">Определить GPU и выбрать совместимый профиль</div></div><button class="switch on"></button></div>
+        <div class="control-row"><div><div class="control-name">Семейство GPU</div><div class="hint">Выбери профиль вручную, если автоопределение ошиблось</div></div><select class="select"><option>Авто · обнаруженный GPU</option><option>MediaTek / Mali</option><option>Snapdragon / Adreno</option></select></div>
+      </div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">⚙</span>Алгоритм генерации</div><div class="section-desc">Только реально подключённые реализации будут доступны</div></div></div>
+        <div class="control-row"><div><div class="control-name">GPU Color Blend</div><div class="hint">Лёгкое смешивание двух кадров · текущий рабочий путь</div></div><button class="choice selected">Активен</button></div>
+        <div class="control-row"><div><div class="control-name">Rust Motion</div><div class="hint">Экспериментальный анализ движения · требуется интеграция вывода</div></div><button class="choice">Недоступен</button></div>
+        <div class="control-row"><div><div class="control-name">AI Interpolation</div><div class="hint">Нейросетевой путь · требуется runtime и проверка модели</div></div><button class="choice">Недоступен</button></div>
+        <div class="note"><b>Не имитация:</b> переключатель backend-а не должен менять только подпись. В настоящем моде режим активируется лишь после проверки совместимости и успешного запуска.</div>
+      </div>
+    </section>
+    <section class="page" id="secondary">
+      <div class="page-head"><div><div class="eyebrow">SECOND STAGE</div><h1>Дополнительный генератор</h1><div class="sub">Второй этап конвейера для дополнительного анализа или улучшения кадра.</div></div></div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">⇄</span>Дополнительная обработка</div><div class="section-desc">Необязательный второй этап после основного генератора</div></div></div>
+        <div class="control-row"><div><div class="control-name">Использовать дополнительный генератор</div><div class="hint">Выключен по умолчанию, чтобы не добавлять задержку без необходимости</div></div><button class="switch"></button></div>
+        <div class="control-row"><div><div class="control-name">Алгоритм</div><div class="hint">Выбор второго этапа</div></div><select class="select"><option>Не выбран</option><option>Rust</option><option>AI</option><option>Faster AI</option><option>Fast Rust</option><option>Fast AI</option></select></div>
+        <div class="control-row"><div><div class="control-name">Режим выполнения</div><div class="hint">Последовательный режим безопаснее для совместимости</div></div><select class="select"><option>Последовательно</option><option>Параллельно · если поддерживается</option></select></div>
+      </div>
+      <div class="note"><b>Предупреждение:</b> два генератора подряд могут увеличить задержку и нагрузку. Совместимость каждого сочетания должна проверяться отдельно.</div>
+    </section>
+    <section class="page" id="smoothing">
+      <div class="page-head"><div><div class="eyebrow">IMAGE QUALITY</div><h1>Сглаживание</h1><div class="sub">Отдельные параметры визуальной мягкости и подавления артефактов. Сглаживание не является бесплатным ускорением.</div></div></div>
+      <div class="section"><div class="section-head"><div><div class="section-title"><span class="section-icon">✧</span>Уровень сглаживания</div><div class="section-desc">Более сильная обработка может скрыть часть артефактов, но размыть детали</div></div></div>
+        <div class="control-row"><div><div class="control-name">Сглаживание</div><div class="hint">Включить дополнительную обработку изображения</div></div><button class="switch on"></button></div>
+        <div class="control-row" style="display:block"><div class="control-name" style="margin-bottom:10px">Интенсивность</div><div class="choices" data-group="smooth"><button class="choice">1.5×</button><button class="choice selected">2×</button><button class="choice">2.5×</button><button class="choice">3×</button><button class="choice">4×</button></div></div>
+        <div class="control-row"><div><div class="control-name">Размытие при движении</div><div class="hint">Мягкая обработка быстрых перемещений камеры</div></div><button class="switch"></button></div>
+        <div class="control-row"><div><div class="control-name">Защита мелких деталей</div><div class="hint">Сохранять контрастные границы блоков и объектов</div></div><button class="switch on"></button></div>
+      </div>
+    </section>
+    <section class="page" id="diagnostics">
+      <div class="page-head"><div><div class="eyebrow">TELEMETRY</div><h1>Диагностика</h1><div class="sub">Показатели должны разделять реальные кадры, синтетические слоты и физическую презентацию дисплея.</div></div><button class="btn primary" onclick="notify('Запуск Benchmark доступен в Minecraft')">Benchmark</button></div>
+      <div class="status-grid"><div class="stat"><small>REAL RENDER FPS</small><strong>—</strong><div class="hint">Оригинальные кадры игры</div></div><div class="stat"><small>GENERATED SLOTS</small><strong>—</strong><div class="hint">Успешные синтетические кадры</div></div><div class="stat"><small>PRESENT FPS</small><strong>—</strong><div class="hint">Физический вывод на экран</div></div></div>
+      <div class="section"><div class="section-title"><span class="section-icon">⌁</span>Контроль качества</div><div class="control-row"><div><div class="control-name">Frame time / p95 / p99</div><div class="hint">Распределение времени между кадрами</div></div><span class="tag">ОЖИДАНИЕ ДАННЫХ</span></div><div class="control-row"><div><div class="control-name">Пропущенные кадры</div><div class="hint">Количество и доля пропусков</div></div><span class="tag">ОЖИДАНИЕ ДАННЫХ</span></div><div class="control-row"><div><div class="control-name">Motion confidence</div><div class="hint">Уверенность оценки движения</div></div><span class="tag">НЕ ПОДКЛЮЧЕНО</span></div></div>
+    </section>
+    <section class="page" id="interface">
+      <div class="page-head"><div><div class="eyebrow">PERSONALIZATION</div><h1>Интерфейс и HUD</h1><div class="sub">Настройка панели поверх Minecraft и поведения меню.</div></div></div>
+      <div class="section"><div class="section-title"><span class="section-icon">▤</span>HUD</div><div class="control-row"><div><div class="control-name">Показывать панель FPS</div><div class="hint">Компактная панель RS поверх игры</div></div><button class="switch on"></button></div><div class="control-row"><div><div class="control-name">Компактный режим</div><div class="hint">Скрыть второстепенные показатели</div></div><button class="switch"></button></div><div class="control-row"><div><div class="control-name">Прозрачность</div><div class="range-wrap"><input type="range" min="30" max="100" value="85"><span class="value">85%</span></div></div></div><div class="control-row"><div><div class="control-name">Масштаб панели</div><div class="range-wrap"><input type="range" min="75" max="150" value="100"><span class="value">100%</span></div></div></div></div>
+    </section>
+    <section class="page" id="about">
+      <div class="page-head"><div><div class="eyebrow">ABOUT</div><h1>О RS Frame Engine</h1><div class="sub">Концепция интерфейса будущей версии.</div></div></div>
+      <div class="section"><div class="section-title"><span class="section-icon">ⓘ</span>Информация</div><div class="control-row"><div><div class="control-name">Проект</div><div class="hint">RS Frame Engine</div></div></div><div class="control-row"><div><div class="control-name">Целевая платформа</div><div class="hint">Minecraft Java · Fabric · Android</div></div></div><div class="control-row"><div><div class="control-name">Версия макета</div><div class="hint">UI Concept 1.0</div></div></div></div>
+    </section>
+    <div class="bottom-actions"><small>RS FRAME ENGINE · UI CONCEPT — настройки на этой странице демонстрационные.</small><button class="btn primary" onclick="notify('Макет: изменения применены локально')">Применить изменения</button></div>
+  </div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const names={overview:"Обзор",generation:"Генерация кадров",primary:"Основной генератор",secondary:"Дополнительный генератор",smoothing:"Сглаживание",diagnostics:"Диагностика",interface:"Интерфейс и HUD",about:"О движке"};
+function go(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===id));document.getElementById('crumb').textContent=names[id];document.querySelector('.main').scrollTo({top:0,behavior:'smooth'});}
+document.querySelectorAll('.nav').forEach(n=>n.addEventListener('click',()=>go(n.dataset.page)));
+document.querySelectorAll('.switch').forEach(s=>s.addEventListener('click',()=>s.classList.toggle('on')));
+document.querySelectorAll('.choices').forEach(group=>group.addEventListener('click',e=>{const b=e.target.closest('.choice');if(!b)return;group.querySelectorAll('.choice').forEach(x=>x.classList.remove('selected'));b.classList.add('selected')}));
+document.querySelectorAll('input[type=range]').forEach(r=>r.addEventListener('input',()=>r.parentElement.querySelector('.value').textContent=r.value+'%'));
+function notify(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2100)}
+</script>
+</body>
+</html>
